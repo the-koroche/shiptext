@@ -5,22 +5,14 @@ Animated ASCII ships for your terminal.
 ## Requirements
 
 - Python 3.11 or newer
-- Linux/macOS: a terminal with curses support
-- Windows: install the optional `windows-curses` package
+- [Blessed](https://pypi.org/project/blessed/) for terminal capabilities, colors, positioning, and keyboard input
+
+Blessed supports Linux, macOS, and Windows terminals. Unix-domain JSON control sockets are available on platforms that provide `AF_UNIX`.
 
 ## Install
 
-Linux and macOS:
-
 ```bash
 python -m pip install -e .
-shiptext
-```
-
-Windows:
-
-```powershell
-py -m pip install -e ".[windows]"
 shiptext
 ```
 
@@ -40,7 +32,11 @@ shiptext --screensaver
 shiptext --info
 ```
 
-In normal mode, press `q` or `Q` to quit. `--block` disables keyboard quitting and requires the JSON control socket; if no socket path is configured, shiptext creates one in `$XDG_RUNTIME_DIR/shiptext.sock` (or a per-user path in the system temporary directory). `--screensaver` exits on any keyboard key or mouse event. The two modes cannot be combined.
+In normal mode, press `q` or `Q` to quit. `--block` disables keyboard quitting and requires the JSON control socket; if no socket path is configured, shiptext creates one in `$XDG_RUNTIME_DIR/shiptext.sock` (or a per-user path in the system temporary directory). `--screensaver` exits on keyboard input. The two modes cannot be combined.
+
+## Terminal backend
+
+Blessed provides terminal capability detection, 24-bit RGB color sequences, cursor positioning, keyboard input, alternate-screen handling, cursor visibility, and terminal mode restoration. The animation model and frame buffer remain independent of Blessed; shiptext builds each frame and uses Blessed to emit terminal capabilities.
 
 ## Easing
 
