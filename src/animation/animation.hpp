@@ -1,4 +1,5 @@
 #pragma once
+#include "config/config.hpp"
 #include <algorithm>
 #include <cmath>
 #include <map>
