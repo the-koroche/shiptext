@@ -3,24 +3,7 @@
 #include <cctype>
 #include <fstream>
 #include <iostream>
-#include <random>
 #include <string>
-// Thread-local/static Mersenne Twister PRNG
-static std::mt19937& rng() {
-    static std::mt19937 gen(std::random_device{}());
-    return gen;
-}
-
-static double randDouble(double lo, double hi) {
-    if (lo > hi) std::swap(lo, hi);
-    return std::uniform_real_distribution<double>(lo, hi)(rng());
-}
-
-static int randInt(int lo, int hi) {
-    if (lo > hi) std::swap(lo, hi);
-    return std::uniform_int_distribution<int>(lo, hi)(rng());
-}
-
 inline std::string toLower(std::string s) {
     for (char& c : s)
         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
