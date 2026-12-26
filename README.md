@@ -8,17 +8,26 @@ Animated ASCII ships for your terminal.
 - Linux/macOS: a terminal with curses support
 - Windows: install the `windows-curses` package
 
-## Run from a checkout
+## Install
+
+Linux and macOS:
+
+```bash
+python -m pip install -e .
+shiptext
+```
+
+Windows:
+
+```powershell
+py -m pip install -e ".[windows]"
+shiptext
+```
+
+You can also run it as a module after installation:
 
 ```bash
 python -m shiptext
-```
-
-Or install the project:
-
-```bash
-python -m pip install .
-shiptext
 ```
 
 Press `q`, `Q`, or `Esc` to quit.
