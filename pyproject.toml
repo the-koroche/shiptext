@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Animated ASCII ships for your terminal"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["blessed>=1.21.0"]
+dependencies = ["blessed>=1.26.0"]
 
 [project.scripts]
 shiptext = "shiptext.__main__:main"
