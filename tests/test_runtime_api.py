@@ -16,8 +16,8 @@ class RuntimeApiModelTests(unittest.TestCase):
         self.assertEqual(ship.y, 4)
         self.assertEqual(ship.color, (10, 20, 30))
         self.assertEqual(ship.target_x, 80)
-        animation.update(1.0, 100, 30)
-        self.assertAlmostEqual(ship.x, 12.5 + (80 - 12.5) / 3)
+        animation.update(0.1, 100, 30)
+        self.assertAlmostEqual(ship.x, 12.5 + (80 - 12.5) * (0.1 / 3))
 
     def test_spawn_many_is_atomic(self):
         animation = Animation(Config(spawnrate=0))
