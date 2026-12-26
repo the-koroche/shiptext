@@ -7,6 +7,23 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+// Shared random helpers
+inline std::mt19937& rng() {
+    static std::mt19937 gen(std::random_device{}());
+    return gen;
+}
+
+inline double randDouble(double lo, double hi) {
+    if (lo > hi) std::swap(lo, hi);
+    return std::uniform_real_distribution<double>(lo, hi)(rng());
+}
+
+inline int randInt(int lo, int hi) {
+    if (lo > hi) std::swap(lo, hi);
+    return std::uniform_int_distribution<int>(lo, hi)(rng());
+}
+
 struct Color {
     int r = 255, g = 255, b = 255;
 
