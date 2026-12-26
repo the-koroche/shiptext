@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import curses
 import os
 from pathlib import Path
 import sys
@@ -40,7 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-s", "--socket", metavar="PATH", help="Unix-domain JSON control socket")
     parser.add_argument("-i", "--info", action="store_true", default=None, help="show FPS and ship count")
     parser.add_argument("--block", action="store_true", help="ignore keyboard quit; control through the JSON socket")
-    parser.add_argument("--screensaver", action="store_true", help="quit on any keyboard or mouse input")
+    parser.add_argument("--screensaver", action="store_true", help="quit on keyboard input")
     return parser
 
 
@@ -49,6 +48,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.block and args.screensaver:
         parser.error("--block and --screensaver cannot be used together")
+
     try:
         config = load_config(args.config) if args.config else Config()
         mapping = {
@@ -73,7 +73,7 @@ def main() -> int:
 
     try:
         run(config, block=args.block, screensaver=args.screensaver)
-    except (curses.error, OSError) as error:
+    except OSError as error:
         print(f"shiptext: runtime error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
