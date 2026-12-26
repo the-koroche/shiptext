@@ -1,0 +1,55 @@
+from __future__ import annotations
+
+import argparse
+import curses
+import sys
+
+from shiptext import __version__
+from shiptext.animation import Animation
+from shiptext.config import Config, load_config
+from shiptext.terminal import run
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="shiptext",
+        description="Animated ASCII ships for your terminal.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("-c", "--config", metavar="PATH", help="load settings from a TOML file")
+    parser.add_argument("--fps", type=int, help="target frames per second")
+    parser.add_argument("--spawnrate", type=float, help="ships spawned per second")
+    parser.add_argument("--lifetime", type=float, help="base ship lifetime in seconds")
+    parser.add_argument("--direction", choices=("left", "right", "both"))
+    parser.add_argument("--color", help="ship color: white, red, green, cyan, random")
+    parser.add_argument("-i", "--info", action="store_true", help="show FPS and ship count")
+    return parser
+
+
+def main() -> int:
+    parser = build_parser()
+    args = parser.parse_args()
+
+    try:
+        config = load_config(args.config) if args.config else Config()
+        for key in ("fps", "spawnrate", "lifetime", "direction", "color"):
+            value = getattr(args, key)
+            if value is not None:
+                setattr(config, key, value)
+        config.info = args.info
+        config.validate()
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+    try:
+        run(config)
+    except curses.error as error:
+        print(f"shiptext: terminal error: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
