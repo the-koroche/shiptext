@@ -46,6 +46,37 @@ class RuntimeApiModelTests(unittest.TestCase):
         self.assertEqual(changed.fps, 30)
         self.assertEqual(changed.fade_in, 0.2)
 
+    def test_dispatch_handles_spawn_and_stop(self):
+        from shiptext.terminal import _dispatch
+
+        class FakeControl:
+            def __init__(self):
+                self.responses = []
+
+            def send_response(self, request_id, status, data=None, error=None):
+                self.responses.append((request_id, status, data, error))
+
+            def send_error(self, request_id, code, message):
+                self.responses.append((request_id, "error", None, {"code": code, "message": message}))
+
+        config = Config(spawnrate=0)
+        animation = Animation(config)
+        control = FakeControl()
+        state = {"paused": False, "stop": False}
+        stopped = _dispatch({
+            "request_id": "spawn-1", "command": "spawn",
+            "ship": {"x": 7, "y": 2, "shape": "=>", "direction": "right"},
+        }, config, control, animation, state, 80, 24)
+        self.assertFalse(stopped)
+        self.assertEqual(len(animation.ships), 1)
+        self.assertEqual(control.responses[-1][0:2], ("spawn-1", "ok"))
+
+        stopped = _dispatch({"request_id": 2, "command": "stop"},
+                            config, control, animation, state, 80, 24)
+        self.assertTrue(stopped)
+        self.assertTrue(state["stop"])
+        self.assertEqual(control.responses[-1][0:2], (2, "ok"))
+
 
 if __name__ == "__main__":
     unittest.main()
