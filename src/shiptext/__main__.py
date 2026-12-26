@@ -5,7 +5,6 @@ import curses
 import sys
 
 from shiptext import __version__
-from shiptext.animation import Animation
 from shiptext.config import Config, load_config
 from shiptext.terminal import run
 
@@ -22,6 +21,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--lifetime", type=float, help="base ship lifetime in seconds")
     parser.add_argument("--direction", choices=("left", "right", "both"))
     parser.add_argument("--color", help="ship color: white, red, green, cyan, random")
+    parser.add_argument(
+        "-e", "--easing",
+        choices=("linear", "quad", "cubic", "exponential", "sine"),
+        help="movement easing curve",
+    )
+    parser.add_argument(
+        "-et", "--easing-type",
+        choices=("in", "out", "inout"),
+        help="easing direction (ignored by linear)",
+    )
     parser.add_argument("-i", "--info", action="store_true", default=None, help="show FPS and ship count")
     return parser
 
@@ -32,7 +41,7 @@ def main() -> int:
 
     try:
         config = load_config(args.config) if args.config else Config()
-        for key in ("fps", "spawnrate", "lifetime", "direction", "color"):
+        for key in ("fps", "spawnrate", "lifetime", "direction", "color", "easing", "easing_type"):
             value = getattr(args, key)
             if value is not None:
                 setattr(config, key, value)

@@ -12,6 +12,8 @@ class Config:
     lifetime: float = 2.5
     direction: str = "right"
     color: str = "white"
+    easing: str = "cubic"
+    easing_type: str = "inout"
     info: bool = False
 
     def validate(self) -> None:
@@ -28,6 +30,10 @@ class Config:
             "random", "randombright",
         }:
             raise ValueError("unsupported color")
+        if self.easing not in {"linear", "quad", "cubic", "exponential", "sine"}:
+            raise ValueError("easing must be linear, quad, cubic, exponential, or sine")
+        if self.easing_type not in {"in", "out", "inout"}:
+            raise ValueError("easing_type must be in, out, or inout")
 
 
 def load_config(path: str | Path) -> Config:

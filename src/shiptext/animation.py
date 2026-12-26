@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 import random
 
 from shiptext.config import Config
@@ -9,7 +10,7 @@ from shiptext.config import Config
 SHIPS_RIGHT = (
     "=>", "->", ">=", ">-", "-=>", ">>", ")=>", ")==}", ">=]", "|=>",
     "H=}", "<=>", "]==>", "[=>", "}=>>", "O=>", "D=>", "P=>", "X=>",
-    "Q=>", "/=>", "\\=>", "|->", "==>>", "<==>", "}=}", "]-=>",
+    "Q=>", "/=>", "\\=>", "|->", "==>>", "<==>", "} =}", "]-=>",
 )
 SHIPS_LEFT = (
     "<=", "<-", "=<", "-<", "<=-", "<<", "<=(", "{==(", "[<=", "<=|",
@@ -28,12 +29,55 @@ COLORS = {
 }
 
 
+def ease(progress: float, kind: str, easing_type: str) -> float:
+    """Map normalized lifetime progress through an easing curve."""
+    t = min(max(progress, 0.0), 1.0)
+
+    if kind == "linear":
+        return t
+
+    if kind == "quad":
+        if easing_type == "in":
+            return t * t
+        if easing_type == "out":
+            return 1.0 - (1.0 - t) ** 2
+        return 2.0 * t * t if t < 0.5 else 1.0 - (-2.0 * t + 2.0) ** 2 / 2.0
+
+    if kind == "cubic":
+        if easing_type == "in":
+            return t ** 3
+        if easing_type == "out":
+            return 1.0 - (1.0 - t) ** 3
+        return 4.0 * t ** 3 if t < 0.5 else 1.0 - (-2.0 * t + 2.0) ** 3 / 2.0
+
+    if kind == "exponential":
+        if easing_type == "in":
+            return 0.0 if t == 0.0 else 2.0 ** (10.0 * t - 10.0)
+        if easing_type == "out":
+            return 1.0 if t == 1.0 else 1.0 - 2.0 ** (-10.0 * t)
+        if t == 0.0 or t == 1.0:
+            return t
+        if t < 0.5:
+            return 2.0 ** (20.0 * t - 10.0) / 2.0
+        return (2.0 - 2.0 ** (-20.0 * t + 10.0)) / 2.0
+
+    if kind == "sine":
+        if easing_type == "in":
+            return 1.0 - math.cos(t * math.pi / 2.0)
+        if easing_type == "out":
+            return math.sin(t * math.pi / 2.0)
+        return -(math.cos(math.pi * t) - 1.0) / 2.0
+
+    raise ValueError(f"unknown easing kind: {kind}")
+
+
 @dataclass
 class Ship:
     shape: str
     x: float
     y: int
-    speed: float
+    lifetime: float
+    go_right: bool
     color: tuple[int, int, int]
     age: float = 0.0
 
@@ -65,12 +109,15 @@ class Animation:
 
         for ship in self.ships:
             ship.age += dt
-            ship.x += ship.speed * dt
-        self.ships = [
-            ship for ship in self.ships
-            if ship.age < self.config.lifetime
-            and -len(ship.shape) <= ship.x <= width
-        ]
+            progress = min(ship.age / ship.lifetime, 1.0)
+            eased = ease(progress, self.config.easing, self.config.easing_type)
+            travel = width + len(ship.shape)
+            if ship.go_right:
+                ship.x = eased * travel - len(ship.shape)
+            else:
+                ship.x = (1.0 - eased) * travel - len(ship.shape)
+
+        self.ships = [ship for ship in self.ships if ship.age < ship.lifetime]
 
     def _spawn(self, width: int, height: int) -> None:
         go_right = (
@@ -78,14 +125,12 @@ class Animation:
             or (self.config.direction == "both" and random.choice((True, False)))
         )
         shape = random.choice(SHIPS_RIGHT if go_right else SHIPS_LEFT)
-        travel = width + len(shape)
-        speed = travel / self.config.lifetime
-        x = -len(shape) if go_right else width
         self.ships.append(Ship(
             shape=shape,
-            x=float(x),
+            x=float(-len(shape) if go_right else width),
             y=random.randrange(height),
-            speed=speed if go_right else -speed,
+            lifetime=self.config.lifetime,
+            go_right=go_right,
             color=self._color(self.config.color),
         ))
 

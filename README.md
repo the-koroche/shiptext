@@ -37,8 +37,29 @@ Press `q`, `Q`, or `Esc` to quit.
 ```text
 shiptext --help
 shiptext --fps 30 --spawnrate 5 --direction both --color cyan
+shiptext --easing cubic --easing-type inout
 shiptext --info
 ```
+
+## Easing
+
+Ships move along a normalized path over their individual lifetime. The easing curve controls how quickly they progress along that path.
+
+Available curves:
+
+- `linear`
+- `quad`
+- `cubic`
+- `exponential`
+- `sine`
+
+Available types for non-linear curves:
+
+- `in`
+- `out`
+- `inout`
+
+The default is `cubic` with `inout).
 
 ## Configuration
 
@@ -51,6 +72,8 @@ spawnrate = 10.0
 lifetime = 2.5
 direction = "both"
 color = "randombright"
+easing = "cubic"
+easing_type = "inout"
 info = true
 ```
 
