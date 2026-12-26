@@ -1,5 +1,5 @@
-#include "animation/animation.hpp"
 #include "config/config.hpp"
+#include "animation/animation.hpp"
 #include "control/control_socket.hpp"
 #include "rendering/renderer.hpp"
 #include "terminal/terminal.hpp"
@@ -351,7 +351,7 @@ int main(int argc, char* argv[]) {
             }
         }
 
-                renderFrame(originX, originY, width, height, fullScreen, region);
+        renderFrame(originX, originY, width, height, fullScreen, region);
 
         std::this_thread::sleep_for(
             std::chrono::duration<double>(1.0 / std::max(1.0, cfg.fps)));
