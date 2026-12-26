@@ -11,11 +11,6 @@ from shiptext.control import ControlServer
 def _color_pair(stdscr, rgb: tuple[int, int, int], cache: dict) -> int:
     if not curses.has_colors():
         return 0
-    if rgb in cache:
-        return cache[rgb]
-    pair_id = len(cache) + 1
-    if pair_id >= curses.COLOR_PAIRS:
-        return 0
     if curses.COLORS >= 256:
         r, g, b = (round(component * 5 / 255) for component in rgb)
         foreground = 16 + 36 * r + 6 * g + b
@@ -30,11 +25,16 @@ def _color_pair(stdscr, rgb: tuple[int, int, int], cache: dict) -> int:
             curses.COLOR_CYAN if g > 140 and b > 140 else
             curses.COLOR_WHITE
         )
+    if foreground in cache:
+        return cache[foreground]
+    pair_id = len(cache) + 1
+    if pair_id >= curses.COLOR_PAIRS:
+        return 0
     try:
         curses.init_pair(pair_id, foreground, -1)
     except curses.error:
         curses.init_pair(pair_id, foreground, curses.COLOR_BLACK)
-    cache[rgb] = pair_id
+    cache[foreground] = pair_id
     return pair_id
 
 
@@ -121,7 +121,7 @@ def _main(stdscr, config: Config) -> None:
             pass
 
     animation = Animation(config)
-    color_cache: dict[tuple[int, int, int], int] = {}
+    color_cache: dict[int, int] = {}
     previous = time.monotonic()
     fps_started = previous
     frames = 0
