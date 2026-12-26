@@ -25,10 +25,8 @@ class Config:
     socket: str = ""
 
     def validate(self) -> None:
-        integer_fields = {"fps": self.fps}
-        for name, value in integer_fields.items():
-            if isinstance(value, bool) or not isinstance(value, int):
-                raise ValueError(f"{name} must be an integer")
+        if isinstance(self.fps, bool) or not isinstance(self.fps, int):
+            raise ValueError("fps must be an integer")
         numeric_fields = {
             "spawnrate": self.spawnrate, "lifetime": self.lifetime,
             "lifetime_random": self.lifetime_random, "fade_in": self.fade_in,
@@ -58,8 +56,8 @@ class Config:
             raise ValueError("spawnrate cannot be negative")
         if self.lifetime <= 0:
             raise ValueError("lifetime must be greater than zero")
-        if self.lifetime_random < 0 or self.lifetime_random >= self.lifetime:
-            raise ValueError("lifetime_random must be non-negative and smaller than lifetime")
+        if self.lifetime_random < 0:
+            raise ValueError("lifetime_random cannot be negative")
         if self.direction not in {"left", "right", "both"}:
             raise ValueError("direction must be left, right, or both")
         if self.color not in {
@@ -108,9 +106,20 @@ class Config:
 
     def apply_setting(self, key: str, value: str) -> bool:
         try:
-            self.__dict__.update(self.with_settings({key: value}).__dict__)
+            current = getattr(self, key.lower().replace("-", "_"), None)
+            if isinstance(current, bool):
+                if value.lower() not in {"1", "0", "true", "false", "yes", "no"}:
+                    return False
+                parsed = value.lower() in {"1", "true", "yes"}
+            elif isinstance(current, int):
+                parsed = int(value)
+            elif isinstance(current, float):
+                parsed = float(value)
+            else:
+                parsed = value
+            self.__dict__.update(self.with_settings({key: parsed}).__dict__)
             return True
-        except (TypeError, ValueError):
+        except (AttributeError, TypeError, ValueError):
             return False
 
 

@@ -73,6 +73,14 @@ def _number(value, name: str, minimum=None, maximum=None) -> float:
     return result
 
 
+def _row(value, name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{name} must be an integer")
+    if abs(value) > MAX_COORDINATE:
+        raise ValueError(f"{name} is outside the supported coordinate range")
+    return value
+
+
 def parse_color(value) -> tuple[int, int, int]:
     if isinstance(value, str):
         name = value.lower()
@@ -185,21 +193,22 @@ class Animation:
         if not isinstance(shape, str) or not shape or len(shape) > MAX_SHAPE_LENGTH or any(ord(c) < 32 for c in shape):
             raise ValueError(f"shape must contain 1 to {MAX_SHAPE_LENGTH} printable characters")
         x = _number(values.get("x", -len(shape) if go_right else width), "x", -MAX_COORDINATE, MAX_COORDINATE)
-        y = _number(values.get("y", max(0, height // 2)), "y", -MAX_COORDINATE, MAX_COORDINATE)
+        y = _row(values.get("y", max(0, height // 2)), "y")
         lifetime = _number(values.get("lifetime", self.config.lifetime), "lifetime", 0.01, 86400.0)
         brightness = _number(values.get("brightness", 1.0), "brightness", 0.0, 1.0)
         easing_name = values.get("easing", self.config.easing)
-        easing_type = str(values.get("easing_type", self.config.easing_type)).lower().replace("-", "")
-        if not isinstance(easing_name, str):
-            raise ValueError("easing must be a string")
+        easing_type = values.get("easing_type", self.config.easing_type)
+        if not isinstance(easing_name, str) or not isinstance(easing_type, str):
+            raise ValueError("easing and easing_type must be strings")
         easing_name = {"exp": "exponential", "sin": "sine"}.get(easing_name.lower(), easing_name.lower())
+        easing_type = easing_type.lower().replace("-", "")
         if easing_name not in {"linear", "quad", "cubic", "exponential", "sine"}:
             raise ValueError("unsupported easing")
         if easing_type not in {"in", "out", "inout"}:
             raise ValueError("easing_type must be in, out, or inout")
         target_default = float(width if go_right else -len(shape))
         target_x = _number(values.get("target_x", target_default), "target_x", -MAX_COORDINATE, MAX_COORDINATE)
-        return Ship(shape, x, int(y), lifetime, go_right, parse_color(values.get("color", self.config.color)),
+        return Ship(shape, x, y, lifetime, go_right, parse_color(values.get("color", self.config.color)),
                     brightness, 0.0, self._id(), x, target_x, easing_name, easing_type)
 
     def spawn(self, values: dict, width: int, height: int) -> Ship:
@@ -216,7 +225,6 @@ class Animation:
             raise ValueError(f"spawn_many accepts at most {MAX_BATCH} ships")
         if len(self.ships) + len(definitions) > MAX_SHIPS:
             raise ValueError("ship limit would be exceeded")
-        # Validate the complete batch before changing the live collection.
         first_id = self._next_id
         try:
             ships = [self._make_ship(item, width, height) for item in definitions]
@@ -233,22 +241,19 @@ class Animation:
         raise KeyError(f"unknown ship id: {ship_id}")
 
     def remove_ship(self, ship_id: str) -> None:
-        ship = self.find_ship(ship_id)
-        self.ships.remove(ship)
+        self.ships.remove(self.find_ship(ship_id))
 
     def update_ship(self, ship_id: str, changes: dict, width: int, height: int) -> Ship:
         ship = self.find_ship(ship_id)
         if not isinstance(changes, dict) or not changes:
             raise ValueError("changes must be a non-empty object")
         values = ship.as_dict()
-        values["direction"] = values.pop("direction")
+        values.update(changes)
         values.pop("id", None)
         values.pop("age", None)
-        values.pop("target_x", None)
-        values.update(changes)
         replacement = self._make_ship(values, width, height)
         replacement.id = ship.id
-        replacement.age = ship.age
+        replacement.age = 0.0 if "x" in changes else ship.age
         if "x" not in changes:
             replacement.x = ship.x
             replacement.start_x = ship.start_x
@@ -277,7 +282,6 @@ class Animation:
         go_right = self.config.direction == "right" or (
             self.config.direction == "both" and random.choice((True, False))
         )
-        direction = "right" if go_right else "left"
         shape = random.choice(SHIPS_RIGHT if go_right else SHIPS_LEFT)
         if self.config.brightness_type == "distance":
             maximum = self.config.lifetime + variation

@@ -59,15 +59,9 @@ class ControlServer:
             while True:
                 chunk = self.client.recv(4096)
                 if not chunk:
-                    if self.buffer:
-                        self.send_error(None, "INCOMPLETE_MESSAGE", "connection closed before newline")
                     self._close_client()
                     break
                 self.buffer.extend(chunk)
-                if len(self.buffer) > MAX_MESSAGE_BYTES and b"\n" not in self.buffer:
-                    self.send_error(None, "MESSAGE_TOO_LARGE", "JSON message exceeds size limit")
-                    self._close_client()
-                    break
                 while b"\n" in self.buffer:
                     raw, _, remainder = self.buffer.partition(b"\n")
                     self.buffer = bytearray(remainder)
@@ -85,6 +79,9 @@ class ControlServer:
                         requests.append(request)
                     except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
                         self.send_error(None, "INVALID_JSON", str(error))
+                if len(self.buffer) > MAX_MESSAGE_BYTES:
+                    self.send_error(None, "MESSAGE_TOO_LARGE", "JSON message exceeds size limit")
+                    self.buffer.clear()
                 if len(chunk) < 4096:
                     break
         except BlockingIOError:
