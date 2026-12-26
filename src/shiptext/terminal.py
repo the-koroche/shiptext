@@ -1,85 +1,32 @@
 from __future__ import annotations
 
-import curses
+import sys
 import time
+
+from blessed import Terminal
 
 from shiptext.animation import Animation
 from shiptext.config import Config
 from shiptext.control import ControlServer
 
 
-def _color_pair(stdscr, rgb: tuple[int, int, int], cache: dict) -> int:
-    if not curses.has_colors():
-        return 0
-    if curses.COLORS >= 256:
-        r, g, b = (round(component * 5 / 255) for component in rgb)
-        foreground = 16 + 36 * r + 6 * g + b
-    else:
-        r, g, b = rgb
-        foreground = (
-            curses.COLOR_RED if r > 160 and g < 100 and b < 100 else
-            curses.COLOR_GREEN if g > 160 and r < 130 else
-            curses.COLOR_YELLOW if r > 160 and g > 130 else
-            curses.COLOR_BLUE if b > 160 and r < 130 else
-            curses.COLOR_MAGENTA if r > 140 and b > 140 else
-            curses.COLOR_CYAN if g > 140 and b > 140 else curses.COLOR_WHITE
-        )
-    if foreground in cache:
-        return cache[foreground]
-    pair_id = len(cache) + 1
-    if pair_id >= curses.COLOR_PAIRS:
-        return 0
-    try:
-        curses.init_pair(pair_id, foreground, -1)
-    except curses.error:
-        curses.init_pair(pair_id, foreground, curses.COLOR_BLACK)
-    cache[foreground] = pair_id
-    return pair_id
-
-
-def _draw(stdscr, animation: Animation, config: Config, color_cache: dict,
-          fps: float, width: int, height: int) -> None:
-    stdscr.erase()
-    for ship, x in animation.visible_ships():
-        if not 0 <= ship.y < height:
-            continue
-        rgb = ship.rendered_color(width, config)
-        pair = _color_pair(stdscr, rgb, color_cache)
-        attr = curses.color_pair(pair) if pair else curses.A_NORMAL
-        for offset, char in enumerate(ship.shape):
-            column = x + offset
-            if 0 <= column < width:
-                try:
-                    stdscr.addch(ship.y, column, char, attr)
-                except curses.error:
-                    pass
-    if config.info and width >= 12 and height:
-        label = f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
-        try:
-            stdscr.addnstr(0, 0, label, width - 1, curses.A_BOLD)
-        except curses.error:
-            pass
-    stdscr.refresh()
-
-
-def _error(control: ControlServer, request_id, code: str, message: str) -> None:
-    control.send_error(request_id, code, message)
-
-
 def _dispatch(request: dict, config: Config, control: ControlServer,
               animation: Animation, state: dict, width: int, height: int) -> bool:
     request_id = request.get("request_id")
     if request_id is not None and (isinstance(request_id, bool) or not isinstance(request_id, (str, int))):
-        _error(control, None, "INVALID_REQUEST_ID", "request_id must be a string, integer, or null")
+        control.send_error(None, "INVALID_REQUEST_ID", "request_id must be a string, integer, or null")
         return False
+
     command = request.get("command")
     if not isinstance(command, str):
-        _error(control, request_id, "INVALID_REQUEST", "command must be a string")
+        control.send_error(request_id, "INVALID_REQUEST", "command must be a string")
         return False
+
     try:
         if command == "status":
             control.send_response(request_id, "ok", {
-                "paused": state["paused"], "ships": len(animation.ships),
+                "paused": state["paused"],
+                "ships": len(animation.ships),
                 "settings": {key: value for key, value in config.__dict__.items() if key != "socket"},
                 "socket": config.socket,
             })
@@ -94,10 +41,11 @@ def _dispatch(request: dict, config: Config, control: ControlServer,
             state["stop"] = True
             return True
         elif command == "set":
-            candidate = config.with_settings(request.get("settings"))
+            settings = request.get("settings")
+            candidate = config.with_settings(settings)
             config.__dict__.update(candidate.__dict__)
             animation.config = config
-            control.send_response(request_id, "ok", {"settings": request["settings"]})
+            control.send_response(request_id, "ok", {"settings": settings})
         elif command == "spawn":
             ship = animation.spawn(request.get("ship", {}), width, height)
             control.send_response(request_id, "ok", {"ship": ship.as_dict()})
@@ -131,37 +79,69 @@ def _dispatch(request: dict, config: Config, control: ControlServer,
                 "remove", "clear", "get_ship", "update_ship", "help",
             ]})
         else:
-            _error(control, request_id, "UNKNOWN_COMMAND", f"unknown command: {command}")
+            control.send_error(request_id, "UNKNOWN_COMMAND", f"unknown command: {command}")
     except KeyError as error:
-        _error(control, request_id, "NOT_FOUND", str(error).strip("'"))
+        control.send_error(request_id, "NOT_FOUND", str(error).strip("'"))
     except (TypeError, ValueError) as error:
-        _error(control, request_id, "INVALID_ARGUMENT", str(error))
+        control.send_error(request_id, "INVALID_ARGUMENT", str(error))
     except Exception as error:
-        _error(control, request_id, "INTERNAL_ERROR", str(error))
+        control.send_error(request_id, "INTERNAL_ERROR", str(error))
     return False
 
 
-def _main(stdscr, config: Config, block: bool = False, screensaver: bool = False) -> None:
-    try:
-        curses.curs_set(0)
-    except curses.error:
-        pass
-    stdscr.nodelay(True)
-    stdscr.keypad(True)
-    if screensaver:
-        try:
-            curses.mousemask(curses.ALL_MOUSE_EVENTS | curses.REPORT_MOUSE_POSITION)
-        except curses.error:
-            pass
-    if curses.has_colors():
-        curses.start_color()
-        try:
-            curses.use_default_colors()
-        except curses.error:
-            pass
+def _color_sequence(term: Terminal, rgb: tuple[int, int, int]) -> str:
+    if not term.does_styling:
+        return ""
+    return term.color_rgb(*rgb)
 
+
+def _draw(term: Terminal, animation: Animation, config: Config,
+          fps: float, width: int, height: int) -> None:
+    if width <= 0 or height <= 0:
+        return
+
+    # The frame buffer is owned by shiptext; Blessed only emits terminal capabilities.
+    frame: list[list[tuple[str, tuple[int, int, int] | None, bool]]] = [
+        [(" ", None, False) for _ in range(width)] for _ in range(height)
+    ]
+
+    for ship, x in animation.visible_ships():
+        if not 0 <= ship.y < height:
+            continue
+        rgb = ship.rendered_color(width, config)
+        bold = bool(sum(rgb) > 128)
+        for offset, char in enumerate(ship.shape):
+            column = x + offset
+            if 0 <= column < width:
+                frame[ship.y][column] = (char, rgb, bold)
+
+    if config.info and width >= 12 and height:
+        label = f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
+        for column, char in enumerate(label[:width]):
+            frame[0][column] = (char, (255, 255, 255), True)
+
+    output = [term.home, term.clear]
+    for row_index, row in enumerate(frame):
+        output.append(term.move_xy(0, row_index))
+        column = 0
+        while column < width:
+            char, rgb, bold = row[column]
+            end = column + 1
+            while end < width and row[end][1:] == (rgb, bold):
+                end += 1
+            output.append(_color_sequence(term, rgb) if rgb is not None else term.normal)
+            if bold and term.does_styling:
+                output.append(term.bold)
+            output.append("".join(cell[0] for cell in row[column:end]))
+            if rgb is not None or bold:
+                output.append(term.normal)
+            column = end
+    sys.stdout.write("".join(output))
+    sys.stdout.flush()
+
+
+def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool) -> None:
     animation = Animation(config)
-    color_cache: dict[int, int] = {}
     previous = time.monotonic()
     fps_started = previous
     frames = 0
@@ -170,14 +150,15 @@ def _main(stdscr, config: Config, block: bool = False, screensaver: bool = False
 
     with ControlServer(config.socket) as control:
         while not state["stop"]:
-            key = stdscr.getch()
-            if screensaver and key != curses.ERR and key != curses.KEY_RESIZE:
+            key = term.inkey(timeout=0)
+            if screensaver and key:
                 break
-            if not block and not screensaver and key in (ord("q"), ord("Q")):
+            if not block and not screensaver and key in ("q", "Q"):
                 break
 
+            width = max(0, term.width)
+            height = max(0, term.height)
             for request in control.poll():
-                height, width = stdscr.getmaxyx()
                 _dispatch(request, config, control, animation, state, width, height)
                 if state["stop"]:
                     break
@@ -185,7 +166,10 @@ def _main(stdscr, config: Config, block: bool = False, screensaver: bool = False
             now = time.monotonic()
             dt = min(now - previous, 0.1)
             previous = now
-            height, width = stdscr.getmaxyx()
+
+            # Refresh dimensions every frame so terminal resizes are reflected immediately.
+            width = max(0, term.width)
+            height = max(0, term.height)
             if not state["paused"]:
                 animation.update(dt, width, height)
                 frames += 1
@@ -193,13 +177,21 @@ def _main(stdscr, config: Config, block: bool = False, screensaver: bool = False
                     fps = frames / (now - fps_started)
                     frames = 0
                     fps_started = now
-                _draw(stdscr, animation, config, color_cache, fps, width, height)
+                _draw(term, animation, config, fps, width, height)
             else:
                 time.sleep(0.04)
-            delay = max(0.0, 1.0 / config.fps - (time.monotonic() - now))
+
             if not state["paused"]:
-                time.sleep(delay)
+                delay = max(0.0, 1.0 / config.fps - (time.monotonic() - now))
+                if delay:
+                    time.sleep(delay)
 
 
 def run(config: Config, block: bool = False, screensaver: bool = False) -> None:
-    curses.wrapper(_main, config, block, screensaver)
+    term = Terminal()
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise OSError("shiptext requires an interactive terminal")
+
+    # Blessed restores the terminal modes even if rendering or control handling fails.
+    with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
+        _run_loop(term, config, block, screensaver)
