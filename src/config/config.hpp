@@ -3,6 +3,7 @@
 #include <cctype>
 #include <fstream>
 #include <iostream>
+#include <random>
 #include <string>
 // Thread-local/static Mersenne Twister PRNG
 static std::mt19937& rng() {
