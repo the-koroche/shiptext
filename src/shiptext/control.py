@@ -63,9 +63,9 @@ class ControlServer:
                     self.send("ERR command buffer too large")
                     self._close_client()
                     break
-                while "\\n" in self.buffer:
-                    line, self.buffer = self.buffer.split("\\n", 1)
-                    commands.append(line.rstrip("\\r"))
+                while "\n" in self.buffer:
+                    line, self.buffer = self.buffer.split("\n", 1)
+                    commands.append(line.rstrip("\r"))
                 if len(chunk) < 4096:
                     break
         except BlockingIOError:
@@ -78,7 +78,7 @@ class ControlServer:
     def send(self, message: str) -> None:
         if self.client is None:
             return
-        self.outgoing.extend((message + "\\n").encode("utf-8"))
+        self.outgoing.extend((message + "\n").encode("utf-8"))
         self._flush()
 
     def _flush(self) -> None:
