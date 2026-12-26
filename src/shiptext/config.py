@@ -17,8 +17,10 @@ class Config:
     info: bool = False
 
     def validate(self) -> None:
-        self.easing = {"exp": "exponential", "sin": "sine"}.get(self.easing, self.easing)
-        self.easing_type = self.easing_type.replace("-", "")
+        if not isinstance(self.easing, str) or not isinstance(self.easing_type, str):
+            raise ValueError("easing and easing_type must be strings")
+        self.easing = {"exp": "exponential", "sin": "sine"}.get(self.easing.lower(), self.easing.lower())
+        self.easing_type = self.easing_type.lower().replace("-", "")
 
         if not 1 <= self.fps <= 240:
             raise ValueError("fps must be between 1 and 240")
