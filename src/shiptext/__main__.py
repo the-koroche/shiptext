@@ -23,12 +23,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--color", help="ship color: white, red, green, cyan, random")
     parser.add_argument(
         "-e", "--easing",
-        choices=("linear", "quad", "cubic", "exponential", "sine"),
+        choices=("linear", "quad", "cubic", "exponential", "exp", "sine", "sin"),
         help="movement easing curve",
     )
     parser.add_argument(
         "-et", "--easing-type",
-        choices=("in", "out", "inout"),
+        choices=("in", "out", "inout", "in-out"),
         help="easing direction (ignored by linear)",
     )
     parser.add_argument("-i", "--info", action="store_true", default=None, help="show FPS and ship count")
