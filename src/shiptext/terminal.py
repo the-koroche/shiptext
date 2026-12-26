@@ -8,6 +8,8 @@ from shiptext.config import Config
 
 
 def _color_pair(stdscr, rgb: tuple[int, int, int], cache: dict) -> int:
+    if not curses.has_colors():
+        return 0
     if rgb in cache:
         return cache[rgb]
     pair_id = len(cache) + 1
@@ -28,7 +30,10 @@ def _color_pair(stdscr, rgb: tuple[int, int, int], cache: dict) -> int:
             curses.COLOR_CYAN if g > 140 and b > 140 else
             curses.COLOR_WHITE
         )
-    curses.init_pair(pair_id, foreground, -1)
+    try:
+        curses.init_pair(pair_id, foreground, -1)
+    except curses.error:
+        curses.init_pair(pair_id, foreground, curses.COLOR_BLACK)
     cache[rgb] = pair_id
     return pair_id
 
@@ -59,7 +64,10 @@ def _draw(stdscr, animation: Animation, config: Config, color_cache: dict,
 
 
 def _main(stdscr, config: Config) -> None:
-    curses.curs_set(0)
+    try:
+        curses.curs_set(0)
+    except curses.error:
+        pass
     stdscr.nodelay(True)
     stdscr.keypad(True)
     if curses.has_colors():
