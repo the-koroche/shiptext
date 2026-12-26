@@ -6,7 +6,7 @@ Animated ASCII ships for your terminal.
 
 - Python 3.11 or newer
 - Linux/macOS: a terminal with curses support
-- Windows: install the `windows-curses` package
+- Windows: install the optional `windows-curses` package
 
 ## Install
 
@@ -24,15 +24,9 @@ py -m pip install -e ".[windows]"
 shiptext
 ```
 
-You can also run it as a module after installation:
+Run it as a module with `python -m shiptext`.
 
-```bash
-python -m shiptext
-```
-
-Press `q`, `Q`, or `Esc` to quit.
-
-## Options
+## Startup options
 
 ```text
 shiptext --help
@@ -41,68 +35,58 @@ shiptext --easing cubic --easing-type inout
 shiptext --fade-in 0.15 --fade-out 0.15
 shiptext --brightness-type distance --brightness-min 0.2 --brightness-max 1.0
 shiptext --socket /tmp/shiptext.sock
+shiptext --block
+shiptext --screensaver
 shiptext --info
 ```
 
+In normal mode, press `q` or `Q` to quit. `--block` disables keyboard quitting and requires the JSON control socket; if no socket path is configured, shiptext creates one in `$XDG_RUNTIME_DIR/shiptext.sock` (or a per-user path in the system temporary directory). `--screensaver` exits on any keyboard key or mouse event. The two modes cannot be combined.
+
 ## Easing
 
-Ships move along a normalized path over their individual lifetime. The easing curve controls how quickly they progress along that path.
-
-Available curves:
-
-- `linear`
-- `quad`
-- `cubic`
-- `exponential`
-- `sine`
-
-Available types for non-linear curves:
-
-- `in`
-- `out`
-- `inout`
-
-The default is `cubic` with `inout`.
+Ships move between a start and target position over their lifetime. Available curves are `linear`, `quad`, `cubic`, `exponential`, and `sine`; types are `in`, `out`, and `inout`. The default is `cubic` with `inout`.
 
 ## Fading and brightness
 
-`fade_in` and `fade_out` control fading at the edges of the drawing region. Their values are fractions of the region width: `0.15` means 15%. The fade direction follows each ship's direction of travel.
+`fade_in` and `fade_out` control fading at the drawing region edges. Values are fractions of the region width: `0.15` means 15%. Brightness can be derived from randomized lifetime (`distance`) or selected randomly (`random`).
 
-Brightness is multiplied by the edge-fade factor:
+## JSON control socket
 
-- `brightness_type = "distance"`: brightness is derived from the ship's randomized lifetime. Longer-lived ships are dimmer.
-- `brightness_type = "random"`: each ship receives a random brightness between the configured bounds.
+The Unix-domain socket uses newline-delimited JSON (one JSON object per line). A connection can carry multiple requests. The server handles one connected client at a time; after it disconnects, another client can connect. Every request receives one JSON response.
 
-`brightness_min` and `brightness_max` are multipliers from `0.0` to `1.0`. The minimum cannot exceed the maximum. `lifetime_random` controls the lifetime variation used by the distance mode.
+Example request:
 
-## Runtime control socket
-
-On systems that support Unix-domain sockets, pass a socket path:
-
-```bash
-shiptext --socket /tmp/shiptext.sock
+```json
+{"request_id":"r1","command":"spawn","ship":{"x":12,"y":4,"shape":"<==>","direction":"right","lifetime":5,"color":[80,180,255],"brightness":0.8,"easing":"sine","easing_type":"inout","target_x":100}}
 ```
 
-Send newline-terminated commands using a Unix stream client:
+Example response:
 
-- `status` — report current settings and runtime state
-- `pause` / `resume` — pause or resume animation
-- `set <key> <value>` — change a supported setting at runtime
-- `help` — list commands
-- `quit` / `exit` — stop shiptext
-
-For example, with `socat` installed:
-
-```bash
-printf 'status\\n' | socat - UNIX-CONNECT:/tmp/shiptext.sock
-printf 'set brightness-max 0.7\\n' | socat - UNIX-CONNECT:/tmp/shiptext.sock
+```json
+{"request_id":"r1","status":"ok","data":{"ship":{"id":"ship-1"}}}
 ```
 
-The socket accepts one client at a time and does not block the animation loop while waiting for commands.
+Errors use `status: "error"` and include an `error.code` and `error.message`. Supported commands:
 
-## Configuration
+- `{"command":"status"}`
+- `{"command":"pause"}` / `{"command":"resume"}`
+- `{"command":"stop"}`
+- `{"command":"set","settings":{"spawnrate":0,"fade_in":0.2}}`
+- `{"command":"spawn","ship":{"x":10,"y":3,"direction":"right"}}`
+- `{"command":"spawn_many","ships":[{"x":0,"y":1},{"x":20,"y":4}]}`
+- `{"command":"get_ship","id":"ship-1"}`
+- `{"command":"update_ship","id":"ship-1","changes":{"x":25,"brightness":0.5}}`
+- `{"command":"remove","id":"ship-1"}`
+- `{"command":"clear"}`
+- `{"command":"help"}`
 
-Settings can also be loaded from a TOML file:
+A ship definition supports `x`, `y`, `shape`, `direction`, `lifetime`, `color` (a named color or RGB array), `brightness`, `easing`, `easing_type`, and `target_x`. Coordinates may be outside the visible terminal area. A ship moves from its initial `x` to `target_x` over its lifetime; the default target is the opposite edge. `spawn_many` validates the complete batch before adding any ships.
+
+Runtime `set` changes global settings atomically. It does not retroactively alter existing ships' individual movement or appearance parameters. The socket path is restart-only. Messages are limited to 64 KiB, a batch to 256 ships, and the active ship collection to 1000.
+
+## TOML configuration
+
+TOML is used only for startup configuration:
 
 ```toml
 [shiptext]

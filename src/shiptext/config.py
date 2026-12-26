@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+import math
 from pathlib import Path
 import tomllib
 
@@ -24,13 +25,32 @@ class Config:
     socket: str = ""
 
     def validate(self) -> None:
-        if not isinstance(self.easing, str) or not isinstance(self.easing_type, str):
-            raise ValueError("easing and easing_type must be strings")
-        if not isinstance(self.brightness_type, str):
-            raise ValueError("brightness_type must be a string")
+        integer_fields = {"fps": self.fps}
+        for name, value in integer_fields.items():
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise ValueError(f"{name} must be an integer")
+        numeric_fields = {
+            "spawnrate": self.spawnrate, "lifetime": self.lifetime,
+            "lifetime_random": self.lifetime_random, "fade_in": self.fade_in,
+            "fade_out": self.fade_out, "brightness_min": self.brightness_min,
+            "brightness_max": self.brightness_max,
+        }
+        for name, value in numeric_fields.items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ValueError(f"{name} must be a finite number")
+        if not isinstance(self.info, bool):
+            raise ValueError("info must be a boolean")
+        if not isinstance(self.socket, str):
+            raise ValueError("socket must be a path string")
+        for name in ("direction", "color", "easing", "easing_type", "brightness_type"):
+            if not isinstance(getattr(self, name), str):
+                raise ValueError(f"{name} must be a string")
+
         self.easing = {"exp": "exponential", "sin": "sine"}.get(self.easing.lower(), self.easing.lower())
         self.easing_type = self.easing_type.lower().replace("-", "")
         self.brightness_type = self.brightness_type.lower()
+        self.direction = self.direction.lower()
+        self.color = self.color.lower()
 
         if not 1 <= self.fps <= 240:
             raise ValueError("fps must be between 1 and 240")
@@ -38,8 +58,8 @@ class Config:
             raise ValueError("spawnrate cannot be negative")
         if self.lifetime <= 0:
             raise ValueError("lifetime must be greater than zero")
-        if self.lifetime_random < 0:
-            raise ValueError("lifetime_random cannot be negative")
+        if self.lifetime_random < 0 or self.lifetime_random >= self.lifetime:
+            raise ValueError("lifetime_random must be non-negative and smaller than lifetime")
         if self.direction not in {"left", "right", "both"}:
             raise ValueError("direction must be left, right, or both")
         if self.color not in {
@@ -51,52 +71,44 @@ class Config:
             raise ValueError("easing must be linear, quad, cubic, exponential, or sine")
         if self.easing_type not in {"in", "out", "inout"}:
             raise ValueError("easing_type must be in, out, or inout")
-        if not 0.0 <= self.fade_in <= 1.0:
-            raise ValueError("fade_in must be between 0 and 1")
-        if not 0.0 <= self.fade_out <= 1.0:
-            raise ValueError("fade_out must be between 0 and 1")
+        if not 0.0 <= self.fade_in <= 1.0 or not 0.0 <= self.fade_out <= 1.0:
+            raise ValueError("fade values must be between 0 and 1")
         if self.brightness_type not in {"distance", "random"}:
             raise ValueError("brightness_type must be distance or random")
-        if not 0.0 <= self.brightness_min <= 1.0:
-            raise ValueError("brightness_min must be between 0 and 1")
-        if not 0.0 <= self.brightness_max <= 1.0:
-            raise ValueError("brightness_max must be between 0 and 1")
+        if not 0.0 <= self.brightness_min <= 1.0 or not 0.0 <= self.brightness_max <= 1.0:
+            raise ValueError("brightness values must be between 0 and 1")
         if self.brightness_min > self.brightness_max:
             raise ValueError("brightness_min cannot exceed brightness_max")
-        if not isinstance(self.socket, str):
-            raise ValueError("socket must be a path string")
 
-    def apply_setting(self, key: str, value: str) -> bool:
-        key = key.lower().replace("-", "_")
+    def with_settings(self, settings: dict) -> Config:
+        if not isinstance(settings, dict) or not settings:
+            raise ValueError("settings must be a non-empty object")
         aliases = {
             "r": "spawnrate", "l": "lifetime", "lr": "lifetime_random",
             "d": "direction", "e": "easing", "et": "easing_type",
             "fi": "fade_in", "fo": "fade_out", "bt": "brightness_type",
             "bm": "brightness_min", "bx": "brightness_max", "c": "color",
-            "i": "info", "s": "socket",
+            "i": "info",
         }
-        key = aliases.get(key, key)
-        if key not in self.__dataclass_fields__:
-            return False
-        current = getattr(self, key)
+        normalized = {}
+        allowed = set(self.__dataclass_fields__) - {"socket"}
+        for raw_key, value in settings.items():
+            if not isinstance(raw_key, str):
+                raise ValueError("setting names must be strings")
+            key = raw_key.lower().replace("-", "_")
+            key = aliases.get(key, key)
+            if key == "socket":
+                raise ValueError("socket cannot be changed at runtime")
+            if key not in allowed:
+                raise ValueError(f"unknown setting: {raw_key}")
+            normalized[key] = value
+        candidate = replace(self, **normalized)
+        candidate.validate()
+        return candidate
+
+    def apply_setting(self, key: str, value: str) -> bool:
         try:
-            if isinstance(current, bool):
-                if value.lower() not in {"1", "0", "true", "false", "yes", "no"}:
-                    return False
-                parsed = value.lower() in {"1", "true", "yes"}
-            elif isinstance(current, int):
-                parsed = int(value)
-            elif isinstance(current, float):
-                parsed = float(value)
-            else:
-                parsed = value.lower() if key != "socket" else value
-            old = current
-            setattr(self, key, parsed)
-            try:
-                self.validate()
-            except (TypeError, ValueError):
-                setattr(self, key, old)
-                return False
+            self.__dict__.update(self.with_settings({key: value}).__dict__)
             return True
         except (TypeError, ValueError):
             return False
