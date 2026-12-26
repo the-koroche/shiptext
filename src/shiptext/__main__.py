@@ -22,7 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--lifetime", type=float, help="base ship lifetime in seconds")
     parser.add_argument("--direction", choices=("left", "right", "both"))
     parser.add_argument("--color", help="ship color: white, red, green, cyan, random")
-    parser.add_argument("-i", "--info", action="store_true", help="show FPS and ship count")
+    parser.add_argument("-i", "--info", action="store_true", default=None, help="show FPS and ship count")
     return parser
 
 
@@ -36,7 +36,8 @@ def main() -> int:
             value = getattr(args, key)
             if value is not None:
                 setattr(config, key, value)
-        config.info = args.info
+        if args.info is not None:
+            config.info = args.info
         config.validate()
     except (OSError, ValueError) as error:
         parser.error(str(error))
