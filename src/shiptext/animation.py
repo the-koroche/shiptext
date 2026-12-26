@@ -65,7 +65,12 @@ def ease(progress: float, kind: str, easing_type: str) -> float:
 def _number(value, name: str, minimum=None, maximum=None) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise ValueError(f"{name} must be a finite number")
-    result = float(value)
+    try:
+        result = float(value)
+    except (OverflowError, ValueError):
+        raise ValueError(f"{name} must be a finite number") from None
+    if not math.isfinite(result):
+        raise ValueError(f"{name} must be a finite number")
     if minimum is not None and result < minimum:
         raise ValueError(f"{name} must be at least {minimum}")
     if maximum is not None and result > maximum:
@@ -251,7 +256,11 @@ class Animation:
         values.update(changes)
         values.pop("id", None)
         values.pop("age", None)
-        replacement = self._make_ship(values, width, height)
+        next_id = self._next_id
+        try:
+            replacement = self._make_ship(values, width, height)
+        finally:
+            self._next_id = next_id
         replacement.id = ship.id
         replacement.age = 0.0 if "x" in changes else ship.age
         if "x" not in changes:

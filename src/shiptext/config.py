@@ -34,7 +34,13 @@ class Config:
             "brightness_max": self.brightness_max,
         }
         for name, value in numeric_fields.items():
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"{name} must be a finite number")
+            try:
+                finite = math.isfinite(float(value))
+            except (OverflowError, ValueError):
+                finite = False
+            if not finite:
                 raise ValueError(f"{name} must be a finite number")
         if not isinstance(self.info, bool):
             raise ValueError("info must be a boolean")
@@ -106,7 +112,16 @@ class Config:
 
     def apply_setting(self, key: str, value: str) -> bool:
         try:
-            current = getattr(self, key.lower().replace("-", "_"), None)
+            normalized = key.lower().replace("-", "_")
+            aliases = {
+                "r": "spawnrate", "l": "lifetime", "lr": "lifetime_random",
+                "d": "direction", "e": "easing", "et": "easing_type",
+                "fi": "fade_in", "fo": "fade_out", "bt": "brightness_type",
+                "bm": "brightness_min", "bx": "brightness_max", "c": "color",
+                "i": "info",
+            }
+            normalized = aliases.get(normalized, normalized)
+            current = getattr(self, normalized, None)
             if isinstance(current, bool):
                 if value.lower() not in {"1", "0", "true", "false", "yes", "no"}:
                     return False

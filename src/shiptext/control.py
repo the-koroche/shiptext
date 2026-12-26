@@ -35,8 +35,8 @@ class ControlServer:
                     raise FileExistsError(f"refusing to replace non-socket path: {path}")
                 os.unlink(path)
             self.server.bind(path)
-            os.chmod(path, 0o600)
             self.bound = True
+            os.chmod(path, 0o600)
             self.server.listen(4)
         except OSError:
             self.server.close()
