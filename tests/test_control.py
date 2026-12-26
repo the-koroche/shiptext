@@ -1,5 +1,6 @@
 import socket
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -14,12 +15,13 @@ class ControlServerTests(unittest.TestCase):
                 client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 try:
                     client.connect(path)
-                    client.sendall(b"status\npause\n")
+                    client.sendall(b"status\\npause\\n")
                     received = []
                     for _ in range(20):
                         received.extend(server.poll())
                         if len(received) == 2:
                             break
+                        time.sleep(0.005)
                     self.assertEqual(received, ["status", "pause"])
                 finally:
                     client.close()
