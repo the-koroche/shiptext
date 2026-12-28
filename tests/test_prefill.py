@@ -31,6 +31,8 @@ class AnimationPrefillTests(unittest.TestCase):
         self.assertTrue(all(0 <= ship.y < 12 for ship in ships))
         self.assertLessEqual(len(ships), 50)
         self.assertGreater(len({round(ship.age / ship.lifetime, 2) for ship in ships}), 1)
+        self.assertEqual([ship.lifetime for ship in ships],
+                         sorted((ship.lifetime for ship in ships), reverse=True))
 
     def test_fill_respects_spawnrate_times_maximum_lifetime(self):
         config = Config(spawnrate=110, lifetime_min=5, lifetime_max=5)
