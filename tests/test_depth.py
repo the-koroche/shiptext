@@ -48,10 +48,10 @@ class DepthModeTests(unittest.TestCase):
         config = Config(lifetime_min=2.0, lifetime_max=5.0, fade_in=1.0, fade_out=1.0,
                         alpha_min=0.0, alpha_max=0.0, alpha_type="random", info=True)
         animation = Animation(config)
-        animation.spawn({"shape": "###\n##", "x": 1, "y": 0, "lifetime": 3.5}, 12, 3)
+        animation.spawn({"shape": "###\n##", "x": 1, "y": 0, "lifetime": 3.5}, 20, 3)
         output = io.StringIO()
         with patch.object(sys, "stdout", output):
-            _draw(FakeTerminal(), animation, config, 60.0, 12, 3, depth=True)
+            _draw(FakeTerminal(), animation, config, 60.0, 20, 3, depth=True)
         rendered = output.getvalue()
         self.assertIn("<BG:0,0,0>", rendered)
         self.assertIn("<BG:128,128,128>", rendered)
