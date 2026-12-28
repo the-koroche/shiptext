@@ -23,6 +23,8 @@ Run it as a module with `python -m shiptext`.
 ```text
 shiptext --help
 shiptext --fps 30 --spawnrate 5 --direction both --color cyan
+shiptext --lifetime-min 2 --lifetime-max 5
+shiptext --lifetime 4
 shiptext --ships-file ships.json
 shiptext --easing cubic --easing-type inout
 shiptext --fade-in 0.15 --fade-out 0.15
@@ -56,7 +58,7 @@ Blessed provides terminal capability detection, 24-bit RGB color sequences, curs
 
 ## Easing
 
-Ships move between a start and target position over their lifetime. Available curves are `linear`, `quad`, `cubic`, `exponential`, and `sine`; types are `in`, `out`, and `inout`. The default is `cubic` with `inout`.
+Ships move between a start and target position over their lifetime. Each ship receives its own random lifetime in the configured range `lifetime_min` to `lifetime_max`. Use `--lifetime-min` (`-lm`) and `--lifetime-max` (`-lx`) to set the bounds. If only one bound is provided, the other is inferred with a two-second difference; defaults are 2 and 5 seconds. The legacy `--lifetime VALUE` sets the range to `VALUE-2` through `VALUE+2` and cannot be combined with either bound. Negative or zero lifetimes are rejected; if the minimum exceeds the maximum, the minimum is clamped down to the maximum. Available curves are `linear`, `quad`, `cubic`, `exponential`, and `sine`; types are `in`, `out`, and `inout`. The default is `cubic` with `inout`.
 
 ## Fading and brightness
 
@@ -104,8 +106,8 @@ TOML is used only for startup configuration:
 [shiptext]
 fps = 60
 spawnrate = 10.0
-lifetime = 2.5
-lifetime_random = 0.5
+lifetime_min = 2.0
+lifetime_max = 5.0
 direction = "both"
 color = "randombright"
 easing = "cubic"
