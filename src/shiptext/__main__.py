@@ -32,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-lx", "--lifetime-max", type=float, help="maximum ship lifetime in seconds")
     parser.add_argument("--direction", choices=("left", "right", "both"))
     parser.add_argument("--color", help="ship color: white, red, green, cyan, random")
+    parser.add_argument("--background-color", help="terminal background color: same choices as --color, or default")
     parser.add_argument("-e", "--easing", choices=("linear", "quad", "cubic", "exponential", "exp", "sine", "sin"))
     parser.add_argument("-et", "--easing-type", choices=("in", "out", "inout", "in-out"))
     parser.add_argument("-fi", "--fade-in", type=float)
@@ -72,7 +73,7 @@ def main() -> int:
 
         mapping = {
             "fps": "fps", "spawnrate": "spawnrate", "direction": "direction",
-            "color": "color", "easing": "easing", "easing_type": "easing_type",
+            "color": "color", "background_color": "background_color", "easing": "easing", "easing_type": "easing_type",
             "fade_in": "fade_in", "fade_out": "fade_out",
             "brightness_type": "brightness_type", "brightness_min": "brightness_min",
             "brightness_max": "brightness_max", "socket": "socket",
