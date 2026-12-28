@@ -20,31 +20,50 @@ def _default_socket_path() -> str:
     return str(Path(tempfile.gettempdir()) / f"shiptext-{uid}.sock")
 
 
+class ConfigDefaultsHelpFormatter(argparse.HelpFormatter):
+    def _get_help_string(self, action: argparse.Action) -> str:
+        help_text = super()._get_help_string(action)
+        display_default = getattr(action, "display_default", None)
+        if display_default is not None:
+            return f"{help_text} (default: {display_default})"
+        return help_text
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="shiptext", description="Animated ASCII ships for your terminal.")
+    defaults = Config()
+    parser = argparse.ArgumentParser(
+        prog="shiptext",
+        description="Animated ASCII ships for your terminal.",
+        formatter_class=ConfigDefaultsHelpFormatter,
+    )
+
+    def add_argument(*args, display_default=None, **kwargs):
+        action = parser.add_argument(*args, **kwargs)
+        action.display_default = display_default
+        return action
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("-c", "--config", metavar="PATH", help="load settings from a TOML file")
     parser.add_argument("-sf", "--ships-file", metavar="PATH", help="load custom left/right ship shapes from a JSON file")
-    parser.add_argument("-f", "--fps", type=int)
-    parser.add_argument("-s", "--spawnrate", type=float)
-    parser.add_argument("-l", "--lifetime", type=float, help="set lifetime range to VALUE-2 through VALUE+2")
-    parser.add_argument("-lm", "--lifetime-min", type=float, help="minimum ship lifetime in seconds")
-    parser.add_argument("-lx", "--lifetime-max", type=float, help="maximum ship lifetime in seconds")
-    parser.add_argument("-d", "--direction", choices=("left", "right", "both"))
-    parser.add_argument("-C", "--color", help="ship color: white, red, green, cyan, random")
-    parser.add_argument("-bg", "--background-color", help="terminal background color: same choices as --color, or default")
-    parser.add_argument("-e", "--easing", choices=("linear", "quad", "cubic", "exponential", "exp", "sine", "sin"))
-    parser.add_argument("-et", "--easing-type", choices=("in", "out", "inout", "in-out"))
-    parser.add_argument("-fi", "--fade-in", type=float)
-    parser.add_argument("-fo", "--fade-out", type=float)
-    parser.add_argument("-at", "--alpha-type", choices=("distance", "random"))
-    parser.add_argument("-am", "--alpha-min", type=float)
-    parser.add_argument("-ax", "--alpha-max", type=float)
+    add_argument("-f", "--fps", type=int, display_default=str(defaults.fps))
+    add_argument("-s", "--spawnrate", type=float, display_default=f"{defaults.spawnrate:g}")
+    add_argument("-l", "--lifetime", type=float, help="set lifetime range to VALUE-2 through VALUE+2", display_default=f"{defaults.lifetime_min:g}–{defaults.lifetime_max:g} s")
+    add_argument("-lm", "--lifetime-min", type=float, help="minimum ship lifetime in seconds", display_default=f"{defaults.lifetime_min:g} s")
+    add_argument("-lx", "--lifetime-max", type=float, help="maximum ship lifetime in seconds", display_default=f"{defaults.lifetime_max:g} s")
+    add_argument("-d", "--direction", choices=("left", "right", "both"), display_default=defaults.direction)
+    add_argument("-C", "--color", help="ship color: white, red, green, cyan, random", display_default=defaults.color)
+    add_argument("-bg", "--background-color", help="terminal background color: same choices as --color, or default", display_default=defaults.background_color)
+    add_argument("-e", "--easing", choices=("linear", "quad", "cubic", "exponential", "exp", "sine", "sin"), display_default=defaults.easing)
+    add_argument("-et", "--easing-type", choices=("in", "out", "inout", "in-out"), display_default=defaults.easing_type)
+    add_argument("-fi", "--fade-in", type=float, display_default=f"{defaults.fade_in:g}")
+    add_argument("-fo", "--fade-out", type=float, display_default=f"{defaults.fade_out:g}")
+    add_argument("-at", "--alpha-type", choices=("distance", "random"), display_default=defaults.alpha_type)
+    add_argument("-am", "--alpha-min", type=float, display_default=f"{defaults.alpha_min:g}")
+    add_argument("-ax", "--alpha-max", type=float, display_default=f"{defaults.alpha_max:g}")
     parser.add_argument("-S", "--socket", metavar="PATH", help="Unix-domain JSON control socket")
-    parser.add_argument("-i", "--info", action="store_true", default=None, help="show FPS and ship count")
-    parser.add_argument("--block", action="store_true", help="ignore keyboard quit; control through the JSON socket")
-    parser.add_argument("--screensaver", action="store_true", help="quit on keyboard input")
-    parser.add_argument("--depth", action="store_true", help="start in depth-texture rendering mode")
+    add_argument("-i", "--info", action="store_true", default=None, help="show FPS and ship count", display_default="off")
+    add_argument("--block", action="store_true", help="ignore keyboard quit; control through the JSON socket", display_default="off")
+    add_argument("--screensaver", action="store_true", help="quit on keyboard input", display_default="off")
+    add_argument("--depth", action="store_true", help="start in depth-texture rendering mode", display_default="off")
     return parser
 
 
