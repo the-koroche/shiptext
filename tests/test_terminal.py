@@ -1,9 +1,11 @@
 import signal
 import unittest
 
+import shiptext.terminal as terminal_module
+
 from unittest.mock import Mock, call, patch
 
-from shiptext.terminal import _QuitRequested, _handle_quit_signal, _is_quit_key, _is_depth_key, _is_info_key, _is_restart_key, _read_key, _signal_policy
+from shiptext.terminal import _QuitRequested, _handle_quit_signal, _is_quit_key, _is_depth_key, _is_info_key, _is_restart_key, _read_key, _signal_policy, _disable_software_flow_control
 
 
 class QuitKeyTests(unittest.TestCase):
@@ -78,6 +80,21 @@ class SignalPolicyTests(unittest.TestCase):
             self.assertEqual(set_signal.call_args_list[-3:], [
                 call(signum, previous[signum]) for signum in signals
             ])
+
+
+class SoftwareFlowControlTests(unittest.TestCase):
+    def test_disables_ixon_and_restores_original_terminal_attributes(self):
+        original = [0x100, 0x200, 0x300, 0x400, 0x500, 0x600, [0] * 32]
+        expected = original.copy()
+        expected[0] &= ~terminal_module.termios.IXON
+
+        with patch.object(terminal_module.termios, "tcgetattr", return_value=original) as get_attrs, \\
+             patch.object(terminal_module.termios, "tcsetattr") as set_attrs:
+            with _disable_software_flow_control(7):
+                get_attrs.assert_called_once_with(7)
+                set_attrs.assert_called_once_with(7, terminal_module.termios.TCSANOW, expected)
+            self.assertEqual(set_attrs.call_args_list[-1].args,
+                             (7, terminal_module.termios.TCSANOW, original))
 
 
 if __name__ == "__main__":
