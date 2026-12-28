@@ -10,8 +10,8 @@ import tomllib
 class Config:
     fps: int = 60
     spawnrate: float = 10.0
-    lifetime: float = 2.5
-    lifetime_random: float = 0.5
+    lifetime_min: float = 2.0
+    lifetime_max: float = 5.0
     direction: str = "right"
     color: str = "white"
     easing: str = "cubic"
@@ -28,8 +28,8 @@ class Config:
         if isinstance(self.fps, bool) or not isinstance(self.fps, int):
             raise ValueError("fps must be an integer")
         numeric_fields = {
-            "spawnrate": self.spawnrate, "lifetime": self.lifetime,
-            "lifetime_random": self.lifetime_random, "fade_in": self.fade_in,
+            "spawnrate": self.spawnrate, "lifetime_min": self.lifetime_min,
+            "lifetime_max": self.lifetime_max, "fade_in": self.fade_in,
             "fade_out": self.fade_out, "brightness_min": self.brightness_min,
             "brightness_max": self.brightness_max,
         }
@@ -60,10 +60,12 @@ class Config:
             raise ValueError("fps must be between 1 and 240")
         if self.spawnrate < 0:
             raise ValueError("spawnrate cannot be negative")
-        if self.lifetime <= 0:
-            raise ValueError("lifetime must be greater than zero")
-        if self.lifetime_random < 0:
-            raise ValueError("lifetime_random cannot be negative")
+        if self.lifetime_min <= 0 or self.lifetime_max <= 0:
+            raise ValueError("lifetime values must be greater than zero")
+        if self.lifetime_min > 86400.0 or self.lifetime_max > 86400.0:
+            raise ValueError("lifetime values cannot exceed 86400 seconds")
+        if self.lifetime_min > self.lifetime_max:
+            self.lifetime_min = self.lifetime_max
         if self.direction not in {"left", "right", "both"}:
             raise ValueError("direction must be left, right, or both")
         if self.color not in {
@@ -88,7 +90,7 @@ class Config:
         if not isinstance(settings, dict) or not settings:
             raise ValueError("settings must be a non-empty object")
         aliases = {
-            "r": "spawnrate", "l": "lifetime", "lr": "lifetime_random",
+            "r": "spawnrate", "lm": "lifetime_min", "lx": "lifetime_max",
             "d": "direction", "e": "easing", "et": "easing_type",
             "fi": "fade_in", "fo": "fade_out", "bt": "brightness_type",
             "bm": "brightness_min", "bx": "brightness_max", "c": "color",
@@ -106,6 +108,10 @@ class Config:
             if key not in allowed:
                 raise ValueError(f"unknown setting: {raw_key}")
             normalized[key] = value
+        if "lifetime_min" in normalized and "lifetime_max" not in normalized:
+            normalized["lifetime_max"] = normalized["lifetime_min"] + 2.0
+        elif "lifetime_max" in normalized and "lifetime_min" not in normalized:
+            normalized["lifetime_min"] = normalized["lifetime_max"] - 2.0
         candidate = replace(self, **normalized)
         candidate.validate()
         return candidate
@@ -114,7 +120,7 @@ class Config:
         try:
             normalized = key.lower().replace("-", "_")
             aliases = {
-                "r": "spawnrate", "l": "lifetime", "lr": "lifetime_random",
+                "r": "spawnrate", "lm": "lifetime_min", "lx": "lifetime_max",
                 "d": "direction", "e": "easing", "et": "easing_type",
                 "fi": "fade_in", "fo": "fade_out", "bt": "brightness_type",
                 "bm": "brightness_min", "bx": "brightness_max", "c": "color",
@@ -148,6 +154,11 @@ def load_config(path: str | Path) -> Config:
     unknown = set(options) - allowed
     if unknown:
         raise ValueError(f"unknown configuration option(s): {', '.join(sorted(unknown))}")
+    options = dict(options)
+    if "lifetime_min" in options and "lifetime_max" not in options:
+        options["lifetime_max"] = options["lifetime_min"] + 2.0
+    elif "lifetime_max" in options and "lifetime_min" not in options:
+        options["lifetime_min"] = options["lifetime_max"] - 2.0
     config = Config(**options)
     config.validate()
     return config
