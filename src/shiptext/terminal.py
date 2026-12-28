@@ -154,10 +154,10 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 if 0 <= column < width:
                     frame[row_index][column] = (char, rgb, bold, frame_background_rgb)
 
-    if config.info and not depth and width >= 12 and height:
+    if config.info and width >= 12 and height:
         label = f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
         for column, char in enumerate(label[:width]):
-            frame[0][column] = (char, (255, 255, 255), True, background_rgb)
+            frame[0][column] = (char, (255, 255, 255), True, frame_background_rgb)
 
     output = [term.home]
     for row_index, row in enumerate(frame):
@@ -191,6 +191,22 @@ def _is_depth_key(key: str) -> bool:
     return key in ("d", "D", "в", "В")
 
 
+def _is_info_key(key: str) -> bool:
+    return key in ("i", "I", "ш", "Ш")
+
+
+def _is_restart_key(key: str) -> bool:
+    return key in ("r", "R", "к", "К")
+
+
+def _read_key(term: Terminal, block: bool) -> str:
+    if block:
+        return ""
+    # shiptext only handles single-character shortcuts, so do not wait for
+    # Escape-prefixed terminal sequences to arrive.
+    return str(term.inkey(timeout=0, esc_delay=0))
+
+
 def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, ship_shapes=None, depth: bool = False) -> None:
     animation = Animation(config, *(ship_shapes or (None, None)))
     previous = time.monotonic()
@@ -204,13 +220,18 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
 
     with ControlServer(config.socket) as control:
         while not state["stop"]:
-            key = term.inkey(timeout=0)
+            key = _read_key(term, block)
             if screensaver and key:
                 break
-            if not screensaver and _is_depth_key(key):
-                depth = not depth
-            if not block and not screensaver and _is_quit_key(key):
-                break
+            if not block and not screensaver:
+                if _is_quit_key(key):
+                    break
+                if _is_depth_key(key):
+                    depth = not depth
+                elif _is_info_key(key):
+                    config.info = not config.info
+                elif _is_restart_key(key):
+                    animation = Animation(config, *(ship_shapes or (None, None)))
 
             width = max(0, term.width)
             height = max(0, term.height)
