@@ -7,6 +7,7 @@ import sys
 import tempfile
 
 from shiptext import __version__
+from shiptext.animation import load_ship_shapes
 from shiptext.config import Config, load_config
 from shiptext.terminal import run
 
@@ -23,6 +24,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="shiptext", description="Animated ASCII ships for your terminal.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("-c", "--config", metavar="PATH", help="load settings from a TOML file")
+    parser.add_argument("--ships-file", metavar="PATH", help="load custom left/right ship shapes from a JSON file")
     parser.add_argument("--fps", type=int)
     parser.add_argument("--spawnrate", type=float)
     parser.add_argument("--lifetime", type=float)
@@ -50,6 +52,7 @@ def main() -> int:
         parser.error("--block and --screensaver cannot be used together")
 
     try:
+        ship_shapes = load_ship_shapes(args.ships_file) if args.ships_file else None
         config = load_config(args.config) if args.config else Config()
         mapping = {
             "fps": "fps", "spawnrate": "spawnrate", "lifetime": "lifetime",
@@ -72,7 +75,7 @@ def main() -> int:
         parser.error(str(error))
 
     try:
-        run(config, block=args.block, screensaver=args.screensaver)
+        run(config, block=args.block, screensaver=args.screensaver, ship_shapes=ship_shapes)
     except OSError as error:
         print(f"shiptext: runtime error: {error}", file=sys.stderr)
         return 1
