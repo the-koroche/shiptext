@@ -71,8 +71,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="rightward spawn probability; 0 = left, 1 = right, 0.5 = even mix (left/right also accepted)",
         display_default=str(defaults.direction),
     )
-    add_argument("-C", "--color", help="ship color: white, red, green, cyan, random", display_default=defaults.color)
-    add_argument("-bg", "--background-color", help="terminal background color: same choices as --color, or default", display_default=defaults.background_color)
+    add_argument("-C", "--color", help="ship color: ANSI names, #RGB/#RRGGBB, rgb(R,G,B), ansi256(N), random", display_default=defaults.color)
+    add_argument("-bg", "--background-color", help="terminal background: same formats as --color, or default", display_default=defaults.background_color)
     add_argument("-e", "--easing", choices=("linear", "quad", "cubic", "exponential", "exp", "sine", "sin"), help="movement interpolation curve; controls how ships accelerate and decelerate", display_default=defaults.easing)
     add_argument("-et", "--easing-type", choices=("in", "out", "inout", "in-out"), help="curve direction: in accelerates, out decelerates, inout combines both", display_default=defaults.easing_type)
     add_argument("-fi", "--fade-in", type=float, help="fade ships in near their starting edge (fraction of terminal width, 0–1)", display_default=f"{defaults.fade_in:g}")
