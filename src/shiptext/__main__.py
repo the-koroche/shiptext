@@ -75,8 +75,8 @@ def main() -> int:
             "fps": "fps", "spawnrate": "spawnrate", "direction": "direction",
             "color": "color", "background_color": "background_color", "easing": "easing", "easing_type": "easing_type",
             "fade_in": "fade_in", "fade_out": "fade_out",
-            "brightness_type": "brightness_type", "brightness_min": "brightness_min",
-            "brightness_max": "brightness_max", "socket": "socket",
+            "alpha_type": "alpha_type", "alpha_min": "alpha_min",
+            "alpha_max": "alpha_max", "socket": "socket",
         }
         for arg_name, config_name in mapping.items():
             value = getattr(args, arg_name)
