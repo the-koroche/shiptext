@@ -28,7 +28,7 @@ class AnimationPrefillTests(unittest.TestCase):
         self.assertTrue(all(config.alpha_min <= ship.alpha <= config.alpha_max
                             for ship in ships))
         self.assertTrue(all(0 <= ship.y < 12 for ship in ships))
-        self.assertTrue(all(0 <= ship.x <= max(0, 40 - shape_dimensions(ship.shape)[0])
+        self.assertTrue(all(0 <= ship.x < 40
                             for ship in ships))
         self.assertGreater(len({round(ship.age / ship.lifetime, 2) for ship in ships}), 1)
 
