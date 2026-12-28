@@ -1,12 +1,23 @@
+import os
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from shiptext.__main__ import build_parser
 from shiptext.config import Config
 from shiptext.expressions import evaluate_expression
-from shiptext.terminal import _resolve_viewport
+from shiptext.terminal import _resolve_viewport, _terminal_dimensions
 
 
 class ViewportExpressionTests(unittest.TestCase):
+    def test_terminal_dimensions_are_queried_again_after_each_resize(self):
+        term = SimpleNamespace(width=80, height=24)
+        sizes = [os.terminal_size((100, 30)), os.terminal_size((120, 40))]
+        with patch("shiptext.terminal.os.get_terminal_size", side_effect=sizes) as get_size:
+            self.assertEqual(_terminal_dimensions(term, fd=1), (100, 30))
+            self.assertEqual(_terminal_dimensions(term, fd=1), (120, 40))
+        self.assertEqual(get_size.call_count, 2)
+
     def test_arithmetic_and_terminal_variables(self):
         self.assertEqual(evaluate_expression("width-10", 100, 40), 90)
         self.assertEqual(evaluate_expression("height+10", 100, 40), 50)
