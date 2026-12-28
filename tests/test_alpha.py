@@ -42,7 +42,7 @@ class AlphaTests(unittest.TestCase):
         self.assertFalse(config.apply_setting("bm", "0.4"))
 
     def test_new_cli_options_are_accepted(self):
-        with patch.object(sys, "argv", ["shiptext", "-am", "0.3", "-ax", "0.8", "-at", "random"]):
+        with patch.object(sys, "argv", ["shiptext", "--alpha-min", "0.3", "--alpha-max", "0.8", "--alpha-type", "random"]):
             with patch("shiptext.__main__.run") as run:
                 self.assertEqual(main(), 0)
                 config = run.call_args.args[0]
@@ -67,6 +67,11 @@ class AlphaTests(unittest.TestCase):
         ship.alpha = 0.0
         ship.x = 50.0
         self.assertEqual(ship.rendered_color(100, config, background), background)
+
+        config.fade_in = 0.0
+        config.fade_out = 0.0
+        ship.alpha = 0.5
+        self.assertEqual(ship.rendered_color(100, config, background), (140, 58, 34))
 
     def test_terminal_background_query_and_fallback(self):
         class TerminalWithBackground:
