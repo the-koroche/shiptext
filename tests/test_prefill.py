@@ -1,0 +1,58 @@
+import sys
+import unittest
+from unittest.mock import patch
+
+from shiptext.animation import Animation, shape_dimensions
+from shiptext.config import Config
+from shiptext.__main__ import build_parser, main
+from shiptext.terminal import _is_fill_key
+
+
+class AnimationPrefillTests(unittest.TestCase):
+    def test_fill_replaces_scene_with_ships_at_different_lifecycle_stages(self):
+        config = Config(spawnrate=0, lifetime_min=2, lifetime_max=5,
+                        direction=0.5, alpha_min=0.2, alpha_max=1.0)
+        animation = Animation(config)
+        animation.spawn({"x": 1, "y": 1}, 40, 12)
+
+        ships = animation.fill(40, 12)
+
+        self.assertGreater(len(ships), 0)
+        self.assertEqual(animation.ships, ships)
+        self.assertEqual(animation.elapsed, 0.0)
+        self.assertEqual(animation.spawn_clock, 0.0)
+        self.assertEqual(len({ship.id for ship in ships}), len(ships))
+        self.assertTrue(all(0.0 < ship.age < ship.lifetime for ship in ships))
+        self.assertTrue(all(config.lifetime_min <= ship.lifetime <= config.lifetime_max
+                            for ship in ships))
+        self.assertTrue(all(config.alpha_min <= ship.alpha <= config.alpha_max
+                            for ship in ships))
+        self.assertTrue(all(0 <= ship.y < 12 for ship in ships))
+        self.assertTrue(all(0 <= ship.x <= max(0, 40 - shape_dimensions(ship.shape)[0])
+                            for ship in ships))
+        self.assertGreater(len({round(ship.age / ship.lifetime, 2) for ship in ships}), 1)
+
+    def test_fill_handles_empty_viewport_and_clears_existing_ships(self):
+        animation = Animation(Config(spawnrate=0))
+        animation.spawn({}, 20, 5)
+        self.assertEqual(animation.fill(0, 5), [])
+        self.assertEqual(animation.ships, [])
+
+    def test_fill_key_supports_english_and_russian_layouts(self):
+        for key in ("f", "F", "а", "А"):
+            with self.subTest(key=key):
+                self.assertTrue(_is_fill_key(key))
+        for key in ("r", "R", "ф", "я"):
+            with self.subTest(key=key):
+                self.assertFalse(_is_fill_key(key))
+
+    def test_prefill_cli_flag_is_forwarded_to_runtime(self):
+        self.assertTrue(build_parser().parse_args(["--prefill"]).prefill)
+        with patch.object(sys, "argv", ["shiptext", "--prefill"]):
+            with patch("shiptext.__main__.run") as run:
+                self.assertEqual(main(), 0)
+        self.assertTrue(run.call_args.kwargs["prefill"])
+
+
+if __name__ == "__main__":
+    unittest.main()
