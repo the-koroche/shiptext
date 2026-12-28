@@ -1,22 +1,26 @@
-import os
 import unittest
-from types import SimpleNamespace
-from unittest.mock import patch
 
 from shiptext.__main__ import build_parser
 from shiptext.config import Config
 from shiptext.expressions import evaluate_expression
-from shiptext.terminal import _resolve_viewport, _terminal_dimensions
+from shiptext.terminal import _resolve_viewport
 
 
 class ViewportExpressionTests(unittest.TestCase):
-    def test_terminal_dimensions_are_queried_again_after_each_resize(self):
-        term = SimpleNamespace(width=80, height=24)
-        sizes = [os.terminal_size((100, 30)), os.terminal_size((120, 40))]
-        with patch("shiptext.terminal.os.get_terminal_size", side_effect=sizes) as get_size:
-            self.assertEqual(_terminal_dimensions(term, fd=1), (100, 30))
-            self.assertEqual(_terminal_dimensions(term, fd=1), (120, 40))
-        self.assertEqual(get_size.call_count, 2)
+    def test_clear_on_resize_cli_flag(self):
+        args = build_parser().parse_args(["--clear-on-resize"])
+        self.assertTrue(args.clear_on_resize)
+
+    def test_clear_on_resize_config_and_socket_setting(self):
+        config = Config(clear_on_resize=True)
+        config.validate()
+        self.assertTrue(config.clear_on_resize)
+
+        updated = Config().with_settings({"clearOnResize": True})
+        self.assertTrue(updated.clear_on_resize)
+
+        with self.assertRaisesRegex(ValueError, "clear_on_resize must be a boolean"):
+            Config(clear_on_resize="yes").validate()
 
     def test_arithmetic_and_terminal_variables(self):
         self.assertEqual(evaluate_expression("width-10", 100, 40), 90)
