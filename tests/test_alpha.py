@@ -18,7 +18,7 @@ class AlphaTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.toml"
             path.write_text(
-                '[shiptext]\\nalpha_type = "distance"\\nalpha_min = 0.3\\nalpha_max = 0.9\\n',
+                '[shiptext]\nalpha_type = "distance"\nalpha_min = 0.3\nalpha_max = 0.9\n',
                 encoding="utf-8",
             )
             loaded = load_config(path)
@@ -27,7 +27,7 @@ class AlphaTests(unittest.TestCase):
     def test_old_brightness_configuration_is_not_supported(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.toml"
-            path.write_text("[shiptext]\\nbrightness_min = 0.3\\n", encoding="utf-8")
+            path.write_text("[shiptext]\nbrightness_min = 0.3\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "unknown configuration"):
                 load_config(path)
 
