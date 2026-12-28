@@ -33,7 +33,7 @@ shiptext --screensaver
 shiptext --info
 ```
 
-Use `--ships-file PATH` to load custom ship shapes from a JSON file. The file must contain non-empty `left` and `right` arrays of strings; each string may contain `\n` escapes for multi-line shapes. When omitted, the built-in shapes are used. See [Custom ship shapes](#custom-ship-shapes) below.
+Use `--ships-file PATH` to load custom ship shapes from a JSON file. The file must contain `left` and `right` arrays of strings (at least one array must be non-empty); each string may contain `\n` escapes for multi-line shapes. When omitted, the built-in shapes are used. See [Custom ship shapes](#custom-ship-shapes) below.
 
 In normal mode, press `q` or `Q` to quit. `--block` disables keyboard quitting and requires the JSON control socket; if no socket path is configured, shiptext creates one in `$XDG_RUNTIME_DIR/shiptext.sock` (or a per-user path in the system temporary directory). `--screensaver` exits on keyboard input. The two modes cannot be combined.
 
