@@ -17,7 +17,13 @@ _OPERATORS = {
 }
 
 
-def evaluate_expression(expression: int | float | str, width: int, height: int) -> int:
+def evaluate_expression(
+    expression: int | float | str,
+    width: int,
+    height: int,
+    *,
+    variables: dict[str, int] | None = None,
+) -> int:
     """Evaluate a numeric value or a restricted arithmetic expression."""
     if isinstance(expression, bool):
         raise ValueError("viewport values must be numbers or arithmetic expressions")
@@ -31,16 +37,18 @@ def evaluate_expression(expression: int | float | str, width: int, height: int) 
         if sum(1 for _ in ast.walk(tree)) > 64:
             raise ValueError("viewport expression is too complex")
 
+        names = {"width": width, "height": height}
+        if variables:
+            names.update(variables)
+
         def visit(node):
             if isinstance(node, ast.Expression):
                 return visit(node.body)
             if isinstance(node, ast.Constant) and type(node.value) in (int, float):
                 return node.value
             if isinstance(node, ast.Name):
-                if node.id == "width":
-                    return width
-                if node.id == "height":
-                    return height
+                if node.id in names:
+                    return names[node.id]
                 raise ValueError(f"unknown variable in viewport expression: {node.id}")
             if isinstance(node, ast.BinOp) and type(node.op) in _OPERATORS:
                 return _OPERATORS[type(node.op)](visit(node.left), visit(node.right))
@@ -65,7 +73,8 @@ def evaluate_expression(expression: int | float | str, width: int, height: int) 
 
 
 def validate_expression(expression: int | float | str, name: str) -> None:
+    variables = {"rwidth": 80, "rheight": 24, "x": 0, "y": 0}
     try:
-        evaluate_expression(expression, 80, 24)
+        evaluate_expression(expression, 80, 24, variables=variables)
     except ValueError as error:
         raise ValueError(f"{name}: {error}") from error
