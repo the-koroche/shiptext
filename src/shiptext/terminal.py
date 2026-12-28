@@ -142,6 +142,10 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     sys.stdout.flush()
 
 
+def _is_quit_key(key: str) -> bool:
+    return key in ("q", "Q", "й", "Й")
+
+
 def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, ship_shapes=None) -> None:
     animation = Animation(config, *(ship_shapes or (None, None)))
     previous = time.monotonic()
@@ -155,7 +159,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
             key = term.inkey(timeout=0)
             if screensaver and key:
                 break
-            if not block and not screensaver and key in ("q", "Q"):
+            if not block and not screensaver and _is_quit_key(key):
                 break
 
             width = max(0, term.width)
