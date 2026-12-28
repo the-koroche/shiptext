@@ -93,6 +93,17 @@ def _resolve_viewport(config: Config, terminal_width: int, terminal_height: int)
     )
 
 
+def _clip_viewport(viewport: tuple[int, int, int, int], terminal_width: int,
+                   terminal_height: int) -> tuple[int, int, int, int]:
+    """Keep the last valid viewport within the current terminal bounds."""
+    x, y, width, height = viewport
+    return (
+        x, y,
+        max(0, min(width, terminal_width - x)),
+        max(0, min(height, terminal_height - y)),
+    )
+
+
 def _dispatch(request: dict, config: Config, control: ControlServer,
               animation: Animation, state: dict, width: int, height: int,
               terminal_width: int | None = None, terminal_height: int | None = None) -> bool:
@@ -347,7 +358,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
             except (ArithmeticError, OverflowError, ValueError):
                 if not ignore_runtime_exceptions:
                     raise
-                viewport = last_viewport
+                viewport = _clip_viewport(last_viewport, terminal_width, terminal_height)
             origin_x, origin_y, width, height = viewport
             for request in control.poll():
                 _dispatch(request, config, control, animation, state, width, height, terminal_width, terminal_height)
