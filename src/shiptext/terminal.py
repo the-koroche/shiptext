@@ -17,17 +17,17 @@ class _QuitRequested(Exception):
     """Raised by the SIGINT handler to perform a normal, clean shutdown."""
 
 
-def _handle_sigint(signum, frame) -> None:
+def _handle_quit_signal(signum, frame) -> None:
     raise _QuitRequested
 
 
 @contextmanager
 def _signal_policy(block: bool):
-    signals = (signal.SIGINT, signal.SIGTSTP) if block else (signal.SIGINT,)
+    signals = (signal.SIGINT, signal.SIGTSTP, signal.SIGQUIT)
     previous = {}
     try:
         for signum in signals:
-            handler = signal.SIG_IGN if block else _handle_sigint
+            handler = signal.SIG_IGN if block else _handle_quit_signal
             previous[signum] = signal.signal(signum, handler)
         yield
     finally:
