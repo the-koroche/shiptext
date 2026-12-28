@@ -61,6 +61,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("-c", "--config", metavar="PATH", help="load settings from a TOML file")
     parser.add_argument("-sf", "--ships-file", metavar="PATH", help="load custom left/right ship shapes from a JSON file")
+    add_argument("-x", help="left edge of the rendering area (terminal blocks)", display_default="0")
+    add_argument("-y", help="top edge of the rendering area (terminal blocks)", display_default="0")
+    add_argument("-W", "--width", help="rendering area width; supports width/height expressions", display_default="width")
+    add_argument("-H", "--height", help="rendering area height; supports width/height expressions", display_default="height")
     add_argument("-f", "--fps", type=int, display_default=str(defaults.fps))
     add_argument("-s", "--spawnrate", type=float, display_default=f"{defaults.spawnrate:g}")
     add_argument("-l", "--lifetime", type=float, help="set lifetime range to VALUE-2 through VALUE+2", display_default=f"{defaults.lifetime_min:g}–{defaults.lifetime_max:g} s")
@@ -119,6 +123,7 @@ def main() -> int:
             "fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type",
             "alpha_type": "alpha_type", "alpha_min": "alpha_min",
             "alpha_max": "alpha_max", "socket": "socket",
+            "x": "x", "y": "y", "width": "width", "height": "height",
         }
         for arg_name, config_name in mapping.items():
             value = getattr(args, arg_name)
