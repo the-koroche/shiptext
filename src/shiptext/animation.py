@@ -204,13 +204,16 @@ class Animation:
     def _fade_factors(self, lifetime: float) -> tuple[float, float]:
         if self.config.fade_type == "random":
             return random.random(), random.random()
-        if self.config.fade_type == "distance":
+        if self.config.fade_type in {"distance", "invdistance"}:
             minimum = self.config.lifetime_min
             maximum = self.config.lifetime_max
             if maximum <= minimum:
                 factor = 1.0
+            elif self.config.fade_type == "distance":
+                factor = (maximum - lifetime) / (maximum - minimum)
             else:
-                factor = min(max((maximum - lifetime) / (maximum - minimum), 0.0), 1.0)
+                factor = (lifetime - minimum) / (maximum - minimum)
+            factor = min(max(factor, 0.0), 1.0)
             return factor, factor
         return 1.0, 1.0
 
