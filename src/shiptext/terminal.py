@@ -80,7 +80,7 @@ def _resolve_viewport(config: Config, terminal_width: int, terminal_height: int)
 
 
 def _dispatch(request: dict, config: Config, control: ControlServer,
-              animation: Animation, state: dict, width: int, height: int) -> bool:
+              animation: Animation, state: dict, width: int, height: int,\n              terminal_width: int | None = None, terminal_height: int | None = None) -> bool:
     request_id = request.get("request_id")
     if request_id is not None and (isinstance(request_id, bool) or not isinstance(request_id, (str, int))):
         control.send_error(None, "INVALID_REQUEST_ID", "request_id must be a string, integer, or null")
@@ -112,6 +112,7 @@ def _dispatch(request: dict, config: Config, control: ControlServer,
         elif command == "set":
             settings = request.get("settings")
             candidate = config.with_settings(settings)
+            _resolve_viewport(candidate, terminal_width if terminal_width is not None else width,\n                              terminal_height if terminal_height is not None else height)
             config.__dict__.update(candidate.__dict__)
             animation.config = config
             control.send_response(request_id, "ok", {"settings": settings})
@@ -324,7 +325,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
             terminal_height = max(0, term.height)
             origin_x, origin_y, width, height = _resolve_viewport(config, terminal_width, terminal_height)
             for request in control.poll():
-                _dispatch(request, config, control, animation, state, width, height)
+                _dispatch(request, config, control, animation, state, width, height, terminal_width, terminal_height)
                 if state["stop"]:
                     break
 
