@@ -102,7 +102,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         return
 
     # The frame buffer is owned by shiptext; Blessed only emits terminal capabilities.
-    frame: list[list[tuple[str, tuple[int, int, int] | None, bool]]] = [
+    frame: list[list[tuple[str, tuple[int, int, int] | None, bool, tuple[int, int, int] | None]]] = [
         [(" ", None, False, background_rgb) for _ in range(width)] for _ in range(height)
     ]
 
