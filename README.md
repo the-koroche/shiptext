@@ -41,7 +41,9 @@ shiptext --block
 shiptext --screensaver
 shiptext --info
 shiptext --ignore-runtime-exceptions
+shiptext --ignore-runtime-exceptions off
 shiptext --clear-on-resize
+shiptext --clear-on-resize off
 shiptext -x 10 -y 5 -W "width-10" -H "height-10"
 ```
 
@@ -49,7 +51,7 @@ Short aliases are available: `-sf` (`--ships-file`), `-f` (`--fps`), `-s` (`--sp
 
 ## Terminal resize
 
-Use `--clear-on-resize` to clear the terminal whenever its dimensions change. The setting is disabled by default and is also available as `clear_on_resize = true` in TOML or `clearOnResize: true` through the JSON control socket `set` command. The screen is cleared only when a resize is detected, not on every frame.
+Use `--clear-on-resize [on|off]` to control whether the terminal is cleared whenever its dimensions change. Omitting the value means `on`; the default is `off`. The setting is also available as `clear_on_resize = true` in TOML or `clearOnResize: true` through the JSON control socket `set` command. The screen is cleared only when a resize is detected, not on every frame.
 
 ## Render viewport
 
@@ -86,7 +88,7 @@ height = "rheight-y"
 
 They can also be changed atomically through the JSON control socket using the `set` command, for example `{"command":"set","settings":{"x":"rwidth/4","y":"rheight/4","width":"width/2","height":"height/2"}}`. Expressions are evaluated safely; arbitrary Python code is not executed. Invalid formula syntax is always rejected. Invalid runtime dimensions are rejected as runtime errors.
 
-Use `--ignore-runtime-exceptions` to keep rendering after recoverable runtime errors, such as a formula resolving to a zero or negative viewport dimension after a terminal resize. The last valid viewport is retained until the expressions produce a valid geometry again. Invalid JSON `set` parameters are rejected without applying a partial update; the animation continues running.
+Use `--ignore-runtime-exceptions [on|off]` to control whether rendering continues after recoverable runtime errors, such as a formula resolving to a zero or negative viewport dimension after a terminal resize. Omitting the value means `on`; the default is `off`. The last valid viewport is retained until the expressions produce a valid geometry again. Invalid JSON `set` parameters are rejected without applying a partial update; the animation continues running.
 
 The `--direction` option controls the probability that each automatically spawned ship moves right. Use a number from `0` to `1`: `0` means only left, `1` means only right, and `0.5` gives an even mix. For example, `0.2` means 20% right and 80% left. The strings `left` and `right` are also accepted as shortcuts for `0` and `1`. With custom ship shapes configured for only one direction, ships always use the available direction. The default is `1` (right).
 
