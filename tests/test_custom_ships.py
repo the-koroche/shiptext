@@ -25,8 +25,8 @@ class CustomShipTests(unittest.TestCase):
     def test_rejects_missing_or_empty_direction(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "ships.json"
-            path.write_text('{"left": [], "right": ["=>"]}', encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, '"left" must be a non-empty array'):
+            path.write_text('{"left": [], "right": []}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, 'at least one of "left" or "right"'):
                 load_ship_shapes(path)
 
     def test_custom_shapes_are_used_for_automatic_spawns(self):
@@ -36,7 +36,7 @@ class CustomShipTests(unittest.TestCase):
         self.assertEqual(ship.shape, "\\==>\n/==>")
         self.assertEqual(ship.x, -4.0)
         self.assertGreaterEqual(ship.y, 0)
-        self.assertLessEqual(ship.y + 1, 24)
+        self.assertLessEqual(ship.y + 2, 24)
 
 
 if __name__ == "__main__":
