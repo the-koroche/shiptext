@@ -62,20 +62,34 @@ def _signal_policy(block: bool):
 
 
 def _resolve_viewport(config: Config, terminal_width: int, terminal_height: int) -> tuple[int, int, int, int]:
-    """Resolve the configured viewport against the current terminal dimensions."""
-    x = evaluate_expression(config.x, terminal_width, terminal_height)
-    y = evaluate_expression(config.y, terminal_width, terminal_height)
-    requested_width = evaluate_expression(config.width, terminal_width, terminal_height)
-    requested_height = evaluate_expression(config.height, terminal_width, terminal_height)
+    """Resolve the viewport using full-terminal and viewport-relative variables."""
+    rwidth = terminal_width
+    rheight = terminal_height
+    base_variables = {"rwidth": rwidth, "rheight": rheight, "x": 0, "y": 0}
+
+    # Resolve the origin first. At this stage width/height mean the full terminal
+    # dimensions; the final viewport dimensions are derived after x and y.
+    x = evaluate_expression(config.x, rwidth, rheight, variables=base_variables)
+    y_variables = {**base_variables, "x": x}
+    y = evaluate_expression(config.y, rwidth, rheight, variables=y_variables)
     if x < 0 or y < 0:
         raise ValueError("viewport x and y must not be negative")
+
+    width = rwidth - x
+    height = rheight - y
+    variables = {
+        "x": x, "y": y, "width": width, "height": height,
+        "rwidth": rwidth, "rheight": rheight,
+    }
+    requested_width = evaluate_expression(config.width, width, height, variables=variables)
+    requested_height = evaluate_expression(config.height, width, height, variables=variables)
     if requested_width <= 0 or requested_height <= 0:
         raise ValueError("viewport width and height must be greater than zero")
     return (
         x,
         y,
-        max(0, min(requested_width, terminal_width - x)),
-        max(0, min(requested_height, terminal_height - y)),
+        max(0, min(requested_width, width)),
+        max(0, min(requested_height, height)),
     )
 
 
@@ -291,7 +305,8 @@ def _read_key(term: Terminal, block: bool) -> str:
     return str(term.inkey(timeout=0, esc_delay=0))
 
 
-def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, ship_shapes=None, depth: bool = False) -> None:
+def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, ship_shapes=None,
+              depth: bool = False, ignore_runtime_exceptions: bool = False) -> None:
     animation = Animation(config, *(ship_shapes or (None, None)))
     previous = time.monotonic()
     fps_started = previous
@@ -301,6 +316,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
     background_name = None
     background_rgb = None
     blend_background_rgb = (0, 0, 0)
+    last_viewport = (0, 0, max(1, term.width), max(1, term.height))
 
     with ControlServer(config.socket) as control:
         while not state["stop"]:
@@ -325,7 +341,14 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
 
             terminal_width = max(0, term.width)
             terminal_height = max(0, term.height)
-            origin_x, origin_y, width, height = _resolve_viewport(config, terminal_width, terminal_height)
+            try:
+                viewport = _resolve_viewport(config, terminal_width, terminal_height)
+                last_viewport = viewport
+            except (ArithmeticError, OverflowError, ValueError):
+                if not ignore_runtime_exceptions:
+                    raise
+                viewport = last_viewport
+            origin_x, origin_y, width, height = viewport
             for request in control.poll():
                 _dispatch(request, config, control, animation, state, width, height, terminal_width, terminal_height)
                 if state["stop"]:
@@ -347,15 +370,26 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
             # Re-evaluate expressions every frame so terminal resizes are reflected immediately.
             terminal_width = max(0, term.width)
             terminal_height = max(0, term.height)
-            origin_x, origin_y, width, height = _resolve_viewport(config, terminal_width, terminal_height)
+            try:
+                viewport = _resolve_viewport(config, terminal_width, terminal_height)
+                last_viewport = viewport
+            except (ArithmeticError, OverflowError, ValueError):
+                if not ignore_runtime_exceptions:
+                    raise
+                viewport = last_viewport
+            origin_x, origin_y, width, height = viewport
             if not state["paused"]:
-                animation.update(dt, width, height)
-                frames += 1
-                if now - fps_started >= 1.0:
-                    fps = frames / (now - fps_started)
-                    frames = 0
-                    fps_started = now
-                _draw(term, animation, config, fps, width, height, background_rgb, blend_background_rgb, depth, origin_x, origin_y)
+                try:
+                    animation.update(dt, width, height)
+                    frames += 1
+                    if now - fps_started >= 1.0:
+                        fps = frames / (now - fps_started)
+                        frames = 0
+                        fps_started = now
+                    _draw(term, animation, config, fps, width, height, background_rgb, blend_background_rgb, depth, origin_x, origin_y)
+                except Exception:
+                    if not ignore_runtime_exceptions:
+                        raise
             else:
                 time.sleep(0.04)
 
@@ -365,7 +399,8 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                     time.sleep(delay)
 
 
-def run(config: Config, block: bool = False, screensaver: bool = False, ship_shapes=None, depth: bool = False) -> None:
+def run(config: Config, block: bool = False, screensaver: bool = False, ship_shapes=None,
+        depth: bool = False, ignore_runtime_exceptions: bool = False) -> None:
     term = Terminal()
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise OSError("shiptext requires an interactive terminal")
@@ -376,6 +411,6 @@ def run(config: Config, block: bool = False, screensaver: bool = False, ship_sha
             # Blessed restores terminal modes even if rendering or control handling fails.
             with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
                 with _disable_software_flow_control(sys.stdin.fileno()):
-                    _run_loop(term, config, block, screensaver, ship_shapes, depth)
+                    _run_loop(term, config, block, screensaver, ship_shapes, depth, ignore_runtime_exceptions)
     except _QuitRequested:
         pass
