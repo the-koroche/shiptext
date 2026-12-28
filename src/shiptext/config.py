@@ -12,7 +12,7 @@ class Config:
     spawnrate: float = 10.0
     lifetime_min: float = 2.0
     lifetime_max: float = 5.0
-    direction: str = "right"
+    direction: float | str = 1.0
     color: str = "white"
     background_color: str = "default"
     easing: str = "cubic"
@@ -43,6 +43,18 @@ class Config:
                 finite = False
             if not finite:
                 raise ValueError(f"{name} must be a finite number")
+        if isinstance(self.direction, bool) or not isinstance(self.direction, (str, int, float)):
+            raise ValueError("direction must be left, right, or a number from 0 to 1")
+        if isinstance(self.direction, str):
+                if self.direction not in {"left", "right"}:
+                try:
+                    self.direction = float(self.direction)
+                except ValueError:
+                    raise ValueError("direction must be left, right, or a number from 0 to 1") from None
+        if isinstance(self.direction, (int, float)):
+            if not math.isfinite(float(self.direction)) or not 0.0 <= self.direction <= 1.0:
+                raise ValueError("numeric direction must be between 0 and 1")
+            self.direction = float(self.direction)
         if not isinstance(self.info, bool):
             raise ValueError("info must be a boolean")
         if not isinstance(self.socket, str):
@@ -68,8 +80,6 @@ class Config:
             self.lifetime_min = self.lifetime_max
         if self.lifetime_min > 86400.0 or self.lifetime_max > 86400.0:
             raise ValueError("lifetime values cannot exceed 86400 seconds")
-        if self.direction not in {"left", "right", "both"}:
-            raise ValueError("direction must be left, right, or both")
         if self.background_color != "default" and self.background_color not in {
             "white", "red", "green", "yellow", "blue", "magenta", "cyan",
             "random", "randombright",
@@ -139,6 +149,8 @@ class Config:
                 if value.lower() not in {"1", "0", "true", "false", "yes", "no"}:
                     return False
                 parsed = value.lower() in {"1", "true", "yes"}
+            elif normalized == "direction":
+                parsed = value
             elif isinstance(current, int):
                 parsed = int(value)
             elif isinstance(current, float):
