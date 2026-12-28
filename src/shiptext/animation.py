@@ -46,8 +46,8 @@ def load_ship_shapes(path: str | Path) -> tuple[tuple[str, ...], tuple[str, ...]
     result = {}
     for direction in ("left", "right"):
         shapes = data[direction]
-        if not isinstance(shapes, list) or not shapes:
-            raise ValueError(f'"{direction}" must be a non-empty array')
+        if not isinstance(shapes, list):
+            raise ValueError(f'"{direction}" must be an array')
         if len(shapes) > MAX_BATCH:
             raise ValueError(f'"{direction}" accepts at most {MAX_BATCH} shapes')
         for index, shape in enumerate(shapes):
@@ -57,6 +57,8 @@ def load_ship_shapes(path: str | Path) -> tuple[tuple[str, ...], tuple[str, ...]
             if any(len(line) > MAX_SHAPE_LENGTH for line in shape.split("\n")):
                 raise ValueError(f'"{direction}[{index}]" has a line longer than {MAX_SHAPE_LENGTH} characters')
         result[direction] = tuple(shapes)
+    if not result["left"] and not result["right"]:
+        raise ValueError('at least one of "left" or "right" must contain a ship shape')
     return result["left"], result["right"]
 
 
@@ -201,8 +203,8 @@ class Ship:
 class Animation:
     def __init__(self, config: Config, ships_left=None, ships_right=None) -> None:
         self.config = config
-        self.ships_left = tuple(ships_left or SHIPS_LEFT)
-        self.ships_right = tuple(ships_right or SHIPS_RIGHT)
+        self.ships_left = tuple(SHIPS_LEFT if ships_left is None else ships_left)
+        self.ships_right = tuple(SHIPS_RIGHT if ships_right is None else ships_right)
         self.ships: list[Ship] = []
         self.spawn_clock = 0.0
         self.elapsed = 0.0
@@ -330,7 +332,16 @@ class Animation:
         go_right = self.config.direction == "right" or (
             self.config.direction == "both" and random.choice((True, False))
         )
-        shape = random.choice(self.ships_right if go_right else self.ships_left)
+        available = self.ships_right if go_right else self.ships_left
+        if self.config.direction == "both":
+            directions = [direction for direction, shapes in ((True, self.ships_right), (False, self.ships_left)) if shapes]
+            if not directions:
+                return
+            go_right = random.choice(directions)
+            available = self.ships_right if go_right else self.ships_left
+        elif not available:
+            return
+        shape = random.choice(available)
         if self.config.brightness_type == "distance":
             maximum = self.config.lifetime + variation
             minimum = max(0.01, self.config.lifetime - variation)
