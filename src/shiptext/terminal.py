@@ -131,6 +131,17 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     ]
 
     for ship, x in animation.visible_ships():
+        if depth:
+            depth_rgb = _depth_rgb(ship.lifetime, config.lifetime_min, config.lifetime_max)
+            for row_offset, line in enumerate(ship.shape.split("\n")):
+                row_index = ship.y + row_offset
+                if not 0 <= row_index < height:
+                    continue
+                for column_offset, _ in enumerate(line):
+                    column = x + column_offset
+                    if 0 <= column < width:
+                        frame[row_index][column] = (" ", None, False, depth_rgb)
+            continue
         rgb = ship.rendered_color(width, config, blend_background_rgb or background_rgb or (0, 0, 0))
         bold = bool(sum(rgb) > 128)
         for row_offset, line in enumerate(ship.shape.split("\n")):
