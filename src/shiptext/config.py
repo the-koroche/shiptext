@@ -14,6 +14,7 @@ class Config:
     lifetime_max: float = 5.0
     direction: str = "right"
     color: str = "white"
+    background_color: str = "default"
     easing: str = "cubic"
     easing_type: str = "inout"
     fade_in: float = 0.15
@@ -46,7 +47,7 @@ class Config:
             raise ValueError("info must be a boolean")
         if not isinstance(self.socket, str):
             raise ValueError("socket must be a path string")
-        for name in ("direction", "color", "easing", "easing_type", "brightness_type"):
+        for name in ("direction", "color", "background_color", "easing", "easing_type", "brightness_type"):
             if not isinstance(getattr(self, name), str):
                 raise ValueError(f"{name} must be a string")
 
@@ -55,6 +56,7 @@ class Config:
         self.brightness_type = self.brightness_type.lower()
         self.direction = self.direction.lower()
         self.color = self.color.lower()
+        self.background_color = self.background_color.lower()
 
         if not 1 <= self.fps <= 240:
             raise ValueError("fps must be between 1 and 240")
@@ -68,6 +70,11 @@ class Config:
             raise ValueError("lifetime values cannot exceed 86400 seconds")
         if self.direction not in {"left", "right", "both"}:
             raise ValueError("direction must be left, right, or both")
+        if self.background_color != "default" and self.background_color not in {
+            "white", "red", "green", "yellow", "blue", "magenta", "cyan",
+            "random", "randombright",
+        }:
+            raise ValueError("unsupported background_color")
         if self.color not in {
             "white", "red", "green", "yellow", "blue", "magenta", "cyan",
             "random", "randombright",
@@ -93,7 +100,7 @@ class Config:
             "r": "spawnrate", "lm": "lifetime_min", "lx": "lifetime_max",
             "d": "direction", "e": "easing", "et": "easing_type",
             "fi": "fade_in", "fo": "fade_out", "bt": "brightness_type",
-            "bm": "brightness_min", "bx": "brightness_max", "c": "color",
+            "bm": "brightness_min", "bx": "brightness_max", "c": "color", "bc": "background_color",
             "i": "info",
         }
         normalized = {}
