@@ -10,7 +10,7 @@ class CliAliasTests(unittest.TestCase):
             "-f", "30",
             "-s", "5",
             "-l", "4",
-            "-d", "both",
+            "-d", "0.5",
             "-C", "cyan",
             "-bg", "default",
         ])
@@ -18,7 +18,7 @@ class CliAliasTests(unittest.TestCase):
         self.assertEqual(args.fps, 30)
         self.assertEqual(args.spawnrate, 5.0)
         self.assertEqual(args.lifetime, 4.0)
-        self.assertEqual(args.direction, "both")
+        self.assertEqual(args.direction, 0.5)
         self.assertEqual(args.color, "cyan")
         self.assertEqual(args.background_color, "default")
 
