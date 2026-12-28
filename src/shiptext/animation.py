@@ -289,55 +289,55 @@ class Animation:
         if width <= 0 or height <= 0:
             return []
 
-        area = width * height
-        count = min(4096, max(1, (area + 5) // 6))
         created = []
-        for _ in range(count):
-            direction = self.config.direction
-            if direction == "left":
-                go_right = False
-            elif direction == "right":
-                go_right = True
-            else:
-                go_right = random.random() < direction
-            if go_right and not self.ships_right:
-                go_right = False
-            elif not go_right and not self.ships_left:
-                go_right = True
+        for y in range(height):
+            x = 0
+            while x < width and len(created) < 4096:
+                direction = self.config.direction
+                if direction == "left":
+                    go_right = False
+                elif direction == "right":
+                    go_right = True
+                else:
+                    go_right = random.random() < direction
+                if go_right and not self.ships_right:
+                    go_right = False
+                elif not go_right and not self.ships_left:
+                    go_right = True
 
-            available = self.ships_right if go_right else self.ships_left
-            if not available:
-                continue
-            shape = random.choice(available)
-            shape_width, shape_height = shape_dimensions(shape)
-            x = random.randint(0, max(0, width - shape_width))
-            y = random.randint(0, max(0, height - shape_height))
-            lifetime = random.uniform(self.config.lifetime_min, self.config.lifetime_max)
+                available = self.ships_right if go_right else self.ships_left
+                if not available:
+                    break
+                shape = random.choice(available)
+                shape_width, _ = shape_dimensions(shape)
+                ship_x = x
+                lifetime = random.uniform(self.config.lifetime_min, self.config.lifetime_max)
 
-            if self.config.alpha_type == "distance":
-                span = max(0.001, self.config.lifetime_max - self.config.lifetime_min)
-                factor = min(max((self.config.lifetime_max - lifetime) / span, 0.0), 1.0)
-                alpha = self.config.alpha_min + factor * (self.config.alpha_max - self.config.alpha_min)
-            else:
-                alpha = random.uniform(self.config.alpha_min, self.config.alpha_max)
+                if self.config.alpha_type == "distance":
+                    span = max(0.001, self.config.lifetime_max - self.config.lifetime_min)
+                    factor = min(max((self.config.lifetime_max - lifetime) / span, 0.0), 1.0)
+                    alpha = self.config.alpha_min + factor * (self.config.alpha_max - self.config.alpha_min)
+                else:
+                    alpha = random.uniform(self.config.alpha_min, self.config.alpha_max)
 
-            ship = self._make_ship({
-                "x": x,
-                "y": y,
-                "shape": shape,
-                "direction": "right" if go_right else "left",
-                "lifetime": lifetime,
-                "alpha": alpha,
-            }, width, height)
+                ship = self._make_ship({
+                    "x": ship_x,
+                    "y": y,
+                    "shape": shape,
+                    "direction": "right" if go_right else "left",
+                    "lifetime": lifetime,
+                    "alpha": alpha,
+                }, width, height)
 
-            # Pick a non-zero age, then solve the starting point so the ship is
-            # already at its chosen visible position on the normal trajectory.
-            progress = random.uniform(0.05, 0.9)
-            eased = ease(progress, ship.easing, ship.easing_type)
-            ship.age = lifetime * progress
-            ship.start_x = (ship.x - ship.target_x * eased) / (1.0 - eased)
-            ship.x = float(x)
-            created.append(ship)
+                # Pick a non-zero age, then solve the starting point so the ship is
+                # already at its chosen visible position on the normal trajectory.
+                progress = random.uniform(0.05, 0.9)
+                eased = ease(progress, ship.easing, ship.easing_type)
+                ship.age = lifetime * progress
+                ship.start_x = (ship.x - ship.target_x * eased) / (1.0 - eased)
+                ship.x = float(ship_x)
+                created.append(ship)
+                x += max(1, shape_width) + random.randint(0, 1)
 
         self.ships.extend(created)
         return created
