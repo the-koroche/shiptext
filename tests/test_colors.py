@@ -1,7 +1,8 @@
 import pytest
 
 from shiptext.colors import BRIGHT_COLORS, parse_color
-from shiptext.config import Config
+from shiptext.config import Config, load_config
+from shiptext.animation import Animation
 
 
 @pytest.mark.parametrize(
@@ -80,3 +81,29 @@ def test_config_rejects_invalid_expanded_colors(field, value):
     config = Config(**{field: value})
     with pytest.raises(ValueError):
         config.validate()
+
+
+
+def test_toml_and_runtime_color_settings(tmp_path):
+    path = tmp_path / "colors.toml"
+    path.write_text(
+        '[shiptext]\ncolor = "#7B2CFF"\nbackground_color = "ansi256(232)"\n',
+        encoding="utf-8",
+    )
+    config = load_config(path)
+    assert config.color == "#7b2cff"
+    assert config.background_color == "ansi256(232)"
+
+    updated = config.with_settings({"color": "rgb(1,2,3)", "background_color": "brightblue"})
+    assert updated.color == "rgb(1,2,3)"
+    assert updated.background_color == "brightblue"
+
+
+def test_manual_ship_accepts_expanded_color():
+    animation = Animation(Config())
+    ship = animation.spawn(
+        {"shape": "=>", "direction": "right", "color": "#7B2CFF"},
+        80,
+        24,
+    )
+    assert ship.color == (123, 44, 255)
