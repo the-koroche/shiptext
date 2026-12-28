@@ -387,7 +387,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
             except (ArithmeticError, OverflowError, ValueError):
                 if not ignore_runtime_exceptions:
                     raise
-                viewport = last_viewport
+                viewport = _clip_viewport(last_viewport, terminal_width, terminal_height)
             origin_x, origin_y, width, height = viewport
             if not state["paused"]:
                 try:
