@@ -1,8 +1,9 @@
+import signal
 import unittest
 
-from unittest.mock import Mock
+from unittest.mock import Mock, call, patch
 
-from shiptext.terminal import _is_quit_key, _is_depth_key, _is_info_key, _is_restart_key, _read_key
+from shiptext.terminal import _QuitRequested, _handle_sigint, _is_quit_key, _is_depth_key, _is_info_key, _is_restart_key, _read_key, _signal_policy
 
 
 class QuitKeyTests(unittest.TestCase):
@@ -46,3 +47,34 @@ class QuitKeyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SignalPolicyTests(unittest.TestCase):
+    def test_normal_mode_handles_sigint_but_leaves_sigtstp_unchanged(self):
+        previous_handler = object()
+        with patch("shiptext.terminal.signal.signal", return_value=previous_handler) as set_signal:
+            with _signal_policy(False):
+                set_signal.assert_called_once_with(signal.SIGINT, _handle_sigint)
+                with self.assertRaises(_QuitRequested):
+                    _handle_sigint(signal.SIGINT, None)
+            self.assertEqual(set_signal.call_args_list, [
+                call(signal.SIGINT, _handle_sigint),
+                call(signal.SIGINT, previous_handler),
+            ])
+
+    def test_block_mode_ignores_sigint_and_sigtstp_and_restores_handlers(self):
+        previous_int = object()
+        previous_tstp = object()
+        previous = {signal.SIGINT: previous_int, signal.SIGTSTP: previous_tstp}
+
+        with patch("shiptext.terminal.signal.signal",
+                   side_effect=lambda signum, handler: previous[signum]) as set_signal:
+            with _signal_policy(True):
+                self.assertEqual(set_signal.call_args_list, [
+                    call(signal.SIGINT, signal.SIG_IGN),
+                    call(signal.SIGTSTP, signal.SIG_IGN),
+                ])
+            self.assertEqual(set_signal.call_args_list[-2:], [
+                call(signal.SIGINT, previous_int),
+                call(signal.SIGTSTP, previous_tstp),
+            ])
