@@ -106,8 +106,8 @@ class Config:
             raise ValueError("easing_type must be in, out, or inout")
         if not 0.0 <= self.fade_in <= 1.0 or not 0.0 <= self.fade_out <= 1.0:
             raise ValueError("fade values must be between 0 and 1")
-        if self.fade_type not in {"default", "random", "distance"}:
-            raise ValueError("fade_type must be default, random, or distance")
+        if self.fade_type not in {"default", "random", "distance", "invdistance"}:
+            raise ValueError("fade_type must be default, random, distance, or invdistance")
         if self.alpha_type not in {"distance", "random"}:
             raise ValueError("alpha_type must be distance or random")
         if not 0.0 <= self.alpha_min <= 1.0 or not 0.0 <= self.alpha_max <= 1.0:
