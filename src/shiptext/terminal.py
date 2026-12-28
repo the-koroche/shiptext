@@ -5,6 +5,11 @@ import sys
 import time
 from contextlib import contextmanager
 
+try:
+    import termios
+except ImportError:  # pragma: no cover - termios is unavailable on Windows
+    termios = None
+
 from blessed import Terminal
 
 from shiptext.animation import Animation, parse_color
@@ -19,6 +24,24 @@ class _QuitRequested(Exception):
 
 def _handle_quit_signal(signum, frame) -> None:
     raise _QuitRequested
+
+
+@contextmanager
+def _disable_software_flow_control(fd: int):
+    """Disable Ctrl+S/Ctrl+Q flow control while preserving other terminal flags."""
+    if termios is None:
+        yield
+        return
+
+    original = termios.tcgetattr(fd)
+    updated = original.copy()
+    updated[0] &= ~termios.IXON
+    if updated[0] != original[0]:
+        termios.tcsetattr(fd, termios.TCSANOW, updated)
+    try:
+        yield
+    finally:
+        termios.tcsetattr(fd, termios.TCSANOW, original)
 
 
 @contextmanager
@@ -308,6 +331,7 @@ def run(config: Config, block: bool = False, screensaver: bool = False, ship_sha
         with _signal_policy(block):
             # Blessed restores terminal modes even if rendering or control handling fails.
             with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
-                _run_loop(term, config, block, screensaver, ship_shapes, depth)
+                with _disable_software_flow_control(sys.stdin.fileno()):
+                    _run_loop(term, config, block, screensaver, ship_shapes, depth)
     except _QuitRequested:
         pass
