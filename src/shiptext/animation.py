@@ -233,7 +233,10 @@ class Animation:
         go_right = direction == "right"
         shape = values.get("shape")
         if shape is None:
-            shape = random.choice(self.ships_right if go_right else self.ships_left)
+            available = self.ships_right if go_right else self.ships_left
+            if not available:
+                raise ValueError(f"no custom ship shapes configured for direction: {direction}")
+            shape = random.choice(available)
         if (not isinstance(shape, str) or not shape or len(shape) > MAX_SHAPE_LENGTH
                 or any(ord(char) < 32 and char != "\n" for char in shape)):
             raise ValueError(f"shape must contain 1 to {MAX_SHAPE_LENGTH} printable characters (newlines allowed)")
@@ -329,9 +332,7 @@ class Animation:
     def _spawn(self, width: int, height: int) -> None:
         variation = self.config.lifetime_random
         lifetime = max(0.1, self.config.lifetime + random.uniform(-variation, variation))
-        go_right = self.config.direction == "right" or (
-            self.config.direction == "both" and random.choice((True, False))
-        )
+        go_right = self.config.direction == "right"
         available = self.ships_right if go_right else self.ships_left
         if self.config.direction == "both":
             directions = [direction for direction, shapes in ((True, self.ships_right), (False, self.ships_left)) if shapes]
