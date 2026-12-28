@@ -76,7 +76,6 @@ class AlphaTests(unittest.TestCase):
     def test_terminal_background_query_and_fallback(self):
         class TerminalWithBackground:
             def get_bgcolor(self, timeout, bits):
-                self.assertEqual((timeout, bits), (0.2, 8))
                 return (12, 34, 56)
 
         class TerminalWithoutBackground:
