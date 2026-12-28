@@ -48,7 +48,7 @@ Create a JSON file with separate arrays for ships moving left and right:
 }
 ```
 
-Pass it at startup with `shiptext --ships-file ships.json`. Newlines are preserved and each line is drawn on a consecutive terminal row. Ships move horizontally as a single object; their horizontal bounds use the longest line, and their vertical bounds use the number of lines. Both arrays must contain at least one shape.
+Pass it at startup with `shiptext --ships-file ships.json`. Newlines are preserved and each line is drawn on a consecutive terminal row. Ships move horizontally as a single object; their horizontal bounds use the longest line, and their vertical bounds use the number of lines. At least one array must contain a shape; the other may be empty.
 
 ## Terminal backend
 
