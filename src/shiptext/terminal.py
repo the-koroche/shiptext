@@ -248,11 +248,11 @@ def _is_restart_key(key: str) -> bool:
 
 
 def _is_pause_key(key: str) -> bool:
-    return key in ("\\x11",)
+    return key in ("\x11",)
 
 
 def _is_resume_key(key: str) -> bool:
-    return key in ("\\x13",)
+    return key in ("\x13",)
 
 
 def _is_pause_toggle_key(key: str) -> bool:
