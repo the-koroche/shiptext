@@ -113,7 +113,8 @@ def _dispatch(request: dict, config: Config, control: ControlServer,
         elif command == "set":
             settings = request.get("settings")
             candidate = config.with_settings(settings)
-            _resolve_viewport(candidate, terminal_width if terminal_width is not None else width,\n                              terminal_height if terminal_height is not None else height)
+            _resolve_viewport(candidate, terminal_width if terminal_width is not None else width,
+                              terminal_height if terminal_height is not None else height)
             config.__dict__.update(candidate.__dict__)
             animation.config = config
             control.send_response(request_id, "ok", {"settings": settings})
