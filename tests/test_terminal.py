@@ -109,8 +109,10 @@ class SoftwareFlowControlTests(unittest.TestCase):
         expected = original.copy()
         expected[0] &= ~terminal_module.termios.IXON
 
-        with patch.object(terminal_module.termios, "tcgetattr", return_value=original) as get_attrs, \\
-             patch.object(terminal_module.termios, "tcsetattr") as set_attrs:
+        with (
+            patch.object(terminal_module.termios, "tcgetattr", return_value=original) as get_attrs,
+            patch.object(terminal_module.termios, "tcsetattr") as set_attrs,
+        ):
             with _disable_software_flow_control(7):
                 get_attrs.assert_called_once_with(7)
                 set_attrs.assert_called_once_with(7, terminal_module.termios.TCSANOW, expected)
