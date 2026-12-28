@@ -25,7 +25,6 @@ COLORS = {
     "blue": (90, 140, 255), "magenta": (230, 100, 230),
     "cyan": (70, 220, 230),
 }
-MAX_SHIPS = 1000
 MAX_BATCH = 256
 MAX_SHAPE_LENGTH = 128
 
@@ -212,6 +211,11 @@ class Animation:
         self.elapsed = 0.0
         self._next_id = 1
 
+    @property
+    def max_ships(self) -> int:
+        """Maximum active ships implied by the configured spawn rate and lifetime."""
+        return max(1, math.ceil(self.config.lifetime_max * self.config.spawnrate))
+
     def _id(self) -> str:
         value = f"ship-{self._next_id}"
         self._next_id += 1
@@ -264,7 +268,7 @@ class Animation:
                     alpha, 0.0, self._id(), x, target_x, easing_name, easing_type)
 
     def spawn(self, values: dict, width: int, height: int) -> Ship:
-        if len(self.ships) >= MAX_SHIPS:
+        if len(self.ships) >= self.max_ships:
             raise ValueError("ship limit reached")
         ship = self._make_ship(values, width, height)
         self.ships.append(ship)
@@ -275,7 +279,7 @@ class Animation:
             raise ValueError("ships must be a non-empty array")
         if len(definitions) > MAX_BATCH:
             raise ValueError(f"spawn_many accepts at most {MAX_BATCH} ships")
-        if len(self.ships) + len(definitions) > MAX_SHIPS:
+        if len(self.ships) + len(definitions) > self.max_ships:
             raise ValueError("ship limit would be exceeded")
         first_id = self._next_id
         try:
@@ -319,10 +323,10 @@ class Animation:
     def update(self, dt: float, width: int, height: int) -> None:
         dt = min(max(dt, 0.0), 0.1)
         self.elapsed += dt
-        if self.config.spawnrate > 0 and width > 0 and height > 0 and len(self.ships) < MAX_SHIPS:
+        if self.config.spawnrate > 0 and width > 0 and height > 0 and len(self.ships) < self.max_ships:
             self.spawn_clock += dt
             interval = 1.0 / self.config.spawnrate
-            while self.spawn_clock >= interval and len(self.ships) < MAX_SHIPS:
+            while self.spawn_clock >= interval and len(self.ships) < self.max_ships:
                 self.spawn_clock -= interval
                 self._spawn(width, height)
         for ship in self.ships:
