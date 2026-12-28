@@ -100,7 +100,7 @@ Errors use `status: "error"` and include an `error.code` and `error.message`. Su
 
 A ship definition supports `x`, `y`, `shape`, `direction`, `lifetime`, `color` (a named color or RGB array), `alpha`, `easing`, `easing_type`, and `target_x`. Coordinates may be outside the visible terminal area. A ship moves from its initial `x` to `target_x` over its lifetime; the default target is the opposite edge. `spawn_many` validates the complete batch before adding any ships.
 
-Runtime `set` changes global settings atomically. It does not retroactively alter existing ships' individual movement or appearance parameters. The socket path is restart-only. Messages are limited to 64 KiB, a batch to 256 ships, and the active ship collection to 1000.
+Runtime `set` changes global settings atomically. It does not retroactively alter existing ships' individual movement or appearance parameters. The socket path is restart-only. Messages are limited to 64 KiB and each `spawn_many` batch to 256 ships. The active ship limit is calculated dynamically as `max(1, ceil(lifetime_max * spawnrate))`; it is shared by automatic and manual spawning. A zero spawn rate disables automatic spawning but still permits one manually spawned ship.
 
 ## TOML configuration
 
