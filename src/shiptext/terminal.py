@@ -108,10 +108,20 @@ def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
     return tuple(rgb)
 
 
+def _depth_rgb(lifetime: float, lifetime_min: float, lifetime_max: float) -> tuple[int, int, int]:
+    if lifetime_max <= lifetime_min:
+        value = 255
+    else:
+        proximity = min(max((lifetime_max - lifetime) / (lifetime_max - lifetime_min), 0.0), 1.0)
+        value = round(proximity * 255)
+    return (value, value, value)
+
+
 def _draw(term: Terminal, animation: Animation, config: Config,
           fps: float, width: int, height: int,
           background_rgb: tuple[int, int, int] | None = None,
-          blend_background_rgb: tuple[int, int, int] | None = None) -> None:
+          blend_background_rgb: tuple[int, int, int] | None = None,
+          depth: bool = False) -> None:
     if width <= 0 or height <= 0:
         return
 
@@ -165,7 +175,11 @@ def _is_quit_key(key: str) -> bool:
     return key in ("q", "Q", "й", "Й")
 
 
-def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, ship_shapes=None) -> None:
+def _is_depth_key(key: str) -> bool:
+    return key in ("d", "D", "в", "В")
+
+
+def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, ship_shapes=None, depth: bool = False) -> None:
     animation = Animation(config, *(ship_shapes or (None, None)))
     previous = time.monotonic()
     fps_started = previous
@@ -181,6 +195,8 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
             key = term.inkey(timeout=0)
             if screensaver and key:
                 break
+            if not screensaver and _is_depth_key(key):
+                depth = not depth
             if not block and not screensaver and _is_quit_key(key):
                 break
 
@@ -214,7 +230,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                     fps = frames / (now - fps_started)
                     frames = 0
                     fps_started = now
-                _draw(term, animation, config, fps, width, height, background_rgb, blend_background_rgb)
+                _draw(term, animation, config, fps, width, height, background_rgb, blend_background_rgb, depth)
             else:
                 time.sleep(0.04)
 
@@ -224,11 +240,11 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                     time.sleep(delay)
 
 
-def run(config: Config, block: bool = False, screensaver: bool = False, ship_shapes=None) -> None:
+def run(config: Config, block: bool = False, screensaver: bool = False, ship_shapes=None, depth: bool = False) -> None:
     term = Terminal()
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise OSError("shiptext requires an interactive terminal")
 
     # Blessed restores the terminal modes even if rendering or control handling fails.
     with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
-        _run_loop(term, config, block, screensaver, ship_shapes)
+        _run_loop(term, config, block, screensaver, ship_shapes, depth)
