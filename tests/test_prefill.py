@@ -2,7 +2,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from shiptext.animation import Animation, shape_dimensions
+from shiptext.animation import Animation
 from shiptext.config import Config
 from shiptext.__main__ import build_parser, main
 from shiptext.terminal import _is_fill_key
