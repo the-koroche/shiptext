@@ -81,6 +81,7 @@ Ships move between a start and target position over their lifetime. Each ship re
 - `default` (the default) keeps the existing behavior: every ship uses the configured values, and fading depends on its horizontal position relative to the screen edges.
 - `random` independently chooses each ship's fade-in and fade-out factors between 0 and 1 when it is created. Each factor is retained for that ship, so the values do not flicker between frames.
 - `distance` scales both configured fade values by the ship's depth factor. The factor follows the same lifetime-based depth mapping as depth mode: shorter-lifetime ships are nearer and retain more fading; longer-lifetime ships are farther and receive less fading.
+- `invdistance` reverses that relationship: shorter-lifetime ships are nearer and receive less fading; longer-lifetime ships are farther and retain more fading.
 
 Alpha can be derived from randomized lifetime (`distance`) or selected randomly (`random`). Faded ship colors are composited against the configured background; with `background_color = "default"`, shiptext queries the terminal background and falls back to black if the terminal does not report it.
 
