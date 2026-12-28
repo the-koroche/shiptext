@@ -83,14 +83,11 @@ def _resolve_viewport(config: Config, terminal_width: int, terminal_height: int)
     }
     requested_width = evaluate_expression(config.width, width, height, variables=variables)
     requested_height = evaluate_expression(config.height, width, height, variables=variables)
-    if requested_width <= 0 or requested_height <= 0:
+    resolved_width = max(0, min(requested_width, width))
+    resolved_height = max(0, min(requested_height, height))
+    if resolved_width <= 0 or resolved_height <= 0:
         raise ValueError("viewport width and height must be greater than zero")
-    return (
-        x,
-        y,
-        max(0, min(requested_width, width)),
-        max(0, min(requested_height, height)),
-    )
+    return x, y, resolved_width, resolved_height
 
 
 def _clip_viewport(viewport: tuple[int, int, int, int], terminal_width: int,
