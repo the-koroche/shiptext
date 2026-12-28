@@ -46,27 +46,33 @@ class Config:
         if isinstance(self.direction, bool) or not isinstance(self.direction, (str, int, float)):
             raise ValueError("direction must be left, right, or a number from 0 to 1")
         if isinstance(self.direction, str):
-                if self.direction not in {"left", "right"}:
+            direction = self.direction.lower()
+            if direction in {"left", "right"}:
+                self.direction = direction
+            else:
                 try:
-                    self.direction = float(self.direction)
+                    self.direction = float(direction)
                 except ValueError:
                     raise ValueError("direction must be left, right, or a number from 0 to 1") from None
         if isinstance(self.direction, (int, float)):
-            if not math.isfinite(float(self.direction)) or not 0.0 <= self.direction <= 1.0:
+            try:
+                direction = float(self.direction)
+            except (OverflowError, ValueError):
+                raise ValueError("numeric direction must be between 0 and 1") from None
+            if not math.isfinite(direction) or not 0.0 <= direction <= 1.0:
                 raise ValueError("numeric direction must be between 0 and 1")
-            self.direction = float(self.direction)
+            self.direction = direction
         if not isinstance(self.info, bool):
             raise ValueError("info must be a boolean")
         if not isinstance(self.socket, str):
             raise ValueError("socket must be a path string")
-        for name in ("direction", "color", "background_color", "easing", "easing_type", "alpha_type"):
+        for name in ("color", "background_color", "easing", "easing_type", "alpha_type"):
             if not isinstance(getattr(self, name), str):
                 raise ValueError(f"{name} must be a string")
 
         self.easing = {"exp": "exponential", "sin": "sine"}.get(self.easing.lower(), self.easing.lower())
         self.easing_type = self.easing_type.lower().replace("-", "")
         self.alpha_type = self.alpha_type.lower()
-        self.direction = self.direction.lower()
         self.color = self.color.lower()
         self.background_color = self.background_color.lower()
 
