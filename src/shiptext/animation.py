@@ -6,8 +6,8 @@ import math
 import random
 from pathlib import Path
 
-from shiptext.config import Config
 from shiptext.colors import parse_color
+from shiptext.config import Config
 
 
 SHIPS_RIGHT = (
