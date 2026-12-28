@@ -22,7 +22,7 @@ Run it as a module with `python -m shiptext`.
 
 ```text
 shiptext --help
-shiptext -f 30 -s 5 -d both -C cyan
+shiptext -f 30 -s 5 -d 0.5 -C cyan
 shiptext -sf ships.json -bg default -l 4
 shiptext --background-color cyan
 shiptext --lifetime-min 2 --lifetime-max 5
@@ -38,6 +38,8 @@ shiptext --info
 ```
 
 Short aliases are available: `-sf` (`--ships-file`), `-f` (`--fps`), `-s` (`--spawnrate`), `-l` (`--lifetime`), `-d` (`--direction`), `-C` (`--color`), and `-bg` (`--background-color`). The socket option uses `-S` (`--socket`).
+
+The `--direction` option controls the probability that each automatically spawned ship moves right. Use a number from `0` to `1`: `0` means only left, `1` means only right, and `0.5` gives an even mix. For example, `0.2` means 20% right and 80% left. The strings `left` and `right` are also accepted as shortcuts for `0` and `1`. With custom ship shapes configured for only one direction, ships always use the available direction. The default is `1` (right).
 
 Use `--ships-file PATH` to load custom ship shapes from a JSON file. The file must contain `left` and `right` arrays of strings (at least one array must be non-empty); each string may contain `\n` escapes for multi-line shapes. When omitted, the built-in shapes are used. See [Custom ship shapes](#custom-ship-shapes) below.
 
@@ -114,7 +116,7 @@ fps = 60
 spawnrate = 10.0
 lifetime_min = 2.0
 lifetime_max = 5.0
-direction = "both"
+direction = 0.5
 color = "randombright"
 background_color = "default"
 easing = "cubic"
