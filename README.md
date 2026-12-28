@@ -33,6 +33,7 @@ shiptext --lifetime 4
 shiptext --ships-file ships.json
 shiptext --easing cubic --easing-type inout
 shiptext --fade-in 0.15 --fade-out 0.15
+shiptext --fade-type distance
 shiptext --alpha-type distance --alpha-min 0.2 --alpha-max 1.0
 shiptext -S /tmp/shiptext.sock
 shiptext --block
@@ -40,7 +41,7 @@ shiptext --screensaver
 shiptext --info
 ```
 
-Short aliases are available: `-sf` (`--ships-file`), `-f` (`--fps`), `-s` (`--spawnrate`), `-l` (`--lifetime`), `-d` (`--direction`), `-C` (`--color`), and `-bg` (`--background-color`). The socket option uses `-S` (`--socket`).
+Short aliases are available: `-sf` (`--ships-file`), `-f` (`--fps`), `-s` (`--spawnrate`), `-l` (`--lifetime`), `-d` (`--direction`), `-C` (`--color`), `-bg` (`--background-color`), and `-ft` (`--fade-type`). The socket option uses `-S` (`--socket`).
 
 The `--direction` option controls the probability that each automatically spawned ship moves right. Use a number from `0` to `1`: `0` means only left, `1` means only right, and `0.5` gives an even mix. For example, `0.2` means 20% right and 80% left. The strings `left` and `right` are also accepted as shortcuts for `0` and `1`. With custom ship shapes configured for only one direction, ships always use the available direction. The default is `1` (right).
 
@@ -75,7 +76,13 @@ Ships move between a start and target position over their lifetime. Each ship re
 
 ## Fading and alpha
 
-`fade_in` and `fade_out` control fading at the drawing region edges. Values are fractions of the region width: `0.15` means 15%. Alpha can be derived from randomized lifetime (`distance`) or selected randomly (`random`). Faded ship colors are composited against the configured background; with `background_color = "default"`, shiptext queries the terminal background and falls back to black if the terminal does not report it.
+`fade_in` and `fade_out` control fading at the drawing region edges. Values are fractions of the region width: `0.15` means 15%. Use `--fade-type` (`-ft`) to choose how each ship receives its fade distances:
+
+- `default` (the default) keeps the existing behavior: every ship uses the configured values, and fading depends on its horizontal position relative to the screen edges.
+- `random` independently chooses each ship's fade-in and fade-out factors between 0 and 1 when it is created. Each factor is retained for that ship, so the values do not flicker between frames.
+- `distance` scales both configured fade values by the ship's depth factor. The factor follows the same lifetime-based depth mapping as depth mode: shorter-lifetime ships are nearer and retain more fading; longer-lifetime ships are farther and receive less fading.
+
+Alpha can be derived from randomized lifetime (`distance`) or selected randomly (`random`). Faded ship colors are composited against the configured background; with `background_color = "default"`, shiptext queries the terminal background and falls back to black if the terminal does not report it.
 
 ## JSON control socket
 
@@ -128,6 +135,7 @@ easing = "cubic"
 easing_type = "inout"
 fade_in = 0.15
 fade_out = 0.15
+fade_type = "default"
 alpha_type = "distance"
 alpha_min = 0.2
 alpha_max = 1.0
