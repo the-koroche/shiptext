@@ -5,7 +5,7 @@ import time
 
 from blessed import Terminal
 
-from shiptext.animation import Animation, shape_dimensions
+from shiptext.animation import Animation
 from shiptext.config import Config
 from shiptext.control import ControlServer
 
