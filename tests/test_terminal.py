@@ -45,9 +45,6 @@ class QuitKeyTests(unittest.TestCase):
                 self.assertFalse(_is_quit_key(key))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class SignalPolicyTests(unittest.TestCase):
     def test_normal_mode_handles_sigint_but_leaves_sigtstp_unchanged(self):
@@ -78,3 +75,7 @@ class SignalPolicyTests(unittest.TestCase):
                 call(signal.SIGINT, previous_int),
                 call(signal.SIGTSTP, previous_tstp),
             ])
+
+
+if __name__ == "__main__":
+    unittest.main()
