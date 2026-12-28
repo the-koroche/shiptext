@@ -69,7 +69,7 @@ class Config:
             raise ValueError("info must be a boolean")
         if not isinstance(self.socket, str):
             raise ValueError("socket must be a path string")
-        for name in ("color", "background_color", "easing", "easing_type", "fade_type", "alpha_type"): 
+        for name in ("color", "background_color", "easing", "easing_type", "fade_type", "alpha_type"):
             if not isinstance(getattr(self, name), str):
                 raise ValueError(f"{name} must be a string")
 
