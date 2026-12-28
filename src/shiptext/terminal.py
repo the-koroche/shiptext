@@ -1,13 +1,38 @@
 from __future__ import annotations
 
+import signal
 import sys
 import time
+from contextlib import contextmanager
 
 from blessed import Terminal
 
 from shiptext.animation import Animation, parse_color
 from shiptext.config import Config
 from shiptext.control import ControlServer
+
+
+
+class _QuitRequested(Exception):
+    """Raised by the SIGINT handler to perform a normal, clean shutdown."""
+
+
+def _handle_sigint(signum, frame) -> None:
+    raise _QuitRequested
+
+
+@contextmanager
+def _signal_policy(block: bool):
+    signals = (signal.SIGINT, signal.SIGTSTP) if block else (signal.SIGINT,)
+    previous = {}
+    try:
+        for signum in signals:
+            handler = signal.SIG_IGN if block else _handle_sigint
+            previous[signum] = signal.signal(signum, handler)
+        yield
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
 
 
 def _dispatch(request: dict, config: Config, control: ControlServer,
@@ -278,6 +303,11 @@ def run(config: Config, block: bool = False, screensaver: bool = False, ship_sha
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise OSError("shiptext requires an interactive terminal")
 
-    # Blessed restores the terminal modes even if rendering or control handling fails.
-    with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
-        _run_loop(term, config, block, screensaver, ship_shapes, depth)
+    # Keep signal behavior explicit and always restore the process' previous handlers.
+    try:
+        with _signal_policy(block):
+            # Blessed restores terminal modes even if rendering or control handling fails.
+            with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
+                _run_loop(term, config, block, screensaver, ship_shapes, depth)
+    except _QuitRequested:
+        pass
