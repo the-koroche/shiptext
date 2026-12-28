@@ -62,10 +62,10 @@ class Config:
             raise ValueError("spawnrate cannot be negative")
         if self.lifetime_min <= 0 or self.lifetime_max <= 0:
             raise ValueError("lifetime values must be greater than zero")
-        if self.lifetime_min > 86400.0 or self.lifetime_max > 86400.0:
-            raise ValueError("lifetime values cannot exceed 86400 seconds")
         if self.lifetime_min > self.lifetime_max:
             self.lifetime_min = self.lifetime_max
+        if self.lifetime_min > 86400.0 or self.lifetime_max > 86400.0:
+            raise ValueError("lifetime values cannot exceed 86400 seconds")
         if self.direction not in {"left", "right", "both"}:
             raise ValueError("direction must be left, right, or both")
         if self.color not in {
