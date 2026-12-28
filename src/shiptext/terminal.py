@@ -97,7 +97,8 @@ def _color_sequence(term: Terminal, rgb: tuple[int, int, int]) -> str:
 
 def _draw(term: Terminal, animation: Animation, config: Config,
           fps: float, width: int, height: int,
-          background_rgb: tuple[int, int, int] | None = None) -> None:
+          background_rgb: tuple[int, int, int] | None = None,
+          blend_background_rgb: tuple[int, int, int] | None = None) -> None:
     if width <= 0 or height <= 0:
         return
 
@@ -107,7 +108,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     ]
 
     for ship, x in animation.visible_ships():
-        rgb = ship.rendered_color(width, config)
+        rgb = ship.rendered_color(width, config, blend_background_rgb or background_rgb or (0, 0, 0))
         bold = bool(sum(rgb) > 128)
         for row_offset, line in enumerate(ship.shape.split("\n")):
             row_index = ship.y + row_offset
@@ -160,6 +161,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
     state = {"paused": False, "stop": False}
     background_name = None
     background_rgb = None
+    blend_background_rgb = (0, 0, 0)
 
     with ControlServer(config.socket) as control:
         while not state["stop"]:
@@ -178,7 +180,21 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
 
             if config.background_color != background_name:
                 background_name = config.background_color
-                background_rgb = None if background_name == "default" else parse_color(background_name)
+                if background_name == "default":
+                    background_rgb = None
+                    try:
+                        detected_background = term.get_bgcolor(timeout=0.2, bits=8)
+                    except (AttributeError, OSError, ValueError):
+                        detected_background = (-1, -1, -1)
+                    blend_background_rgb = (
+                        tuple(detected_background)
+                        if len(detected_background) == 3
+                        and all(isinstance(channel, int) and 0 <= channel <= 255 for channel in detected_background)
+                        else (0, 0, 0)
+                    )
+                else:
+                    background_rgb = parse_color(background_name)
+                    blend_background_rgb = background_rgb
 
             now = time.monotonic()
             dt = min(now - previous, 0.1)
@@ -194,7 +210,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                     fps = frames / (now - fps_started)
                     frames = 0
                     fps_started = now
-                _draw(term, animation, config, fps, width, height, background_rgb)
+                _draw(term, animation, config, fps, width, height, background_rgb, blend_background_rgb)
             else:
                 time.sleep(0.04)
 
