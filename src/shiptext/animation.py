@@ -132,6 +132,8 @@ class Ship:
     target_x: float | None = None
     easing: str = "cubic"
     easing_type: str = "inout"
+    fade_in_factor: float = 1.0
+    fade_out_factor: float = 1.0
 
     def __post_init__(self) -> None:
         if self.start_x is None:
@@ -163,7 +165,9 @@ class Ship:
 
     def rendered_color(self, width: int, config: Config,
                        background_rgb: tuple[int, int, int] = (0, 0, 0)) -> tuple[int, int, int]:
-        factor = min(max(self.edge_alpha(width, config.fade_in, config.fade_out) * self.alpha, 0.0), 1.0)
+        fade_in = config.fade_in * self.fade_in_factor
+        fade_out = config.fade_out * self.fade_out_factor
+        factor = min(max(self.edge_alpha(width, fade_in, fade_out) * self.alpha, 0.0), 1.0)
         return tuple(round(background * (1.0 - factor) + foreground * factor)
                      for foreground, background in zip(self.color, background_rgb))
 
@@ -196,6 +200,19 @@ class Animation:
     @staticmethod
     def _color(name: str) -> tuple[int, int, int]:
         return parse_color(name)
+
+    def _fade_factors(self, lifetime: float) -> tuple[float, float]:
+        if self.config.fade_type == "random":
+            return random.random(), random.random()
+        if self.config.fade_type == "distance":
+            minimum = self.config.lifetime_min
+            maximum = self.config.lifetime_max
+            if maximum <= minimum:
+                factor = 1.0
+            else:
+                factor = min(max((maximum - lifetime) / (maximum - minimum), 0.0), 1.0)
+            return factor, factor
+        return 1.0, 1.0
 
     def _make_ship(self, values: dict, width: int, height: int) -> Ship:
         if not isinstance(values, dict):
@@ -236,8 +253,10 @@ class Animation:
             raise ValueError("easing_type must be in, out, or inout")
         target_default = float(width if go_right else -shape_width)
         target_x = _number(values.get("target_x", target_default), "target_x", -MAX_COORDINATE, MAX_COORDINATE)
+        fade_in_factor, fade_out_factor = self._fade_factors(lifetime)
         return Ship(shape, x, y, lifetime, go_right, parse_color(values.get("color", self.config.color)),
-                    alpha, 0.0, self._id(), x, target_x, easing_name, easing_type)
+                    alpha, 0.0, self._id(), x, target_x, easing_name, easing_type,
+                    fade_in_factor, fade_out_factor)
 
     def spawn(self, values: dict, width: int, height: int) -> Ship:
         ship = self._make_ship(values, width, height)
@@ -281,6 +300,9 @@ class Animation:
         finally:
             self._next_id = next_id
         replacement.id = ship.id
+        if "lifetime" not in changes:
+            replacement.fade_in_factor = ship.fade_in_factor
+            replacement.fade_out_factor = ship.fade_out_factor
         replacement.age = 0.0 if "x" in changes else ship.age
         if "x" not in changes:
             replacement.x = ship.x
@@ -333,9 +355,11 @@ class Animation:
         x = float(-shape_width if go_right else width)
         target = float(width if go_right else -shape_width)
         y = random.randrange(max(1, height - shape_height + 1))
+        fade_in_factor, fade_out_factor = self._fade_factors(lifetime)
         self.ships.append(Ship(shape, x, y, lifetime, go_right,
                                self._color(self.config.color), alpha, 0.0, self._id(),
-                               x, target, self.config.easing, self.config.easing_type))
+                               x, target, self.config.easing, self.config.easing_type,
+                               fade_in_factor, fade_out_factor))
 
     def visible_ships(self):
         for ship in self.ships:
