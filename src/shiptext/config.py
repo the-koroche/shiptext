@@ -6,6 +6,7 @@ from pathlib import Path
 import tomllib
 
 from shiptext.colors import parse_color
+from shiptext.expressions import validate_expression
 
 
 @dataclass
@@ -27,8 +28,14 @@ class Config:
     alpha_max: float = 1.0
     info: bool = False
     socket: str = ""
+    x: int | float | str = 0
+    y: int | float | str = 0
+    width: int | float | str = "width"
+    height: int | float | str = "height"
 
     def validate(self) -> None:
+        for name in ("x", "y", "width", "height"):
+            validate_expression(getattr(self, name), name)
         if isinstance(self.fps, bool) or not isinstance(self.fps, int):
             raise ValueError("fps must be an integer")
         numeric_fields = {
@@ -123,7 +130,7 @@ class Config:
             "d": "direction", "e": "easing", "et": "easing_type",
             "fi": "fade_in", "fo": "fade_out", "ft": "fade_type", "at": "alpha_type",
             "am": "alpha_min", "ax": "alpha_max", "c": "color", "bc": "background_color",
-            "i": "info",
+            "i": "info", "w": "width", "h": "height", "W": "width", "H": "height",
         }
         normalized = {}
         allowed = set(self.__dataclass_fields__) - {"socket"}
@@ -153,7 +160,7 @@ class Config:
                 "d": "direction", "e": "easing", "et": "easing_type",
                 "fi": "fade_in", "fo": "fade_out", "ft": "fade_type", "at": "alpha_type",
                 "am": "alpha_min", "ax": "alpha_max", "c": "color", "bc": "background_color",
-                "i": "info",
+                "i": "info", "w": "width", "h": "height", "W": "width", "H": "height",
             }
             normalized = aliases.get(normalized, normalized)
             current = getattr(self, normalized, None)
