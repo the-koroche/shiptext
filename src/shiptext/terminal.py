@@ -80,7 +80,8 @@ def _resolve_viewport(config: Config, terminal_width: int, terminal_height: int)
 
 
 def _dispatch(request: dict, config: Config, control: ControlServer,
-              animation: Animation, state: dict, width: int, height: int,\n              terminal_width: int | None = None, terminal_height: int | None = None) -> bool:
+              animation: Animation, state: dict, width: int, height: int,
+              terminal_width: int | None = None, terminal_height: int | None = None) -> bool:
     request_id = request.get("request_id")
     if request_id is not None and (isinstance(request_id, bool) or not isinstance(request_id, (str, int))):
         control.send_error(None, "INVALID_REQUEST_ID", "request_id must be a string, integer, or null")
