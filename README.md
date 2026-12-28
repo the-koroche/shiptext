@@ -22,7 +22,10 @@ Run it as a module with `python -m shiptext`.
 
 ```text
 shiptext --help
-shiptext -f 30 -s 5 -d 0.5 -C cyan
+shiptext -f 30 -s 5 -d 0.5 -C brightcyan
+shiptext -C "#7B2CFF" -bg "#101018"
+shiptext -C "rgb(123,44,255)"
+shiptext -C "ansi256(123)"
 shiptext -sf ships.json -bg default -l 4
 shiptext --background-color cyan
 shiptext --lifetime-min 2 --lifetime-max 5
@@ -44,6 +47,8 @@ The `--direction` option controls the probability that each automatically spawne
 Use `--ships-file PATH` to load custom ship shapes from a JSON file. The file must contain `left` and `right` arrays of strings (at least one array must be non-empty); each string may contain `\n` escapes for multi-line shapes. When omitted, the built-in shapes are used. See [Custom ship shapes](#custom-ship-shapes) below.
 
 Use `--background-color` to set the terminal background using the same named and random color choices as `--color`; `default` preserves the terminal background. The setting is also available as `background_color` in TOML and `background_color` (or `bc`) through the runtime control socket. Press `q`, `Q`, `й`, or `Й` to quit; `d`, `D`, `в`, or `В` to toggle depth mode; `i`, `I`, `ш`, or `Ш` to toggle the info overlay; and `r`, `R`, `к`, or `К` to restart the world (clear ships and restart the simulation). `--block` disables all keyboard controls and requires the JSON control socket; if no socket path is configured, shiptext creates one in `$XDG_RUNTIME_DIR/shiptext.sock` (or a per-user path in the system temporary directory). `--screensaver` exits on keyboard input. The two modes cannot be combined. Press `d`, `D`, `в`, or `В` at any time to toggle depth-texture mode.
+
+Color values support the basic and bright ANSI names (`black`, `red`, `brightcyan`, `brightwhite`, etc.), `#RGB` / `#RRGGBB` hexadecimal strings, `rgb(R,G,B)` strings, and indexed ANSI colors written as `ansi256(N)` or `color256(N)` (where N is 0–255). `random` chooses a random RGB color, while `randombright` chooses from the bright ANSI palette. The same formats work for `--background-color`, TOML settings, runtime settings, and per-ship colors in the JSON control socket. Colors are normalized to RGB internally, so fading and background compositing work consistently across all formats.
 
 ## Depth mode
 
@@ -102,7 +107,7 @@ Errors use `status: "error"` and include an `error.code` and `error.message`. Su
 - `{"command":"clear"}`
 - `{"command":"help"}`
 
-A ship definition supports `x`, `y`, `shape`, `direction`, `lifetime`, `color` (a named color or RGB array), `alpha`, `easing`, `easing_type`, and `target_x`. Coordinates may be outside the visible terminal area. A ship moves from its initial `x` to `target_x` over its lifetime; the default target is the opposite edge. `spawn_many` validates the complete batch before adding any ships.
+A ship definition supports `x`, `y`, `shape`, `direction`, `lifetime`, `color` (a named color, hex/RGB string, ANSI 256 value, or RGB array), `alpha`, `easing`, `easing_type`, and `target_x`. Coordinates may be outside the visible terminal area. A ship moves from its initial `x` to `target_x` over its lifetime; the default target is the opposite edge. `spawn_many` validates the complete batch before adding any ships.
 
 Runtime `set` changes global settings atomically. It does not retroactively alter existing ships' individual movement or appearance parameters. The socket path is restart-only. Messages are limited to 64 KiB and each `spawn_many` batch to 256 ships. There is no global limit on active ships: automatic and manual spawning can grow the active list dynamically, subject only to available system resources. A zero spawn rate disables automatic spawning but does not prevent manual spawning.
 
