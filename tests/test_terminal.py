@@ -5,7 +5,10 @@ import shiptext.terminal as terminal_module
 
 from unittest.mock import Mock, call, patch
 
-from shiptext.terminal import _QuitRequested, _handle_quit_signal, _is_quit_key, _is_depth_key, _is_info_key, _is_restart_key, _read_key, _signal_policy, _disable_software_flow_control
+from shiptext.terminal import (_QuitRequested, _handle_quit_signal, _is_quit_key, _is_depth_key,
+                               _is_info_key, _is_restart_key, _is_pause_key, _is_resume_key,
+                               _is_pause_toggle_key, _read_key, _signal_policy,
+                               _disable_software_flow_control)
 
 
 class QuitKeyTests(unittest.TestCase):
@@ -29,6 +32,24 @@ class QuitKeyTests(unittest.TestCase):
     def test_restart_keys(self):
         for key in ("r", "R", "к", "К"):
             self.assertTrue(_is_restart_key(key))
+
+    def test_pause_and_resume_control_keys(self):
+        self.assertTrue(_is_pause_key("\\x11"))
+        self.assertTrue(_is_resume_key("\\x13"))
+        self.assertFalse(_is_pause_key("\\x13"))
+        self.assertFalse(_is_resume_key("\\x11"))
+
+    def test_pause_toggle_keys_include_english_and_russian_layouts(self):
+        for key in ("p", "P", "з", "З"):
+            with self.subTest(key=key):
+                self.assertTrue(_is_pause_toggle_key(key))
+
+    def test_unhandled_keys_are_not_pause_controls(self):
+        for key in ("a", "я", " ", "", "\\x04", "\\x12"):
+            with self.subTest(key=key):
+                self.assertFalse(_is_pause_key(key))
+                self.assertFalse(_is_resume_key(key))
+                self.assertFalse(_is_pause_toggle_key(key))
 
     def test_read_key_disables_escape_delay(self):
         terminal = Mock()
