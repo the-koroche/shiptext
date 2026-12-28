@@ -1,11 +1,12 @@
 import tempfile
 import unittest
 from pathlib import Path
+import sys
 from unittest.mock import patch
 
 from shiptext.animation import Animation
 from shiptext.config import Config, load_config
-from shiptext.__main__ import build_parser
+from shiptext.__main__ import build_parser, main
 
 
 class LifetimeRangeTests(unittest.TestCase):
@@ -36,9 +37,24 @@ class LifetimeRangeTests(unittest.TestCase):
                     Config(lifetime_min=minimum, lifetime_max=maximum).validate()
 
     def test_legacy_cli_option_conflicts_with_range_options(self):
-        args = build_parser().parse_args(["--lifetime", "5", "-lm", "2"])
-        self.assertEqual(args.lifetime, 5)
-        self.assertEqual(args.lifetime_min, 2)
+        with patch.object(sys, "argv", ["shiptext", "--lifetime", "5", "-lm", "2"]):
+            with self.assertRaises(SystemExit):
+                main()
+
+    def test_cli_range_resolution(self):
+        cases = [
+            (["-lm", "4"], (4.0, 6.0)),
+            (["-lx", "8"], (6.0, 8.0)),
+            (["--lifetime", "10"], (8.0, 12.0)),
+            (["-lm", "10", "-lx", "5"], (5.0, 5.0)),
+        ]
+        for arguments, expected in cases:
+            with self.subTest(arguments=arguments):
+                with patch.object(sys, "argv", ["shiptext", *arguments]):
+                    with patch("shiptext.__main__.run") as run:
+                        self.assertEqual(main(), 0)
+                        config = run.call_args.args[0]
+                        self.assertEqual((config.lifetime_min, config.lifetime_max), expected)
 
     def test_runtime_single_bound_infers_other_bound(self):
         config = Config()
