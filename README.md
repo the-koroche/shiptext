@@ -40,9 +40,35 @@ shiptext -S /tmp/shiptext.sock
 shiptext --block
 shiptext --screensaver
 shiptext --info
+shiptext -x 10 -y 5 -W "width-10" -H "height-10"
 ```
 
 Short aliases are available: `-sf` (`--ships-file`), `-f` (`--fps`), `-s` (`--spawnrate`), `-l` (`--lifetime`), `-d` (`--direction`), `-C` (`--color`), `-bg` (`--background-color`), and `-ft` (`--fade-type`). The socket option uses `-S` (`--socket`).
+
+## Render viewport
+
+Use `-x` and `-y` to position the top-left corner of the rendering area, and `-W` / `--width` and `-H` / `--height` to set its dimensions. Values are measured in terminal character cells. Defaults are `x = 0`, `y = 0`, `width = width`, and `height = height`, so the default viewport fills the terminal.
+
+Each value accepts a number or an arithmetic expression. The variables `width` and `height` always refer to the current full terminal dimensions. Supported operators are `+`, `-`, `*`, `/`, `//`, and `%`, with parentheses and unary signs. Results are converted to whole character cells. Expressions are re-evaluated every frame, so they adapt when the terminal is resized. Areas extending past the terminal edge are clipped.
+
+Examples:
+
+```bash
+shiptext -x 10 -y 5 -W "width-10" -H "height-10"
+shiptext -x "width/4" -y "height/4" -W "width/2" -H "height/2"
+```
+
+The same settings can be used in TOML:
+
+```toml
+[shiptext]
+x = 10
+y = 5
+width = "width-10"
+height = "height-10"
+```
+
+They can also be changed atomically through the JSON control socket using the `set` command, for example `{"command":"set","settings":{"x":"width/4","width":"width/2","y":"height/4","height":"height/2"}}`. Expressions are evaluated safely; arbitrary Python code is not executed. Invalid expressions and non-positive resolved dimensions are reported as errors.
 
 The `--direction` option controls the probability that each automatically spawned ship moves right. Use a number from `0` to `1`: `0` means only left, `1` means only right, and `0.5` gives an even mix. For example, `0.2` means 20% right and 80% left. The strings `left` and `right` are also accepted as shortcuts for `0` and `1`. With custom ship shapes configured for only one direction, ships always use the available direction. The default is `1` (right).
 
@@ -143,6 +169,10 @@ alpha_min = 0.2
 alpha_max = 1.0
 socket = "/tmp/shiptext.sock"
 info = true
+x = 0
+y = 0
+width = "width"
+height = "height"
 ```
 
 Load it with `shiptext --config config.toml`.
