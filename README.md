@@ -29,7 +29,7 @@ shiptext --lifetime 4
 shiptext --ships-file ships.json
 shiptext --easing cubic --easing-type inout
 shiptext --fade-in 0.15 --fade-out 0.15
-shiptext --brightness-type distance --brightness-min 0.2 --brightness-max 1.0
+shiptext --alpha-type distance --alpha-min 0.2 --alpha-max 1.0
 shiptext --socket /tmp/shiptext.sock
 shiptext --block
 shiptext --screensaver
@@ -61,7 +61,7 @@ Blessed provides terminal capability detection, 24-bit RGB color sequences, curs
 
 Ships move between a start and target position over their lifetime. Each ship receives its own random lifetime in the configured range `lifetime_min` to `lifetime_max`. Use `--lifetime-min` (`-lm`) and `--lifetime-max` (`-lx`) to set the bounds. If only one bound is provided, the other is inferred with a two-second difference; defaults are 2 and 5 seconds. The legacy `--lifetime VALUE` sets the range to `VALUE-2` through `VALUE+2` and cannot be combined with either bound. Negative or zero lifetimes are rejected; if the minimum exceeds the maximum, the minimum is clamped down to the maximum. Available curves are `linear`, `quad`, `cubic`, `exponential`, and `sine`; types are `in`, `out`, and `inout`. The default is `cubic` with `inout`.
 
-## Fading and brightness
+## Fading and alpha
 
 `fade_in` and `fade_out` control fading at the drawing region edges. Values are fractions of the region width: `0.15` means 15%. Brightness can be derived from randomized lifetime (`distance`) or selected randomly (`random`).
 
@@ -72,7 +72,7 @@ The Unix-domain socket uses newline-delimited JSON (one JSON object per line). A
 Example request:
 
 ```json
-{"request_id":"r1","command":"spawn","ship":{"x":12,"y":4,"shape":"<==>","direction":"right","lifetime":5,"color":[80,180,255],"brightness":0.8,"easing":"sine","easing_type":"inout","target_x":100}}
+{"request_id":"r1","command":"spawn","ship":{"x":12,"y":4,"shape":"<==>","direction":"right","lifetime":5,"color":[80,180,255],"alpha":0.8,"easing":"sine","easing_type":"inout","target_x":100}}
 ```
 
 Example response:
@@ -90,12 +90,12 @@ Errors use `status: "error"` and include an `error.code` and `error.message`. Su
 - `{"command":"spawn","ship":{"x":10,"y":3,"direction":"right"}}`
 - `{"command":"spawn_many","ships":[{"x":0,"y":1},{"x":20,"y":4}]}`
 - `{"command":"get_ship","id":"ship-1"}`
-- `{"command":"update_ship","id":"ship-1","changes":{"x":25,"brightness":0.5}}`
+- `{"command":"update_ship","id":"ship-1","changes":{"x":25,"alpha":0.5}}`
 - `{"command":"remove","id":"ship-1"}`
 - `{"command":"clear"}`
 - `{"command":"help"}`
 
-A ship definition supports `x`, `y`, `shape`, `direction`, `lifetime`, `color` (a named color or RGB array), `brightness`, `easing`, `easing_type`, and `target_x`. Coordinates may be outside the visible terminal area. A ship moves from its initial `x` to `target_x` over its lifetime; the default target is the opposite edge. `spawn_many` validates the complete batch before adding any ships.
+A ship definition supports `x`, `y`, `shape`, `direction`, `lifetime`, `color` (a named color or RGB array), `alpha`, `easing`, `easing_type`, and `target_x`. Coordinates may be outside the visible terminal area. A ship moves from its initial `x` to `target_x` over its lifetime; the default target is the opposite edge. `spawn_many` validates the complete batch before adding any ships.
 
 Runtime `set` changes global settings atomically. It does not retroactively alter existing ships' individual movement or appearance parameters. The socket path is restart-only. Messages are limited to 64 KiB, a batch to 256 ships, and the active ship collection to 1000.
 
@@ -116,9 +116,9 @@ easing = "cubic"
 easing_type = "inout"
 fade_in = 0.15
 fade_out = 0.15
-brightness_type = "distance"
-brightness_min = 0.2
-brightness_max = 1.0
+alpha_type = "distance"
+alpha_min = 0.2
+alpha_max = 1.0
 socket = "/tmp/shiptext.sock"
 info = true
 ```
