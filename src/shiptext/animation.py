@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 import math
 import random
+from pathlib import Path
 
 from shiptext.config import Config
 
@@ -26,6 +28,38 @@ COLORS = {
 MAX_SHIPS = 1000
 MAX_BATCH = 256
 MAX_SHAPE_LENGTH = 128
+
+
+def shape_dimensions(shape: str) -> tuple[int, int]:
+    lines = shape.split("\\n")
+    return max(map(len, lines), default=0), len(lines)
+
+
+def load_ship_shapes(path: str | Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    try:
+        with Path(path).open("r", encoding="utf-8") as stream:
+            data = json.load(stream)
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"cannot load ships file: {error}") from error
+    if not isinstance(data, dict) or set(data) != {"left", "right"}:
+        raise ValueError('ships file must be an object with exactly "left" and "right" arrays')
+    result = {}
+    for direction in ("left", "right"):
+        shapes = data[direction]
+        if not isinstance(shapes, list) or not shapes:
+            raise ValueError(f'"{direction}" must be a non-empty array')
+        if len(shapes) > MAX_BATCH:
+            raise ValueError(f'"{direction}" accepts at most {MAX_BATCH} shapes')
+        for index, shape in enumerate(shapes):
+            if (not isinstance(shape, str) or not shape or len(shape) > MAX_SHAPE_LENGTH
+                    or any(ord(char) < 32 and char != "\\n" for char in shape)):
+                raise ValueError(f'"{direction}[{index}]" must contain 1 to {MAX_SHAPE_LENGTH} printable characters (newlines allowed)')
+            if any(len(line) > MAX_SHAPE_LENGTH for line in shape.split("\\n")):
+                raise ValueError(f'"{direction}[{index}]" has a line longer than {MAX_SHAPE_LENGTH} characters')
+        result[direction] = tuple(shapes)
+    return result["left"], result["right"]
+
+
 MAX_COORDINATE = 1_000_000.0
 
 
@@ -132,7 +166,8 @@ class Ship:
         alpha = 1.0
         fade_in_px = fade_in * width
         fade_out_px = fade_out * width
-        right_edge = self.x + len(self.shape)
+        shape_width, _ = shape_dimensions(self.shape)
+        right_edge = self.x + shape_width
         if fade_in_px > 0.0:
             if self.go_right and self.x < fade_in_px:
                 alpha = min(alpha, max(0.0, self.x / fade_in_px))
@@ -164,8 +199,10 @@ class Ship:
 
 
 class Animation:
-    def __init__(self, config: Config) -> None:
+    def __init__(self, config: Config, ships_left=None, ships_right=None) -> None:
         self.config = config
+        self.ships_left = tuple(ships_left or SHIPS_LEFT)
+        self.ships_right = tuple(ships_right or SHIPS_RIGHT)
         self.ships: list[Ship] = []
         self.spawn_clock = 0.0
         self.elapsed = 0.0
@@ -194,10 +231,12 @@ class Animation:
         go_right = direction == "right"
         shape = values.get("shape")
         if shape is None:
-            shape = random.choice(SHIPS_RIGHT if go_right else SHIPS_LEFT)
-        if not isinstance(shape, str) or not shape or len(shape) > MAX_SHAPE_LENGTH or any(ord(c) < 32 for c in shape):
-            raise ValueError(f"shape must contain 1 to {MAX_SHAPE_LENGTH} printable characters")
-        x = _number(values.get("x", -len(shape) if go_right else width), "x", -MAX_COORDINATE, MAX_COORDINATE)
+            shape = random.choice(self.ships_right if go_right else self.ships_left)
+        if (not isinstance(shape, str) or not shape or len(shape) > MAX_SHAPE_LENGTH
+                or any(ord(char) < 32 and char != "\\n" for char in shape)):
+            raise ValueError(f"shape must contain 1 to {MAX_SHAPE_LENGTH} printable characters (newlines allowed)")
+        shape_width, _ = shape_dimensions(shape)
+        x = _number(values.get("x", -shape_width if go_right else width), "x", -MAX_COORDINATE, MAX_COORDINATE)
         y = _row(values.get("y", max(0, height // 2)), "y")
         lifetime = _number(values.get("lifetime", self.config.lifetime), "lifetime", 0.01, 86400.0)
         brightness = _number(values.get("brightness", 1.0), "brightness", 0.0, 1.0)
@@ -211,7 +250,7 @@ class Animation:
             raise ValueError("unsupported easing")
         if easing_type not in {"in", "out", "inout"}:
             raise ValueError("easing_type must be in, out, or inout")
-        target_default = float(width if go_right else -len(shape))
+        target_default = float(width if go_right else -shape_width)
         target_x = _number(values.get("target_x", target_default), "target_x", -MAX_COORDINATE, MAX_COORDINATE)
         return Ship(shape, x, y, lifetime, go_right, parse_color(values.get("color", self.config.color)),
                     brightness, 0.0, self._id(), x, target_x, easing_name, easing_type)
@@ -291,7 +330,7 @@ class Animation:
         go_right = self.config.direction == "right" or (
             self.config.direction == "both" and random.choice((True, False))
         )
-        shape = random.choice(SHIPS_RIGHT if go_right else SHIPS_LEFT)
+        shape = random.choice(self.ships_right if go_right else self.ships_left)
         if self.config.brightness_type == "distance":
             maximum = self.config.lifetime + variation
             minimum = max(0.01, self.config.lifetime - variation)
@@ -300,9 +339,11 @@ class Animation:
             brightness = self.config.brightness_min + t * (self.config.brightness_max - self.config.brightness_min)
         else:
             brightness = random.uniform(self.config.brightness_min, self.config.brightness_max)
-        x = float(-len(shape) if go_right else width)
-        target = float(width if go_right else -len(shape))
-        self.ships.append(Ship(shape, x, random.randrange(height), lifetime, go_right,
+        shape_width, shape_height = shape_dimensions(shape)
+        x = float(-shape_width if go_right else width)
+        target = float(width if go_right else -shape_width)
+        y = random.randrange(max(1, height - shape_height + 1))
+        self.ships.append(Ship(shape, x, y, lifetime, go_right,
                                self._color(self.config.color), brightness, 0.0, self._id(),
                                x, target, self.config.easing, self.config.easing_type))
 
