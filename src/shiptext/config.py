@@ -168,6 +168,8 @@ class Config:
                 if value.lower() not in {"1", "0", "true", "false", "yes", "no"}:
                     return False
                 parsed = value.lower() in {"1", "true", "yes"}
+            elif normalized in {"x", "y", "width", "height"}:
+                parsed = value
             elif normalized == "direction":
                 parsed = value
             elif isinstance(current, int):
