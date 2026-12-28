@@ -108,7 +108,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     for ship, x in animation.visible_ships():
         rgb = ship.rendered_color(width, config)
         bold = bool(sum(rgb) > 128)
-        for row_offset, line in enumerate(ship.shape.splitlines()):
+        for row_offset, line in enumerate(ship.shape.split("\n")):
             row_index = ship.y + row_offset
             if not 0 <= row_index < height:
                 continue
