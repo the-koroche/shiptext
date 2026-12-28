@@ -295,6 +295,7 @@ def _is_info_key(key: str) -> bool:
 def _is_restart_key(key: str) -> bool:
     return key in ("r", "R", "к", "К")
 
+
 def _is_fill_key(key: str) -> bool:
     return key in ("f", "F", "а", "А")
 
