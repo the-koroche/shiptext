@@ -150,7 +150,7 @@ class Ship:
     lifetime: float
     go_right: bool
     color: tuple[int, int, int]
-    brightness: float = 1.0
+    alpha: float = 1.0
     age: float = 0.0
     id: str = ""
     start_x: float | None = None
@@ -186,16 +186,18 @@ class Ship:
                 alpha = min(alpha, max(0.0, self.x / fade_out_px))
         return alpha
 
-    def rendered_color(self, width: int, config: Config) -> tuple[int, int, int]:
-        factor = self.edge_alpha(width, config.fade_in, config.fade_out) * self.brightness
-        return tuple(int(channel * factor) for channel in self.color)
+    def rendered_color(self, width: int, config: Config,
+                       background_rgb: tuple[int, int, int] = (0, 0, 0)) -> tuple[int, int, int]:
+        factor = min(max(self.edge_alpha(width, config.fade_in, config.fade_out) * self.alpha, 0.0), 1.0)
+        return tuple(round(background * (1.0 - factor) + foreground * factor)
+                     for foreground, background in zip(self.color, background_rgb))
 
     def as_dict(self) -> dict:
         return {
             "id": self.id, "shape": self.shape, "x": self.x, "y": self.y,
             "direction": "right" if self.go_right else "left",
             "lifetime": self.lifetime, "age": self.age, "color": list(self.color),
-            "brightness": self.brightness, "easing": self.easing,
+            "alpha": self.alpha, "easing": self.easing,
             "easing_type": self.easing_type, "target_x": self.target_x,
         }
 
@@ -222,7 +224,7 @@ class Animation:
     def _make_ship(self, values: dict, width: int, height: int) -> Ship:
         if not isinstance(values, dict):
             raise ValueError("ship definition must be an object")
-        allowed = {"x", "y", "shape", "direction", "lifetime", "color", "brightness",
+        allowed = {"x", "y", "shape", "direction", "lifetime", "color", "alpha",
                    "easing", "easing_type", "target_x"}
         unknown = set(values) - allowed
         if unknown:
@@ -245,7 +247,7 @@ class Animation:
         y = _row(values.get("y", max(0, height // 2)), "y")
         default_lifetime = random.uniform(self.config.lifetime_min, self.config.lifetime_max)
         lifetime = _number(values.get("lifetime", default_lifetime), "lifetime", 0.01, 86400.0)
-        brightness = _number(values.get("brightness", 1.0), "brightness", 0.0, 1.0)
+        alpha = _number(values.get("alpha", 1.0), "alpha", 0.0, 1.0)
         easing_name = values.get("easing", self.config.easing)
         easing_type = values.get("easing_type", self.config.easing_type)
         if not isinstance(easing_name, str) or not isinstance(easing_type, str):
@@ -259,7 +261,7 @@ class Animation:
         target_default = float(width if go_right else -shape_width)
         target_x = _number(values.get("target_x", target_default), "target_x", -MAX_COORDINATE, MAX_COORDINATE)
         return Ship(shape, x, y, lifetime, go_right, parse_color(values.get("color", self.config.color)),
-                    brightness, 0.0, self._id(), x, target_x, easing_name, easing_type)
+                    alpha, 0.0, self._id(), x, target_x, easing_name, easing_type)
 
     def spawn(self, values: dict, width: int, height: int) -> Ship:
         if len(self.ships) >= MAX_SHIPS:
@@ -343,20 +345,20 @@ class Animation:
         elif not available:
             return
         shape = random.choice(available)
-        if self.config.brightness_type == "distance":
+        if self.config.alpha_type == "distance":
             maximum = self.config.lifetime_max
             minimum = self.config.lifetime_min
             span = max(0.001, maximum - minimum)
             t = min(max((maximum - lifetime) / span, 0.0), 1.0)
-            brightness = self.config.brightness_min + t * (self.config.brightness_max - self.config.brightness_min)
+            alpha = self.config.alpha_min + t * (self.config.alpha_max - self.config.alpha_min)
         else:
-            brightness = random.uniform(self.config.brightness_min, self.config.brightness_max)
+            alpha = random.uniform(self.config.alpha_min, self.config.alpha_max)
         shape_width, shape_height = shape_dimensions(shape)
         x = float(-shape_width if go_right else width)
         target = float(width if go_right else -shape_width)
         y = random.randrange(max(1, height - shape_height + 1))
         self.ships.append(Ship(shape, x, y, lifetime, go_right,
-                               self._color(self.config.color), brightness, 0.0, self._id(),
+                               self._color(self.config.color), alpha, 0.0, self._id(),
                                x, target, self.config.easing, self.config.easing_type))
 
     def visible_ships(self):
