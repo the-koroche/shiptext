@@ -56,7 +56,7 @@ Pass it at startup with `shiptext --ships-file ships.json`. Newlines are preserv
 
 Blessed provides terminal capability detection, 24-bit RGB color sequences, cursor positioning, keyboard input, alternate-screen handling, cursor visibility, and terminal mode restoration. The animation model and frame buffer remain independent of Blessed; shiptext builds each frame and uses Blessed to emit terminal capabilities.
 
-## Easing
+## Lifetime and easing
 
 Ships move between a start and target position over their lifetime. Each ship receives its own random lifetime in the configured range `lifetime_min` to `lifetime_max`. Use `--lifetime-min` (`-lm`) and `--lifetime-max` (`-lx`) to set the bounds. If only one bound is provided, the other is inferred with a two-second difference; defaults are 2 and 5 seconds. The legacy `--lifetime VALUE` sets the range to `VALUE-2` through `VALUE+2` and cannot be combined with either bound. Negative or zero lifetimes are rejected; if the minimum exceeds the maximum, the minimum is clamped down to the maximum. Available curves are `linear`, `quad`, `cubic`, `exponential`, and `sine`; types are `in`, `out`, and `inout`. The default is `cubic` with `inout`.
 
