@@ -1,0 +1,46 @@
+import unittest
+
+from shiptext.config import Config
+from shiptext.expressions import evaluate_expression
+from shiptext.terminal import _resolve_viewport
+
+
+class ViewportExpressionTests(unittest.TestCase):
+    def test_arithmetic_and_terminal_variables(self):
+        self.assertEqual(evaluate_expression("width-10", 100, 40), 90)
+        self.assertEqual(evaluate_expression("height+10", 100, 40), 50)
+        self.assertEqual(evaluate_expression("(width+height)/2", 100, 40), 70)
+        self.assertEqual(evaluate_expression("width/2-5", 100, 40), 45)
+
+    def test_rejects_unsupported_or_invalid_expressions(self):
+        for expression in ("unknown+1", "__import__('os')", "width**2", "width/0", "width+"):
+            with self.subTest(expression=expression):
+                with self.assertRaises(ValueError):
+                    evaluate_expression(expression, 80, 24)
+
+    def test_viewport_uses_terminal_dimensions_and_clips_to_terminal(self):
+        config = Config(x="width/4", y="height/4", width="width/2", height="height/2")
+        config.validate()
+        self.assertEqual(_resolve_viewport(config, 100, 40), (25, 10, 50, 20))
+
+        config = Config(x=90, y=35, width=30, height=20)
+        self.assertEqual(_resolve_viewport(config, 100, 40), (90, 35, 10, 5))
+
+    def test_invalid_resolved_viewport_raises(self):
+        with self.assertRaisesRegex(ValueError, "must be greater than zero"):
+            _resolve_viewport(Config(width="width-100"), 80, 24)
+        with self.assertRaisesRegex(ValueError, "must not be negative"):
+            _resolve_viewport(Config(x=-1), 80, 24)
+
+    def test_config_accepts_expression_settings_atomically(self):
+        config = Config()
+        updated = config.with_settings({"width": "width-10", "height": "(height+10)/2"})
+        self.assertEqual(updated.width, "width-10")
+        self.assertEqual(updated.height, "(height+10)/2")
+        with self.assertRaises(ValueError):
+            config.with_settings({"width": "width/0", "fps": 30})
+        self.assertEqual(config.fps, 60)
+
+
+if __name__ == "__main__":
+    unittest.main()
