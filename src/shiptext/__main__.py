@@ -61,6 +61,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("-c", "--config", metavar="PATH", help="load settings from a TOML file")
     parser.add_argument("-sf", "--ships-file", metavar="PATH", help="load custom left/right ship shapes from a JSON file")
+    add_argument("-x", help="left edge of the rendering area; supports arithmetic expressions", display_default="0")
+    add_argument("-y", help="top edge of the rendering area; supports arithmetic expressions", display_default="0")
+    add_argument("-W", "--width", help="rendering area width; supports viewport variables and arithmetic expressions", display_default="width")
+    add_argument("-H", "--height", help="rendering area height; supports viewport variables and arithmetic expressions", display_default="height")
     add_argument("-f", "--fps", type=int, display_default=str(defaults.fps))
     add_argument("-s", "--spawnrate", type=float, display_default=f"{defaults.spawnrate:g}")
     add_argument("-l", "--lifetime", type=float, help="set lifetime range to VALUE-2 through VALUE+2", display_default=f"{defaults.lifetime_min:g}–{defaults.lifetime_max:g} s")
@@ -83,9 +87,15 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("-ax", "--alpha-max", type=float, help="maximum ship opacity (0 = transparent, 1 = opaque)", display_default=f"{defaults.alpha_max:g}")
     parser.add_argument("-S", "--socket", metavar="PATH", help="Unix-domain JSON control socket")
     add_argument("-i", "--info", action="store_true", default=None, help="show FPS and ship count", display_default="off")
+    add_argument("--clear-on-resize", nargs="?", const="on", choices=("on", "off"), default=None,
+                 help="clear the terminal when its dimensions change (optionally on/off)",
+                 display_default="off")
     add_argument("--block", action="store_true", help="ignore keyboard quit; control through the JSON socket", display_default="off")
     add_argument("--screensaver", action="store_true", help="quit on keyboard input", display_default="off")
     add_argument("--depth", action="store_true", help="start in depth-texture rendering mode", display_default="off")
+    add_argument("--ignore-runtime-exceptions", nargs="?", const="on", choices=("on", "off"), default=None,
+                 help="keep rendering after recoverable runtime errors (optionally on/off)",
+                 display_default="off")
     return parser
 
 
@@ -119,6 +129,7 @@ def main() -> int:
             "fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type",
             "alpha_type": "alpha_type", "alpha_min": "alpha_min",
             "alpha_max": "alpha_max", "socket": "socket",
+            "x": "x", "y": "y", "width": "width", "height": "height",
         }
         for arg_name, config_name in mapping.items():
             value = getattr(args, arg_name)
@@ -126,6 +137,8 @@ def main() -> int:
                 setattr(config, config_name, value)
         if args.info is not None:
             config.info = args.info
+        if args.clear_on_resize is not None:
+            config.clear_on_resize = args.clear_on_resize == "on"
         if args.block and not config.socket:
             config.socket = _default_socket_path()
         config.validate()
@@ -133,8 +146,14 @@ def main() -> int:
         parser.error(str(error))
 
     try:
-        run(config, block=args.block, screensaver=args.screensaver, ship_shapes=ship_shapes, depth=args.depth)
-    except OSError as error:
+        run(config, block=args.block, screensaver=args.screensaver, ship_shapes=ship_shapes,
+            depth=args.depth,
+            ignore_runtime_exceptions=(
+                args.ignore_runtime_exceptions == "on"
+                if args.ignore_runtime_exceptions is not None
+                else False
+            ))
+    except (OSError, ValueError) as error:
         print(f"shiptext: runtime error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

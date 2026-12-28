@@ -8,7 +8,29 @@ from unittest.mock import Mock, call, patch
 from shiptext.terminal import (_QuitRequested, _handle_quit_signal, _is_quit_key, _is_depth_key,
                                _is_info_key, _is_restart_key, _is_pause_key, _is_resume_key,
                                _is_pause_toggle_key, _read_key, _signal_policy,
-                               _disable_software_flow_control)
+                               _disable_software_flow_control, _draw)
+
+
+class DrawTests(unittest.TestCase):
+    def test_resize_clear_is_written_together_with_the_new_frame(self):
+        term = Mock()
+        term.clear = "<clear>"
+        term.move_xy.return_value = "<move>"
+        term.normal = ""
+        term.does_styling = False
+        animation = Mock()
+        animation.visible_ships.return_value = []
+        config = Mock()
+        config.info = False
+
+        with patch("shiptext.terminal.sys.stdout.write") as write, \
+             patch("shiptext.terminal.sys.stdout.flush") as flush:
+            _draw(term, animation, config, 0.0, 1, 1, clear_screen=True)
+
+        write.assert_called_once()
+        self.assertTrue(write.call_args.args[0].startswith("<clear>"))
+        self.assertTrue(write.call_args.args[0].endswith(" "))
+        flush.assert_called_once_with()
 
 
 class QuitKeyTests(unittest.TestCase):
