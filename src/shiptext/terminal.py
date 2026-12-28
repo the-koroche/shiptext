@@ -5,7 +5,7 @@ import time
 
 from blessed import Terminal
 
-from shiptext.animation import Animation
+from shiptext.animation import Animation, parse_color
 from shiptext.config import Config
 from shiptext.control import ControlServer
 
@@ -96,13 +96,14 @@ def _color_sequence(term: Terminal, rgb: tuple[int, int, int]) -> str:
 
 
 def _draw(term: Terminal, animation: Animation, config: Config,
-          fps: float, width: int, height: int) -> None:
+          fps: float, width: int, height: int,
+          background_rgb: tuple[int, int, int] | None = None) -> None:
     if width <= 0 or height <= 0:
         return
 
     # The frame buffer is owned by shiptext; Blessed only emits terminal capabilities.
     frame: list[list[tuple[str, tuple[int, int, int] | None, bool]]] = [
-        [(" ", None, False) for _ in range(width)] for _ in range(height)
+        [(" ", None, False, background_rgb) for _ in range(width)] for _ in range(height)
     ]
 
     for ship, x in animation.visible_ships():
@@ -115,27 +116,31 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             for column_offset, char in enumerate(line):
                 column = x + column_offset
                 if 0 <= column < width:
-                    frame[row_index][column] = (char, rgb, bold)
+                    frame[row_index][column] = (char, rgb, bold, background_rgb)
 
     if config.info and width >= 12 and height:
         label = f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
         for column, char in enumerate(label[:width]):
-            frame[0][column] = (char, (255, 255, 255), True)
+            frame[0][column] = (char, (255, 255, 255), True, background_rgb)
 
     output = [term.home, term.clear]
     for row_index, row in enumerate(frame):
         output.append(term.move_xy(0, row_index))
         column = 0
         while column < width:
-            char, rgb, bold = row[column]
+            char, rgb, bold, bg_rgb = row[column]
             end = column + 1
-            while end < width and row[end][1:] == (rgb, bold):
+            while end < width and row[end][1:] == (rgb, bold, bg_rgb):
                 end += 1
-            output.append(_color_sequence(term, rgb) if rgb is not None else term.normal)
+            output.append(term.normal)
+            if rgb is not None:
+                output.append(_color_sequence(term, rgb))
+            if bg_rgb is not None and term.does_styling:
+                output.append(term.on_color_rgb(*bg_rgb))
             if bold and term.does_styling:
                 output.append(term.bold)
             output.append("".join(cell[0] for cell in row[column:end]))
-            if rgb is not None or bold:
+            if rgb is not None or bold or bg_rgb is not None:
                 output.append(term.normal)
             column = end
     sys.stdout.write("".join(output))
@@ -153,6 +158,8 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
     frames = 0
     fps = float(config.fps)
     state = {"paused": False, "stop": False}
+    background_name = None
+    background_rgb = None
 
     with ControlServer(config.socket) as control:
         while not state["stop"]:
@@ -169,6 +176,10 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                 if state["stop"]:
                     break
 
+            if config.background_color != background_name:
+                background_name = config.background_color
+                background_rgb = None if background_name == "default" else parse_color(background_name)
+
             now = time.monotonic()
             dt = min(now - previous, 0.1)
             previous = now
@@ -183,7 +194,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                     fps = frames / (now - fps_started)
                     frames = 0
                     fps_started = now
-                _draw(term, animation, config, fps, width, height)
+                _draw(term, animation, config, fps, width, height, background_rgb)
             else:
                 time.sleep(0.04)
 
