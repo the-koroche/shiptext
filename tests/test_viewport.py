@@ -11,6 +11,10 @@ class ViewportExpressionTests(unittest.TestCase):
         self.assertEqual(evaluate_expression("height+10", 100, 40), 50)
         self.assertEqual(evaluate_expression("(width+height)/2", 100, 40), 70)
         self.assertEqual(evaluate_expression("width/2-5", 100, 40), 45)
+        variables = {"x": 5, "y": 5, "rwidth": 100, "rheight": 40}
+        self.assertEqual(evaluate_expression("rwidth-x", 95, 35, variables=variables), 95)
+        self.assertEqual(evaluate_expression("rheight-y", 95, 35, variables=variables), 35)
+        self.assertEqual(evaluate_expression("(rwidth+rheight)/2", 95, 35, variables=variables), 70)
 
     def test_rejects_unsupported_or_invalid_expressions(self):
         for expression in ("unknown+1", "__import__('os')", "width**2", "width/0", "width+"):
@@ -22,6 +26,9 @@ class ViewportExpressionTests(unittest.TestCase):
         config = Config(x="width/4", y="height/4", width="width/2", height="height/2")
         config.validate()
         self.assertEqual(_resolve_viewport(config, 100, 40), (25, 10, 50, 20))
+
+        config = Config(x=5, y=5, width="width-10", height="rheight-y")
+        self.assertEqual(_resolve_viewport(config, 120, 40), (5, 5, 105, 35))
 
         config = Config(x=90, y=35, width=30, height=20)
         self.assertEqual(_resolve_viewport(config, 100, 40), (90, 35, 10, 5))
