@@ -29,6 +29,23 @@ class ConfigDefaultsHelpFormatter(argparse.HelpFormatter):
         return help_text
 
 
+
+def _parse_direction(value: str) -> float | str:
+    direction = value.lower()
+    if direction in {"left", "right"}:
+        return direction
+    try:
+        result = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            "direction must be left, right, or a number from 0 to 1"
+        ) from None
+    if not 0.0 <= result <= 1.0:
+        raise argparse.ArgumentTypeError(
+            "numeric direction must be between 0 and 1"
+        )
+    return result
+
 def build_parser() -> argparse.ArgumentParser:
     defaults = Config()
     parser = argparse.ArgumentParser(
@@ -49,7 +66,11 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("-l", "--lifetime", type=float, help="set lifetime range to VALUE-2 through VALUE+2", display_default=f"{defaults.lifetime_min:g}–{defaults.lifetime_max:g} s")
     add_argument("-lm", "--lifetime-min", type=float, help="minimum ship lifetime in seconds", display_default=f"{defaults.lifetime_min:g} s")
     add_argument("-lx", "--lifetime-max", type=float, help="maximum ship lifetime in seconds", display_default=f"{defaults.lifetime_max:g} s")
-    add_argument("-d", "--direction", choices=("left", "right", "both"), display_default=defaults.direction)
+    add_argument(
+        "-d", "--direction", type=_parse_direction, metavar="{left,right,0..1}",
+        help="rightward spawn probability; 0 = left, 1 = right, 0.5 = even mix (left/right also accepted)",
+        display_default=str(defaults.direction),
+    )
     add_argument("-C", "--color", help="ship color: white, red, green, cyan, random", display_default=defaults.color)
     add_argument("-bg", "--background-color", help="terminal background color: same choices as --color, or default", display_default=defaults.background_color)
     add_argument("-e", "--easing", choices=("linear", "quad", "cubic", "exponential", "exp", "sine", "sin"), help="movement interpolation curve; controls how ships accelerate and decelerate", display_default=defaults.easing)
