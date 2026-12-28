@@ -330,15 +330,19 @@ class Animation:
 
     def _spawn(self, width: int, height: int) -> None:
         lifetime = random.uniform(self.config.lifetime_min, self.config.lifetime_max)
-        go_right = self.config.direction == "right"
+        direction = self.config.direction
+        if direction == "left":
+            go_right = False
+        elif direction == "right":
+            go_right = True
+        else:
+            go_right = random.random() < direction
+        if go_right and not self.ships_right:
+            go_right = False
+        elif not go_right and not self.ships_left:
+            go_right = True
         available = self.ships_right if go_right else self.ships_left
-        if self.config.direction == "both":
-            directions = [direction for direction, shapes in ((True, self.ships_right), (False, self.ships_left)) if shapes]
-            if not directions:
-                return
-            go_right = random.choice(directions)
-            available = self.ships_right if go_right else self.ships_left
-        elif not available:
+        if not available:
             return
         shape = random.choice(available)
         if self.config.alpha_type == "distance":
