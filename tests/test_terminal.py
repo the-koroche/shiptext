@@ -3,7 +3,7 @@ import unittest
 
 from unittest.mock import Mock, call, patch
 
-from shiptext.terminal import _QuitRequested, _handle_sigint, _is_quit_key, _is_depth_key, _is_info_key, _is_restart_key, _read_key, _signal_policy
+from shiptext.terminal import _QuitRequested, _handle_quit_signal, _is_quit_key, _is_depth_key, _is_info_key, _is_restart_key, _read_key, _signal_policy
 
 
 class QuitKeyTests(unittest.TestCase):
@@ -47,33 +47,36 @@ class QuitKeyTests(unittest.TestCase):
 
 
 class SignalPolicyTests(unittest.TestCase):
-    def test_normal_mode_handles_sigint_but_leaves_sigtstp_unchanged(self):
-        previous_handler = object()
-        with patch("shiptext.terminal.signal.signal", return_value=previous_handler) as set_signal:
+    def test_normal_mode_maps_interrupt_suspend_and_quit_to_clean_exit(self):
+        signals = (signal.SIGINT, signal.SIGTSTP, signal.SIGQUIT)
+        previous = {signum: object() for signum in signals}
+
+        with patch("shiptext.terminal.signal.signal",
+                   side_effect=lambda signum, handler: previous[signum]) as set_signal:
             with _signal_policy(False):
-                set_signal.assert_called_once_with(signal.SIGINT, _handle_sigint)
-                with self.assertRaises(_QuitRequested):
-                    _handle_sigint(signal.SIGINT, None)
-            self.assertEqual(set_signal.call_args_list, [
-                call(signal.SIGINT, _handle_sigint),
-                call(signal.SIGINT, previous_handler),
+                self.assertEqual(set_signal.call_args_list, [
+                    call(signum, _handle_quit_signal) for signum in signals
+                ])
+                for signum in signals:
+                    with self.subTest(signal=signum):
+                        with self.assertRaises(_QuitRequested):
+                            _handle_quit_signal(signum, None)
+            self.assertEqual(set_signal.call_args_list[-3:], [
+                call(signum, previous[signum]) for signum in signals
             ])
 
-    def test_block_mode_ignores_sigint_and_sigtstp_and_restores_handlers(self):
-        previous_int = object()
-        previous_tstp = object()
-        previous = {signal.SIGINT: previous_int, signal.SIGTSTP: previous_tstp}
+    def test_block_mode_ignores_all_exit_signals_and_restores_handlers(self):
+        signals = (signal.SIGINT, signal.SIGTSTP, signal.SIGQUIT)
+        previous = {signum: object() for signum in signals}
 
         with patch("shiptext.terminal.signal.signal",
                    side_effect=lambda signum, handler: previous[signum]) as set_signal:
             with _signal_policy(True):
                 self.assertEqual(set_signal.call_args_list, [
-                    call(signal.SIGINT, signal.SIG_IGN),
-                    call(signal.SIGTSTP, signal.SIG_IGN),
+                    call(signum, signal.SIG_IGN) for signum in signals
                 ])
-            self.assertEqual(set_signal.call_args_list[-2:], [
-                call(signal.SIGINT, previous_int),
-                call(signal.SIGTSTP, previous_tstp),
+            self.assertEqual(set_signal.call_args_list[-3:], [
+                call(signum, previous[signum]) for signum in signals
             ])
 
 
