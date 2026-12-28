@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import signal
 import sys
 import time
@@ -88,6 +89,15 @@ def _resolve_viewport(config: Config, terminal_width: int, terminal_height: int)
     if resolved_width <= 0 or resolved_height <= 0:
         raise ValueError("viewport width and height must be greater than zero")
     return x, y, resolved_width, resolved_height
+
+
+def _terminal_dimensions(term: Terminal) -> tuple[int, int]:
+    """Read the current terminal dimensions directly, avoiding stale cached values."""
+    try:
+        size = os.get_terminal_size(sys.stdout.fileno())
+    except (OSError, ValueError):
+        return max(0, term.width), max(0, term.height)
+    return max(0, size.columns), max(0, size.lines)
 
 
 def _clip_viewport(viewport: tuple[int, int, int, int], terminal_width: int,
@@ -324,7 +334,8 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
     background_name = None
     background_rgb = None
     blend_background_rgb = (0, 0, 0)
-    last_viewport = (0, 0, max(1, term.width), max(1, term.height))
+    initial_width, initial_height = _terminal_dimensions(term)
+    last_viewport = (0, 0, max(1, initial_width), max(1, initial_height))
 
     with ControlServer(config.socket) as control:
         while not state["stop"]:
@@ -347,8 +358,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                 elif _is_restart_key(key):
                     animation = Animation(config, *(ship_shapes or (None, None)))
 
-            terminal_width = max(0, term.width)
-            terminal_height = max(0, term.height)
+            terminal_width, terminal_height = _terminal_dimensions(term)
             try:
                 viewport = _resolve_viewport(config, terminal_width, terminal_height)
                 last_viewport = viewport
@@ -376,8 +386,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
             previous = now
 
             # Re-evaluate expressions every frame so terminal resizes are reflected immediately.
-            terminal_width = max(0, term.width)
-            terminal_height = max(0, term.height)
+            terminal_width, terminal_height = _terminal_dimensions(term)
             try:
                 viewport = _resolve_viewport(config, terminal_width, terminal_height)
                 last_viewport = viewport
