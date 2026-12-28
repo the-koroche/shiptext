@@ -31,7 +31,7 @@ MAX_SHAPE_LENGTH = 128
 
 
 def shape_dimensions(shape: str) -> tuple[int, int]:
-    lines = shape.split("\\n")
+    lines = shape.split("\n")
     return max(map(len, lines), default=0), len(lines)
 
 
@@ -52,9 +52,9 @@ def load_ship_shapes(path: str | Path) -> tuple[tuple[str, ...], tuple[str, ...]
             raise ValueError(f'"{direction}" accepts at most {MAX_BATCH} shapes')
         for index, shape in enumerate(shapes):
             if (not isinstance(shape, str) or not shape or len(shape) > MAX_SHAPE_LENGTH
-                    or any(ord(char) < 32 and char != "\\n" for char in shape)):
+                    or any(ord(char) < 32 and char != "\n" for char in shape)):
                 raise ValueError(f'"{direction}[{index}]" must contain 1 to {MAX_SHAPE_LENGTH} printable characters (newlines allowed)')
-            if any(len(line) > MAX_SHAPE_LENGTH for line in shape.split("\\n")):
+            if any(len(line) > MAX_SHAPE_LENGTH for line in shape.split("\n")):
                 raise ValueError(f'"{direction}[{index}]" has a line longer than {MAX_SHAPE_LENGTH} characters')
         result[direction] = tuple(shapes)
     return result["left"], result["right"]
@@ -233,7 +233,7 @@ class Animation:
         if shape is None:
             shape = random.choice(self.ships_right if go_right else self.ships_left)
         if (not isinstance(shape, str) or not shape or len(shape) > MAX_SHAPE_LENGTH
-                or any(ord(char) < 32 and char != "\\n" for char in shape)):
+                or any(ord(char) < 32 and char != "\n" for char in shape)):
             raise ValueError(f"shape must contain 1 to {MAX_SHAPE_LENGTH} printable characters (newlines allowed)")
         shape_width, _ = shape_dimensions(shape)
         x = _number(values.get("x", -shape_width if go_right else width), "x", -MAX_COORDINATE, MAX_COORDINATE)
