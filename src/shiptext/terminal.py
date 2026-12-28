@@ -126,8 +126,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         return
 
     # The frame buffer is owned by shiptext; Blessed only emits terminal capabilities.
+    frame_background_rgb = (0, 0, 0) if depth else background_rgb
     frame: list[list[tuple[str, tuple[int, int, int] | None, bool, tuple[int, int, int] | None]]] = [
-        [(" ", None, False, background_rgb) for _ in range(width)] for _ in range(height)
+        [(" ", None, False, frame_background_rgb) for _ in range(width)] for _ in range(height)
     ]
 
     for ship, x in animation.visible_ships():
@@ -151,7 +152,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             for column_offset, char in enumerate(line):
                 column = x + column_offset
                 if 0 <= column < width:
-                    frame[row_index][column] = (char, rgb, bold, background_rgb)
+                    frame[row_index][column] = (char, rgb, bold, frame_background_rgb)
 
     if config.info and not depth and width >= 12 and height:
         label = f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
