@@ -93,7 +93,9 @@ Color values support the basic and bright ANSI names (`black`, `red`, `brightcya
 
 ## Depth mode
 
-`--depth` starts in depth-texture mode. Press `d`, `D`, `в`, or `В` to switch between normal ship rendering and depth mode while the program is running. The info overlay remains visible in both modes when enabled. In depth mode, ships are drawn as background-color blocks matching each ship shape’s dimensions; ship characters and foreground colors are not rendered. The grayscale value is based on each ship’s configured lifetime: `lifetime_min` is white (closest), `lifetime_max` is black (farthest), with linear interpolation between them. Lifetimes outside the configured range are clamped. This mode ignores `alpha_type`, `alpha_min`, `alpha_max`, ship alpha, and edge fading.\n\n## Custom ship shapes
+`--depth` starts in depth-texture mode. Press `d`, `D`, `в`, or `В` to switch between normal ship rendering and depth mode while the program is running. The info overlay remains visible in both modes when enabled. In depth mode, ships are drawn as background-color blocks matching each ship shape’s dimensions; ship characters and foreground colors are not rendered. The grayscale value is based on each ship’s configured lifetime: `lifetime_min` is white (closest), `lifetime_max` is black (farthest), with linear interpolation between them. Lifetimes outside the configured range are clamped. This mode ignores `alpha_type`, `alpha_min`, `alpha_max`, ship alpha, and edge fading.
+
+## Custom ship shapes
 
 Create a JSON file with separate arrays for ships moving left and right:
 
