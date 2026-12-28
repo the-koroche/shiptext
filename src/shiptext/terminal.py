@@ -1,13 +1,61 @@
 from __future__ import annotations
 
+import signal
 import sys
 import time
+from contextlib import contextmanager
+
+try:
+    import termios
+except ImportError:  # pragma: no cover - termios is unavailable on Windows
+    termios = None
 
 from blessed import Terminal
 
 from shiptext.animation import Animation, parse_color
 from shiptext.config import Config
 from shiptext.control import ControlServer
+
+
+
+class _QuitRequested(Exception):
+    """Raised by the SIGINT handler to perform a normal, clean shutdown."""
+
+
+def _handle_quit_signal(signum, frame) -> None:
+    raise _QuitRequested
+
+
+@contextmanager
+def _disable_software_flow_control(fd: int):
+    """Disable Ctrl+S/Ctrl+Q flow control while preserving other terminal flags."""
+    if termios is None:
+        yield
+        return
+
+    original = termios.tcgetattr(fd)
+    updated = original.copy()
+    updated[0] &= ~termios.IXON
+    if updated[0] != original[0]:
+        termios.tcsetattr(fd, termios.TCSANOW, updated)
+    try:
+        yield
+    finally:
+        termios.tcsetattr(fd, termios.TCSANOW, original)
+
+
+@contextmanager
+def _signal_policy(block: bool):
+    signals = (signal.SIGINT, signal.SIGTSTP, signal.SIGQUIT)
+    previous = {}
+    try:
+        for signum in signals:
+            handler = signal.SIG_IGN if block else _handle_quit_signal
+            previous[signum] = signal.signal(signum, handler)
+        yield
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
 
 
 def _dispatch(request: dict, config: Config, control: ControlServer,
@@ -199,6 +247,18 @@ def _is_restart_key(key: str) -> bool:
     return key in ("r", "R", "к", "К")
 
 
+def _is_pause_key(key: str) -> bool:
+    return key in ("\x11",)
+
+
+def _is_resume_key(key: str) -> bool:
+    return key in ("\x13",)
+
+
+def _is_pause_toggle_key(key: str) -> bool:
+    return key in ("p", "P", "з", "З")
+
+
 def _read_key(term: Terminal, block: bool) -> str:
     if block:
         return ""
@@ -226,7 +286,13 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
             if not block and not screensaver:
                 if _is_quit_key(key):
                     break
-                if _is_depth_key(key):
+                if _is_pause_key(key):
+                    state["paused"] = True
+                elif _is_resume_key(key):
+                    state["paused"] = False
+                elif _is_pause_toggle_key(key):
+                    state["paused"] = not state["paused"]
+                elif _is_depth_key(key):
                     depth = not depth
                 elif _is_info_key(key):
                     config.info = not config.info
@@ -278,6 +344,12 @@ def run(config: Config, block: bool = False, screensaver: bool = False, ship_sha
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise OSError("shiptext requires an interactive terminal")
 
-    # Blessed restores the terminal modes even if rendering or control handling fails.
-    with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
-        _run_loop(term, config, block, screensaver, ship_shapes, depth)
+    # Keep signal behavior explicit and always restore the process' previous handlers.
+    try:
+        with _signal_policy(block):
+            # Blessed restores terminal modes even if rendering or control handling fails.
+            with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
+                with _disable_software_flow_control(sys.stdin.fileno()):
+                    _run_loop(term, config, block, screensaver, ship_shapes, depth)
+    except _QuitRequested:
+        pass

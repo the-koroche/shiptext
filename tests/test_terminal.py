@@ -1,8 +1,14 @@
+import signal
 import unittest
 
-from unittest.mock import Mock
+import shiptext.terminal as terminal_module
 
-from shiptext.terminal import _is_quit_key, _is_depth_key, _is_info_key, _is_restart_key, _read_key
+from unittest.mock import Mock, call, patch
+
+from shiptext.terminal import (_QuitRequested, _handle_quit_signal, _is_quit_key, _is_depth_key,
+                               _is_info_key, _is_restart_key, _is_pause_key, _is_resume_key,
+                               _is_pause_toggle_key, _read_key, _signal_policy,
+                               _disable_software_flow_control)
 
 
 class QuitKeyTests(unittest.TestCase):
@@ -27,6 +33,24 @@ class QuitKeyTests(unittest.TestCase):
         for key in ("r", "R", "к", "К"):
             self.assertTrue(_is_restart_key(key))
 
+    def test_pause_and_resume_control_keys(self):
+        self.assertTrue(_is_pause_key("\x11"))
+        self.assertTrue(_is_resume_key("\x13"))
+        self.assertFalse(_is_pause_key("\x13"))
+        self.assertFalse(_is_resume_key("\x11"))
+
+    def test_pause_toggle_keys_include_english_and_russian_layouts(self):
+        for key in ("p", "P", "з", "З"):
+            with self.subTest(key=key):
+                self.assertTrue(_is_pause_toggle_key(key))
+
+    def test_unhandled_keys_are_not_pause_controls(self):
+        for key in ("a", "я", " ", "", "\x04", "\x12"):
+            with self.subTest(key=key):
+                self.assertFalse(_is_pause_key(key))
+                self.assertFalse(_is_resume_key(key))
+                self.assertFalse(_is_pause_toggle_key(key))
+
     def test_read_key_disables_escape_delay(self):
         terminal = Mock()
         terminal.inkey.return_value = "x"
@@ -42,6 +66,58 @@ class QuitKeyTests(unittest.TestCase):
         for key in ("a", "я", "е", "", " "):
             with self.subTest(key=key):
                 self.assertFalse(_is_quit_key(key))
+
+
+
+class SignalPolicyTests(unittest.TestCase):
+    def test_normal_mode_maps_interrupt_suspend_and_quit_to_clean_exit(self):
+        signals = (signal.SIGINT, signal.SIGTSTP, signal.SIGQUIT)
+        previous = {signum: object() for signum in signals}
+
+        with patch("shiptext.terminal.signal.signal",
+                   side_effect=lambda signum, handler: previous[signum]) as set_signal:
+            with _signal_policy(False):
+                self.assertEqual(set_signal.call_args_list, [
+                    call(signum, _handle_quit_signal) for signum in signals
+                ])
+                for signum in signals:
+                    with self.subTest(signal=signum):
+                        with self.assertRaises(_QuitRequested):
+                            _handle_quit_signal(signum, None)
+            self.assertEqual(set_signal.call_args_list[-3:], [
+                call(signum, previous[signum]) for signum in signals
+            ])
+
+    def test_block_mode_ignores_all_exit_signals_and_restores_handlers(self):
+        signals = (signal.SIGINT, signal.SIGTSTP, signal.SIGQUIT)
+        previous = {signum: object() for signum in signals}
+
+        with patch("shiptext.terminal.signal.signal",
+                   side_effect=lambda signum, handler: previous[signum]) as set_signal:
+            with _signal_policy(True):
+                self.assertEqual(set_signal.call_args_list, [
+                    call(signum, signal.SIG_IGN) for signum in signals
+                ])
+            self.assertEqual(set_signal.call_args_list[-3:], [
+                call(signum, previous[signum]) for signum in signals
+            ])
+
+
+class SoftwareFlowControlTests(unittest.TestCase):
+    def test_disables_ixon_and_restores_original_terminal_attributes(self):
+        original = [0x100 | terminal_module.termios.IXON, 0x200, 0x300, 0x400, 0x500, 0x600, [0] * 32]
+        expected = original.copy()
+        expected[0] &= ~terminal_module.termios.IXON
+
+        with (
+            patch.object(terminal_module.termios, "tcgetattr", return_value=original) as get_attrs,
+            patch.object(terminal_module.termios, "tcsetattr") as set_attrs,
+        ):
+            with _disable_software_flow_control(7):
+                get_attrs.assert_called_once_with(7)
+                set_attrs.assert_called_once_with(7, terminal_module.termios.TCSANOW, expected)
+            self.assertEqual(set_attrs.call_args_list[-1].args,
+                             (7, terminal_module.termios.TCSANOW, original))
 
 
 if __name__ == "__main__":
