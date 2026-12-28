@@ -342,6 +342,9 @@ class Animation:
             ship.x = ship.start_x + (ship.target_x - ship.start_x) * eased
             created.append(ship)
 
+        # Fill is a synthetic pre-populated scene, so draw farther ships first.
+        # Normal spawning keeps its existing insertion order and behavior.
+        created.sort(key=lambda ship: ship.lifetime, reverse=True)
         self.ships.extend(created)
         return created
 
