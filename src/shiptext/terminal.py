@@ -15,6 +15,7 @@ from blessed import Terminal
 from shiptext.animation import Animation, parse_color
 from shiptext.config import Config
 from shiptext.control import ControlServer
+from shiptext.expressions import evaluate_expression
 
 
 
@@ -56,6 +57,26 @@ def _signal_policy(block: bool):
     finally:
         for signum, handler in previous.items():
             signal.signal(signum, handler)
+
+
+
+
+def _resolve_viewport(config: Config, terminal_width: int, terminal_height: int) -> tuple[int, int, int, int]:
+    """Resolve the configured viewport against the current terminal dimensions."""
+    x = evaluate_expression(config.x, terminal_width, terminal_height)
+    y = evaluate_expression(config.y, terminal_width, terminal_height)
+    requested_width = evaluate_expression(config.width, terminal_width, terminal_height)
+    requested_height = evaluate_expression(config.height, terminal_width, terminal_height)
+    if x < 0 or y < 0:
+        raise ValueError("viewport x and y must not be negative")
+    if requested_width <= 0 or requested_height <= 0:
+        raise ValueError("viewport width and height must be greater than zero")
+    return (
+        x,
+        y,
+        max(0, min(requested_width, terminal_width - x)),
+        max(0, min(requested_height, terminal_height - y)),
+    )
 
 
 def _dispatch(request: dict, config: Config, control: ControlServer,
@@ -169,7 +190,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
           fps: float, width: int, height: int,
           background_rgb: tuple[int, int, int] | None = None,
           blend_background_rgb: tuple[int, int, int] | None = None,
-          depth: bool = False) -> None:
+          depth: bool = False, origin_x: int = 0, origin_y: int = 0) -> None:
     if width <= 0 or height <= 0:
         return
 
@@ -207,9 +228,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         for column, char in enumerate(label[:width]):
             frame[0][column] = (char, None if depth else (255, 255, 255), True, frame_background_rgb)
 
-    output = [term.home]
+    output = []
     for row_index, row in enumerate(frame):
-        output.append(term.move_xy(0, row_index))
+        output.append(term.move_xy(origin_x, origin_y + row_index))
         column = 0
         while column < width:
             char, rgb, bold, bg_rgb = row[column]
@@ -299,8 +320,9 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                 elif _is_restart_key(key):
                     animation = Animation(config, *(ship_shapes or (None, None)))
 
-            width = max(0, term.width)
-            height = max(0, term.height)
+            terminal_width = max(0, term.width)
+            terminal_height = max(0, term.height)
+            origin_x, origin_y, width, height = _resolve_viewport(config, terminal_width, terminal_height)
             for request in control.poll():
                 _dispatch(request, config, control, animation, state, width, height)
                 if state["stop"]:
@@ -319,9 +341,10 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
             dt = min(now - previous, 0.1)
             previous = now
 
-            # Refresh dimensions every frame so terminal resizes are reflected immediately.
-            width = max(0, term.width)
-            height = max(0, term.height)
+            # Re-evaluate expressions every frame so terminal resizes are reflected immediately.
+            terminal_width = max(0, term.width)
+            terminal_height = max(0, term.height)
+            origin_x, origin_y, width, height = _resolve_viewport(config, terminal_width, terminal_height)
             if not state["paused"]:
                 animation.update(dt, width, height)
                 frames += 1
@@ -329,7 +352,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                     fps = frames / (now - fps_started)
                     frames = 0
                     fps_started = now
-                _draw(term, animation, config, fps, width, height, background_rgb, blend_background_rgb, depth)
+                _draw(term, animation, config, fps, width, height, background_rgb, blend_background_rgb, depth, origin_x, origin_y)
             else:
                 time.sleep(0.04)
 
