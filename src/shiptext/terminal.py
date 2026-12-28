@@ -153,7 +153,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 if 0 <= column < width:
                     frame[row_index][column] = (char, rgb, bold, background_rgb)
 
-    if config.info and width >= 12 and height:
+    if config.info and not depth and width >= 12 and height:
         label = f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
         for column, char in enumerate(label[:width]):
             frame[0][column] = (char, (255, 255, 255), True, background_rgb)
