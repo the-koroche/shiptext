@@ -41,10 +41,15 @@ shiptext --block
 shiptext --screensaver
 shiptext --info
 shiptext --ignore-runtime-exceptions
+shiptext --clear-on-resize
 shiptext -x 10 -y 5 -W "width-10" -H "height-10"
 ```
 
 Short aliases are available: `-sf` (`--ships-file`), `-f` (`--fps`), `-s` (`--spawnrate`), `-l` (`--lifetime`), `-d` (`--direction`), `-C` (`--color`), `-bg` (`--background-color`), and `-ft` (`--fade-type`). The socket option uses `-S` (`--socket`).
+
+## Terminal resize
+
+Use `--clear-on-resize` to clear the terminal whenever its dimensions change. The setting is disabled by default and is also available as `clear_on_resize = true` in TOML or `clearOnResize: true` through the JSON control socket `set` command. The screen is cleared only when a resize is detected, not on every frame.
 
 ## Render viewport
 
@@ -184,6 +189,7 @@ alpha_min = 0.2
 alpha_max = 1.0
 socket = "/tmp/shiptext.sock"
 info = true
+clear_on_resize = true
 x = 0
 y = 0
 width = "width"
