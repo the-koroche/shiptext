@@ -27,8 +27,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ships-file", metavar="PATH", help="load custom left/right ship shapes from a JSON file")
     parser.add_argument("--fps", type=int)
     parser.add_argument("--spawnrate", type=float)
-    parser.add_argument("--lifetime", type=float)
-    parser.add_argument("--lifetime-random", type=float)
+    parser.add_argument("--lifetime", type=float, help="set lifetime range to VALUE-2 through VALUE+2")
+    parser.add_argument("-lm", "--lifetime-min", type=float, help="minimum ship lifetime in seconds")
+    parser.add_argument("-lx", "--lifetime-max", type=float, help="maximum ship lifetime in seconds")
     parser.add_argument("--direction", choices=("left", "right", "both"))
     parser.add_argument("--color", help="ship color: white, red, green, cyan, random")
     parser.add_argument("-e", "--easing", choices=("linear", "quad", "cubic", "exponential", "exp", "sine", "sin"))
@@ -54,9 +55,23 @@ def main() -> int:
     try:
         ship_shapes = load_ship_shapes(args.ships_file) if args.ships_file else None
         config = load_config(args.config) if args.config else Config()
+        if args.lifetime is not None and (args.lifetime_min is not None or args.lifetime_max is not None):
+            parser.error("--lifetime cannot be combined with --lifetime-min or --lifetime-max")
+        if args.lifetime is not None:
+            config.lifetime_min = args.lifetime - 2.0
+            config.lifetime_max = args.lifetime + 2.0
+        elif args.lifetime_min is not None and args.lifetime_max is None:
+            config.lifetime_min = args.lifetime_min
+            config.lifetime_max = args.lifetime_min + 2.0
+        elif args.lifetime_max is not None and args.lifetime_min is None:
+            config.lifetime_min = args.lifetime_max - 2.0
+            config.lifetime_max = args.lifetime_max
+        elif args.lifetime_min is not None and args.lifetime_max is not None:
+            config.lifetime_min = args.lifetime_min
+            config.lifetime_max = args.lifetime_max
+
         mapping = {
-            "fps": "fps", "spawnrate": "spawnrate", "lifetime": "lifetime",
-            "lifetime_random": "lifetime_random", "direction": "direction",
+            "fps": "fps", "spawnrate": "spawnrate", "direction": "direction",
             "color": "color", "easing": "easing", "easing_type": "easing_type",
             "fade_in": "fade_in", "fade_out": "fade_out",
             "brightness_type": "brightness_type", "brightness_min": "brightness_min",
