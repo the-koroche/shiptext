@@ -243,7 +243,8 @@ class Animation:
         shape_width, _ = shape_dimensions(shape)
         x = _number(values.get("x", -shape_width if go_right else width), "x", -MAX_COORDINATE, MAX_COORDINATE)
         y = _row(values.get("y", max(0, height // 2)), "y")
-        lifetime = _number(values.get("lifetime", self.config.lifetime), "lifetime", 0.01, 86400.0)
+        default_lifetime = random.uniform(self.config.lifetime_min, self.config.lifetime_max)
+        lifetime = _number(values.get("lifetime", default_lifetime), "lifetime", 0.01, 86400.0)
         brightness = _number(values.get("brightness", 1.0), "brightness", 0.0, 1.0)
         easing_name = values.get("easing", self.config.easing)
         easing_type = values.get("easing_type", self.config.easing_type)
@@ -330,8 +331,7 @@ class Animation:
         self.ships = [ship for ship in self.ships if ship.age < ship.lifetime]
 
     def _spawn(self, width: int, height: int) -> None:
-        variation = self.config.lifetime_random
-        lifetime = max(0.1, self.config.lifetime + random.uniform(-variation, variation))
+        lifetime = random.uniform(self.config.lifetime_min, self.config.lifetime_max)
         go_right = self.config.direction == "right"
         available = self.ships_right if go_right else self.ships_left
         if self.config.direction == "both":
@@ -344,8 +344,8 @@ class Animation:
             return
         shape = random.choice(available)
         if self.config.brightness_type == "distance":
-            maximum = self.config.lifetime + variation
-            minimum = max(0.01, self.config.lifetime - variation)
+            maximum = self.config.lifetime_max
+            minimum = self.config.lifetime_min
             span = max(0.001, maximum - minimum)
             t = min(max((maximum - lifetime) / span, 0.0), 1.0)
             brightness = self.config.brightness_min + t * (self.config.brightness_max - self.config.brightness_min)
