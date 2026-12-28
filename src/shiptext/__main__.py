@@ -87,8 +87,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("-ax", "--alpha-max", type=float, help="maximum ship opacity (0 = transparent, 1 = opaque)", display_default=f"{defaults.alpha_max:g}")
     parser.add_argument("-S", "--socket", metavar="PATH", help="Unix-domain JSON control socket")
     add_argument("-i", "--info", action="store_true", default=None, help="show FPS and ship count", display_default="off")
-    add_argument("--clear-on-resize", nargs="?", const="on", choices=("on", "off"),
-                 type=str.lower, default=None,
+    add_argument("--clear-on-resize", nargs="?", const="on", choices=("on", "off"), default=None,
                  help="clear the terminal when its dimensions change (optionally on/off)",
                  display_default="off")
     add_argument("--block", action="store_true", help="ignore keyboard quit; control through the JSON socket", display_default="off")
