@@ -53,6 +53,7 @@ class DepthModeTests(unittest.TestCase):
         with patch.object(sys, "stdout", output):
             _draw(FakeTerminal(), animation, config, 60.0, 12, 3, depth=True)
         rendered = output.getvalue()
+        self.assertIn("<BG:0,0,0>", rendered)
         self.assertIn("<BG:128,128,128>", rendered)
         self.assertNotIn("<FG:", rendered)
         self.assertNotIn("#", rendered)
