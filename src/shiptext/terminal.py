@@ -247,6 +247,18 @@ def _is_restart_key(key: str) -> bool:
     return key in ("r", "R", "к", "К")
 
 
+def _is_pause_key(key: str) -> bool:
+    return key in ("\\x11",)
+
+
+def _is_resume_key(key: str) -> bool:
+    return key in ("\\x13",)
+
+
+def _is_pause_toggle_key(key: str) -> bool:
+    return key in ("p", "P", "з", "З")
+
+
 def _read_key(term: Terminal, block: bool) -> str:
     if block:
         return ""
@@ -274,7 +286,13 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
             if not block and not screensaver:
                 if _is_quit_key(key):
                     break
-                if _is_depth_key(key):
+                if _is_pause_key(key):
+                    state["paused"] = True
+                elif _is_resume_key(key):
+                    state["paused"] = False
+                elif _is_pause_toggle_key(key):
+                    state["paused"] = not state["paused"]
+                elif _is_depth_key(key):
                     depth = not depth
                 elif _is_info_key(key):
                     config.info = not config.info
