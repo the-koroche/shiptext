@@ -324,6 +324,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
               prefill: bool = False) -> None:
     animation = Animation(config, *(ship_shapes or (None, None)))
     fill_requested = prefill
+    redraw_requested = prefill
     previous = time.monotonic()
     fps_started = previous
     frames = 0
@@ -359,6 +360,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                 elif _is_fill_key(key):
                     animation = Animation(config, *(ship_shapes or (None, None)))
                     fill_requested = True
+                    redraw_requested = True
 
             terminal_width, terminal_height = max(0, term.width), max(0, term.height)
             try:
@@ -400,12 +402,13 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
             if fill_requested:
                 animation.fill(width, height)
                 fill_requested = False
+                redraw_requested = True
             terminal_size = (terminal_width, terminal_height)
             resized = terminal_size != previous_terminal_size
             if resized:
                 previous_terminal_size = terminal_size
             clear_screen = resized and config.clear_on_resize
-            if not state["paused"] or resized:
+            if not state["paused"] or resized or redraw_requested:
                 try:
                     if not state["paused"]:
                         animation.update(dt, width, height)
@@ -417,6 +420,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                         fps_started = now
                     _draw(term, animation, config, fps, width, height, background_rgb,
                           blend_background_rgb, depth, origin_x, origin_y, clear_screen)
+                    redraw_requested = False
                 except Exception:
                     if not ignore_runtime_exceptions:
                         raise
