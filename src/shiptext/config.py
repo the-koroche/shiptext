@@ -21,6 +21,7 @@ class Config:
     easing_type: str = "inout"
     fade_in: float = 0.15
     fade_out: float = 0.15
+    fade_type: str = "default"
     alpha_type: str = "distance"
     alpha_min: float = 0.2
     alpha_max: float = 1.0
@@ -68,12 +69,13 @@ class Config:
             raise ValueError("info must be a boolean")
         if not isinstance(self.socket, str):
             raise ValueError("socket must be a path string")
-        for name in ("color", "background_color", "easing", "easing_type", "alpha_type"):
+        for name in ("color", "background_color", "easing", "easing_type", "fade_type", "alpha_type"): 
             if not isinstance(getattr(self, name), str):
                 raise ValueError(f"{name} must be a string")
 
         self.easing = {"exp": "exponential", "sin": "sine"}.get(self.easing.lower(), self.easing.lower())
         self.easing_type = self.easing_type.lower().replace("-", "")
+        self.fade_type = self.fade_type.lower()
         self.alpha_type = self.alpha_type.lower()
         self.color = self.color.lower()
         self.background_color = self.background_color.lower()
@@ -104,6 +106,8 @@ class Config:
             raise ValueError("easing_type must be in, out, or inout")
         if not 0.0 <= self.fade_in <= 1.0 or not 0.0 <= self.fade_out <= 1.0:
             raise ValueError("fade values must be between 0 and 1")
+        if self.fade_type not in {"default", "random", "distance"}:
+            raise ValueError("fade_type must be default, random, or distance")
         if self.alpha_type not in {"distance", "random"}:
             raise ValueError("alpha_type must be distance or random")
         if not 0.0 <= self.alpha_min <= 1.0 or not 0.0 <= self.alpha_max <= 1.0:
@@ -117,7 +121,7 @@ class Config:
         aliases = {
             "r": "spawnrate", "lm": "lifetime_min", "lx": "lifetime_max",
             "d": "direction", "e": "easing", "et": "easing_type",
-            "fi": "fade_in", "fo": "fade_out", "at": "alpha_type",
+            "fi": "fade_in", "fo": "fade_out", "ft": "fade_type", "at": "alpha_type",
             "am": "alpha_min", "ax": "alpha_max", "c": "color", "bc": "background_color",
             "i": "info",
         }
@@ -147,7 +151,7 @@ class Config:
             aliases = {
                 "r": "spawnrate", "lm": "lifetime_min", "lx": "lifetime_max",
                 "d": "direction", "e": "easing", "et": "easing_type",
-                "fi": "fade_in", "fo": "fade_out", "at": "alpha_type",
+                "fi": "fade_in", "fo": "fade_out", "ft": "fade_type", "at": "alpha_type",
                 "am": "alpha_min", "ax": "alpha_max", "c": "color", "bc": "background_color",
                 "i": "info",
             }
