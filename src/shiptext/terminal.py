@@ -1,0 +1,197 @@
+from __future__ import annotations
+
+import sys
+import time
+
+from blessed import Terminal
+
+from shiptext.animation import Animation
+from shiptext.config import Config
+from shiptext.control import ControlServer
+
+
+def _dispatch(request: dict, config: Config, control: ControlServer,
+              animation: Animation, state: dict, width: int, height: int) -> bool:
+    request_id = request.get("request_id")
+    if request_id is not None and (isinstance(request_id, bool) or not isinstance(request_id, (str, int))):
+        control.send_error(None, "INVALID_REQUEST_ID", "request_id must be a string, integer, or null")
+        return False
+
+    command = request.get("command")
+    if not isinstance(command, str):
+        control.send_error(request_id, "INVALID_REQUEST", "command must be a string")
+        return False
+
+    try:
+        if command == "status":
+            control.send_response(request_id, "ok", {
+                "paused": state["paused"],
+                "ships": len(animation.ships),
+                "settings": {key: value for key, value in config.__dict__.items() if key != "socket"},
+                "socket": config.socket,
+            })
+        elif command == "pause":
+            state["paused"] = True
+            control.send_response(request_id, "ok", {"paused": True})
+        elif command == "resume":
+            state["paused"] = False
+            control.send_response(request_id, "ok", {"paused": False})
+        elif command == "stop":
+            control.send_response(request_id, "ok", {"stopping": True})
+            state["stop"] = True
+            return True
+        elif command == "set":
+            settings = request.get("settings")
+            candidate = config.with_settings(settings)
+            config.__dict__.update(candidate.__dict__)
+            animation.config = config
+            control.send_response(request_id, "ok", {"settings": settings})
+        elif command == "spawn":
+            ship = animation.spawn(request.get("ship", {}), width, height)
+            control.send_response(request_id, "ok", {"ship": ship.as_dict()})
+        elif command == "spawn_many":
+            ships = animation.spawn_many(request.get("ships"), width, height)
+            control.send_response(request_id, "ok", {"ships": [ship.as_dict() for ship in ships]})
+        elif command == "remove":
+            ship_id = request.get("id")
+            if not isinstance(ship_id, str):
+                raise ValueError("id must be a string")
+            animation.remove_ship(ship_id)
+            control.send_response(request_id, "ok", {"removed": ship_id})
+        elif command == "clear":
+            count = len(animation.ships)
+            animation.ships.clear()
+            control.send_response(request_id, "ok", {"removed": count})
+        elif command == "get_ship":
+            ship_id = request.get("id")
+            if not isinstance(ship_id, str):
+                raise ValueError("id must be a string")
+            control.send_response(request_id, "ok", {"ship": animation.find_ship(ship_id).as_dict()})
+        elif command == "update_ship":
+            ship_id = request.get("id")
+            if not isinstance(ship_id, str):
+                raise ValueError("id must be a string")
+            ship = animation.update_ship(ship_id, request.get("changes"), width, height)
+            control.send_response(request_id, "ok", {"ship": ship.as_dict()})
+        elif command == "help":
+            control.send_response(request_id, "ok", {"commands": [
+                "status", "pause", "resume", "stop", "set", "spawn", "spawn_many",
+                "remove", "clear", "get_ship", "update_ship", "help",
+            ]})
+        else:
+            control.send_error(request_id, "UNKNOWN_COMMAND", f"unknown command: {command}")
+    except KeyError as error:
+        control.send_error(request_id, "NOT_FOUND", str(error).strip("'"))
+    except (TypeError, ValueError) as error:
+        control.send_error(request_id, "INVALID_ARGUMENT", str(error))
+    except Exception as error:
+        control.send_error(request_id, "INTERNAL_ERROR", str(error))
+    return False
+
+
+def _color_sequence(term: Terminal, rgb: tuple[int, int, int]) -> str:
+    if not term.does_styling:
+        return ""
+    return term.color_rgb(*rgb)
+
+
+def _draw(term: Terminal, animation: Animation, config: Config,
+          fps: float, width: int, height: int) -> None:
+    if width <= 0 or height <= 0:
+        return
+
+    # The frame buffer is owned by shiptext; Blessed only emits terminal capabilities.
+    frame: list[list[tuple[str, tuple[int, int, int] | None, bool]]] = [
+        [(" ", None, False) for _ in range(width)] for _ in range(height)
+    ]
+
+    for ship, x in animation.visible_ships():
+        if not 0 <= ship.y < height:
+            continue
+        rgb = ship.rendered_color(width, config)
+        bold = bool(sum(rgb) > 128)
+        for offset, char in enumerate(ship.shape):
+            column = x + offset
+            if 0 <= column < width:
+                frame[ship.y][column] = (char, rgb, bold)
+
+    if config.info and width >= 12 and height:
+        label = f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
+        for column, char in enumerate(label[:width]):
+            frame[0][column] = (char, (255, 255, 255), True)
+
+    output = [term.home, term.clear]
+    for row_index, row in enumerate(frame):
+        output.append(term.move_xy(0, row_index))
+        column = 0
+        while column < width:
+            char, rgb, bold = row[column]
+            end = column + 1
+            while end < width and row[end][1:] == (rgb, bold):
+                end += 1
+            output.append(_color_sequence(term, rgb) if rgb is not None else term.normal)
+            if bold and term.does_styling:
+                output.append(term.bold)
+            output.append("".join(cell[0] for cell in row[column:end]))
+            if rgb is not None or bold:
+                output.append(term.normal)
+            column = end
+    sys.stdout.write("".join(output))
+    sys.stdout.flush()
+
+
+def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool) -> None:
+    animation = Animation(config)
+    previous = time.monotonic()
+    fps_started = previous
+    frames = 0
+    fps = float(config.fps)
+    state = {"paused": False, "stop": False}
+
+    with ControlServer(config.socket) as control:
+        while not state["stop"]:
+            key = term.inkey(timeout=0)
+            if screensaver and key:
+                break
+            if not block and not screensaver and key in ("q", "Q"):
+                break
+
+            width = max(0, term.width)
+            height = max(0, term.height)
+            for request in control.poll():
+                _dispatch(request, config, control, animation, state, width, height)
+                if state["stop"]:
+                    break
+
+            now = time.monotonic()
+            dt = min(now - previous, 0.1)
+            previous = now
+
+            # Refresh dimensions every frame so terminal resizes are reflected immediately.
+            width = max(0, term.width)
+            height = max(0, term.height)
+            if not state["paused"]:
+                animation.update(dt, width, height)
+                frames += 1
+                if now - fps_started >= 1.0:
+                    fps = frames / (now - fps_started)
+                    frames = 0
+                    fps_started = now
+                _draw(term, animation, config, fps, width, height)
+            else:
+                time.sleep(0.04)
+
+            if not state["paused"]:
+                delay = max(0.0, 1.0 / config.fps - (time.monotonic() - now))
+                if delay:
+                    time.sleep(delay)
+
+
+def run(config: Config, block: bool = False, screensaver: bool = False) -> None:
+    term = Terminal()
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise OSError("shiptext requires an interactive terminal")
+
+    # Blessed restores the terminal modes even if rendering or control handling fails.
+    with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
+        _run_loop(term, config, block, screensaver)

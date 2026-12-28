@@ -1,0 +1,106 @@
+# shiptext
+
+Animated ASCII ships for your terminal.
+
+## Requirements
+
+- Python 3.11 or newer
+- [Blessed](https://pypi.org/project/blessed/) for terminal capabilities, colors, positioning, and keyboard input
+
+Blessed supports Linux, macOS, and Windows terminals. Unix-domain JSON control sockets are available on platforms that provide `AF_UNIX`.
+
+## Install
+
+```bash
+python -m pip install -e .
+shiptext
+```
+
+Run it as a module with `python -m shiptext`.
+
+## Startup options
+
+```text
+shiptext --help
+shiptext --fps 30 --spawnrate 5 --direction both --color cyan
+shiptext --easing cubic --easing-type inout
+shiptext --fade-in 0.15 --fade-out 0.15
+shiptext --brightness-type distance --brightness-min 0.2 --brightness-max 1.0
+shiptext --socket /tmp/shiptext.sock
+shiptext --block
+shiptext --screensaver
+shiptext --info
+```
+
+In normal mode, press `q` or `Q` to quit. `--block` disables keyboard quitting and requires the JSON control socket; if no socket path is configured, shiptext creates one in `$XDG_RUNTIME_DIR/shiptext.sock` (or a per-user path in the system temporary directory). `--screensaver` exits on keyboard input. The two modes cannot be combined.
+
+## Terminal backend
+
+Blessed provides terminal capability detection, 24-bit RGB color sequences, cursor positioning, keyboard input, alternate-screen handling, cursor visibility, and terminal mode restoration. The animation model and frame buffer remain independent of Blessed; shiptext builds each frame and uses Blessed to emit terminal capabilities.
+
+## Easing
+
+Ships move between a start and target position over their lifetime. Available curves are `linear`, `quad`, `cubic`, `exponential`, and `sine`; types are `in`, `out`, and `inout`. The default is `cubic` with `inout`.
+
+## Fading and brightness
+
+`fade_in` and `fade_out` control fading at the drawing region edges. Values are fractions of the region width: `0.15` means 15%. Brightness can be derived from randomized lifetime (`distance`) or selected randomly (`random`).
+
+## JSON control socket
+
+The Unix-domain socket uses newline-delimited JSON (one JSON object per line). A connection can carry multiple requests. The server handles one connected client at a time; after it disconnects, another client can connect. Every request receives one JSON response.
+
+Example request:
+
+```json
+{"request_id":"r1","command":"spawn","ship":{"x":12,"y":4,"shape":"<==>","direction":"right","lifetime":5,"color":[80,180,255],"brightness":0.8,"easing":"sine","easing_type":"inout","target_x":100}}
+```
+
+Example response:
+
+```json
+{"request_id":"r1","status":"ok","data":{"ship":{"id":"ship-1"}}}
+```
+
+Errors use `status: "error"` and include an `error.code` and `error.message`. Supported commands:
+
+- `{"command":"status"}`
+- `{"command":"pause"}` / `{"command":"resume"}`
+- `{"command":"stop"}`
+- `{"command":"set","settings":{"spawnrate":0,"fade_in":0.2}}`
+- `{"command":"spawn","ship":{"x":10,"y":3,"direction":"right"}}`
+- `{"command":"spawn_many","ships":[{"x":0,"y":1},{"x":20,"y":4}]}`
+- `{"command":"get_ship","id":"ship-1"}`
+- `{"command":"update_ship","id":"ship-1","changes":{"x":25,"brightness":0.5}}`
+- `{"command":"remove","id":"ship-1"}`
+- `{"command":"clear"}`
+- `{"command":"help"}`
+
+A ship definition supports `x`, `y`, `shape`, `direction`, `lifetime`, `color` (a named color or RGB array), `brightness`, `easing`, `easing_type`, and `target_x`. Coordinates may be outside the visible terminal area. A ship moves from its initial `x` to `target_x` over its lifetime; the default target is the opposite edge. `spawn_many` validates the complete batch before adding any ships.
+
+Runtime `set` changes global settings atomically. It does not retroactively alter existing ships' individual movement or appearance parameters. The socket path is restart-only. Messages are limited to 64 KiB, a batch to 256 ships, and the active ship collection to 1000.
+
+## TOML configuration
+
+TOML is used only for startup configuration:
+
+```toml
+[shiptext]
+fps = 60
+spawnrate = 10.0
+lifetime = 2.5
+lifetime_random = 0.5
+direction = "both"
+color = "randombright"
+easing = "cubic"
+easing_type = "inout"
+fade_in = 0.15
+fade_out = 0.15
+brightness_type = "distance"
+brightness_min = 0.2
+brightness_max = 1.0
+socket = "/tmp/shiptext.sock"
+info = true
+```
+
+Load it with `shiptext --config config.toml`.

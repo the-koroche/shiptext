@@ -1,0 +1,85 @@
+from __future__ import annotations
+
+import argparse
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+from shiptext import __version__
+from shiptext.config import Config, load_config
+from shiptext.terminal import run
+
+
+def _default_socket_path() -> str:
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime_dir:
+        return str(Path(runtime_dir) / "shiptext.sock")
+    uid = getattr(os, "getuid", lambda: 0)()
+    return str(Path(tempfile.gettempdir()) / f"shiptext-{uid}.sock")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="shiptext", description="Animated ASCII ships for your terminal.")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("-c", "--config", metavar="PATH", help="load settings from a TOML file")
+    parser.add_argument("--fps", type=int)
+    parser.add_argument("--spawnrate", type=float)
+    parser.add_argument("--lifetime", type=float)
+    parser.add_argument("--lifetime-random", type=float)
+    parser.add_argument("--direction", choices=("left", "right", "both"))
+    parser.add_argument("--color", help="ship color: white, red, green, cyan, random")
+    parser.add_argument("-e", "--easing", choices=("linear", "quad", "cubic", "exponential", "exp", "sine", "sin"))
+    parser.add_argument("-et", "--easing-type", choices=("in", "out", "inout", "in-out"))
+    parser.add_argument("-fi", "--fade-in", type=float)
+    parser.add_argument("-fo", "--fade-out", type=float)
+    parser.add_argument("-bt", "--brightness-type", choices=("distance", "random"))
+    parser.add_argument("-bm", "--brightness-min", type=float)
+    parser.add_argument("-bx", "--brightness-max", type=float)
+    parser.add_argument("-s", "--socket", metavar="PATH", help="Unix-domain JSON control socket")
+    parser.add_argument("-i", "--info", action="store_true", default=None, help="show FPS and ship count")
+    parser.add_argument("--block", action="store_true", help="ignore keyboard quit; control through the JSON socket")
+    parser.add_argument("--screensaver", action="store_true", help="quit on keyboard input")
+    return parser
+
+
+def main() -> int:
+    parser = build_parser()
+    args = parser.parse_args()
+    if args.block and args.screensaver:
+        parser.error("--block and --screensaver cannot be used together")
+
+    try:
+        config = load_config(args.config) if args.config else Config()
+        mapping = {
+            "fps": "fps", "spawnrate": "spawnrate", "lifetime": "lifetime",
+            "lifetime_random": "lifetime_random", "direction": "direction",
+            "color": "color", "easing": "easing", "easing_type": "easing_type",
+            "fade_in": "fade_in", "fade_out": "fade_out",
+            "brightness_type": "brightness_type", "brightness_min": "brightness_min",
+            "brightness_max": "brightness_max", "socket": "socket",
+        }
+        for arg_name, config_name in mapping.items():
+            value = getattr(args, arg_name)
+            if value is not None:
+                setattr(config, config_name, value)
+        if args.info is not None:
+            config.info = args.info
+        if args.block and not config.socket:
+            config.socket = _default_socket_path()
+        config.validate()
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+    try:
+        run(config, block=args.block, screensaver=args.screensaver)
+    except OSError as error:
+        print(f"shiptext: runtime error: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
