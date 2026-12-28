@@ -139,7 +139,7 @@ def main() -> int:
 
     try:
         run(config, block=args.block, screensaver=args.screensaver, ship_shapes=ship_shapes, depth=args.depth)
-    except OSError as error:
+    except (OSError, ValueError) as error:
         print(f"shiptext: runtime error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
