@@ -6,7 +6,7 @@ from shiptext.config import Config
 
 class EffectsTests(unittest.TestCase):
     def make_ship(self, x, go_right=True):
-        return Ship("==>", x, 0, 2.0, go_right, (200, 100, 50), brightness=0.5)
+        return Ship("==>", x, 0, 2.0, go_right, (200, 100, 50), alpha=0.5)
 
     def test_fade_in_at_entry_edge(self):
         config = Config(fade_in=0.5, fade_out=0.0)
@@ -25,11 +25,11 @@ class EffectsTests(unittest.TestCase):
         ship = self.make_ship(97.0, False)
         self.assertEqual(ship.edge_alpha(100, config.fade_in, config.fade_out), 0.0)
 
-    def test_brightness_validation(self):
+    def test_alpha_validation(self):
         with self.assertRaises(ValueError):
-            Config(brightness_min=0.8, brightness_max=0.2).validate()
+            Config(alpha_min=0.8, alpha_max=0.2).validate()
         with self.assertRaises(ValueError):
-            Config(brightness_type="other").validate()
+            Config(alpha_type="other").validate()
 
 
 if __name__ == "__main__":
