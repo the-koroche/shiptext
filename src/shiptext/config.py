@@ -19,9 +19,9 @@ class Config:
     easing_type: str = "inout"
     fade_in: float = 0.15
     fade_out: float = 0.15
-    brightness_type: str = "distance"
-    brightness_min: float = 0.2
-    brightness_max: float = 1.0
+    alpha_type: str = "distance"
+    alpha_min: float = 0.2
+    alpha_max: float = 1.0
     info: bool = False
     socket: str = ""
 
@@ -31,8 +31,8 @@ class Config:
         numeric_fields = {
             "spawnrate": self.spawnrate, "lifetime_min": self.lifetime_min,
             "lifetime_max": self.lifetime_max, "fade_in": self.fade_in,
-            "fade_out": self.fade_out, "brightness_min": self.brightness_min,
-            "brightness_max": self.brightness_max,
+            "fade_out": self.fade_out, "alpha_min": self.alpha_min,
+            "alpha_max": self.alpha_max,
         }
         for name, value in numeric_fields.items():
             if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -47,13 +47,13 @@ class Config:
             raise ValueError("info must be a boolean")
         if not isinstance(self.socket, str):
             raise ValueError("socket must be a path string")
-        for name in ("direction", "color", "background_color", "easing", "easing_type", "brightness_type"):
+        for name in ("direction", "color", "background_color", "easing", "easing_type", "alpha_type"):
             if not isinstance(getattr(self, name), str):
                 raise ValueError(f"{name} must be a string")
 
         self.easing = {"exp": "exponential", "sin": "sine"}.get(self.easing.lower(), self.easing.lower())
         self.easing_type = self.easing_type.lower().replace("-", "")
-        self.brightness_type = self.brightness_type.lower()
+        self.alpha_type = self.alpha_type.lower()
         self.direction = self.direction.lower()
         self.color = self.color.lower()
         self.background_color = self.background_color.lower()
@@ -86,12 +86,12 @@ class Config:
             raise ValueError("easing_type must be in, out, or inout")
         if not 0.0 <= self.fade_in <= 1.0 or not 0.0 <= self.fade_out <= 1.0:
             raise ValueError("fade values must be between 0 and 1")
-        if self.brightness_type not in {"distance", "random"}:
-            raise ValueError("brightness_type must be distance or random")
-        if not 0.0 <= self.brightness_min <= 1.0 or not 0.0 <= self.brightness_max <= 1.0:
+        if self.alpha_type not in {"distance", "random"}:
+            raise ValueError("alpha_type must be distance or random")
+        if not 0.0 <= self.alpha_min <= 1.0 or not 0.0 <= self.alpha_max <= 1.0:
             raise ValueError("brightness values must be between 0 and 1")
-        if self.brightness_min > self.brightness_max:
-            raise ValueError("brightness_min cannot exceed brightness_max")
+        if self.alpha_min > self.alpha_max:
+            raise ValueError("alpha_min cannot exceed alpha_max")
 
     def with_settings(self, settings: dict) -> Config:
         if not isinstance(settings, dict) or not settings:
@@ -99,8 +99,8 @@ class Config:
         aliases = {
             "r": "spawnrate", "lm": "lifetime_min", "lx": "lifetime_max",
             "d": "direction", "e": "easing", "et": "easing_type",
-            "fi": "fade_in", "fo": "fade_out", "bt": "brightness_type",
-            "bm": "brightness_min", "bx": "brightness_max", "c": "color", "bc": "background_color",
+            "fi": "fade_in", "fo": "fade_out", "at": "alpha_type",
+            "am": "alpha_min", "ax": "alpha_max", "c": "color", "bc": "background_color",
             "i": "info",
         }
         normalized = {}
@@ -129,8 +129,8 @@ class Config:
             aliases = {
                 "r": "spawnrate", "lm": "lifetime_min", "lx": "lifetime_max",
                 "d": "direction", "e": "easing", "et": "easing_type",
-                "fi": "fade_in", "fo": "fade_out", "bt": "brightness_type",
-                "bm": "brightness_min", "bx": "brightness_max", "c": "color",
+                "fi": "fade_in", "fo": "fade_out", "at": "alpha_type",
+                "am": "alpha_min", "ax": "alpha_max", "c": "color", "bc": "background_color",
                 "i": "info",
             }
             normalized = aliases.get(normalized, normalized)
@@ -145,7 +145,7 @@ class Config:
                 parsed = float(value)
             else:
                 parsed = value
-            self.__dict__.update(self.with_settings({key: parsed}).__dict__)
+            self.__dict__.update(self.with_settings({normalized: parsed}).__dict__)
             return True
         except (AttributeError, TypeError, ValueError):
             return False
