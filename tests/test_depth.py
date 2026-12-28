@@ -57,6 +57,8 @@ class DepthModeTests(unittest.TestCase):
         self.assertIn("<BG:128,128,128>", rendered)
         self.assertNotIn("<FG:", rendered)
         self.assertNotIn("#", rendered)
+        self.assertIn("FPS", rendered)
+        self.assertIn("Ships", rendered)
 
     def test_depth_cli_flag_starts_in_depth_mode(self):
         with patch.object(sys, "argv", ["shiptext", "--depth"]):
