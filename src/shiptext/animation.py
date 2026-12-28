@@ -7,6 +7,7 @@ import random
 from pathlib import Path
 
 from shiptext.config import Config
+from shiptext.colors import parse_color
 
 
 SHIPS_RIGHT = (
@@ -19,12 +20,6 @@ SHIPS_LEFT = (
     "{=H", "<=>", "<==[", "]<=", "<<={", "<=O", "<=D", "<=P", "<=X",
     "<=Q", "<=\\", "<=/", "<-|", "<<==", "<==>", "{={", "<=-[",
 )
-COLORS = {
-    "white": (255, 255, 255), "red": (255, 70, 70),
-    "green": (80, 230, 110), "yellow": (255, 220, 70),
-    "blue": (90, 140, 255), "magenta": (230, 100, 230),
-    "cyan": (70, 220, 230),
-}
 MAX_BATCH = 256
 MAX_SHAPE_LENGTH = 128
 
@@ -120,25 +115,6 @@ def _row(value, name: str) -> int:
         raise ValueError(f"{name} is outside the supported coordinate range")
     return value
 
-
-def parse_color(value) -> tuple[int, int, int]:
-    if isinstance(value, str):
-        name = value.lower()
-        if name == "random":
-            return tuple(random.randint(0, 255) for _ in range(3))
-        if name == "randombright":
-            return random.choice(tuple(COLORS.values()))
-        if name not in COLORS:
-            raise ValueError(f"unsupported color: {value}")
-        return COLORS[name]
-    if isinstance(value, (list, tuple)) and len(value) == 3:
-        channels = []
-        for channel in value:
-            if isinstance(channel, bool) or not isinstance(channel, int) or not 0 <= channel <= 255:
-                raise ValueError("RGB color channels must be integers from 0 to 255")
-            channels.append(channel)
-        return tuple(channels)
-    raise ValueError("color must be a color name or an RGB array")
 
 
 @dataclass
