@@ -34,6 +34,7 @@ shiptext --ships-file ships.json
 shiptext --easing cubic --easing-type inout
 shiptext --fade-in 0.15 --fade-out 0.15
 shiptext --fade-type distance
+shiptext --fade-type invdistance
 shiptext --alpha-type distance --alpha-min 0.2 --alpha-max 1.0
 shiptext -S /tmp/shiptext.sock
 shiptext --block
