@@ -295,6 +295,9 @@ def _is_info_key(key: str) -> bool:
 def _is_restart_key(key: str) -> bool:
     return key in ("r", "R", "к", "К")
 
+def _is_fill_key(key: str) -> bool:
+    return key in ("f", "F", "а", "А")
+
 
 def _is_pause_key(key: str) -> bool:
     return key in ("\x11",)
@@ -317,8 +320,10 @@ def _read_key(term: Terminal, block: bool) -> str:
 
 
 def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, ship_shapes=None,
-              depth: bool = False, ignore_runtime_exceptions: bool = False) -> None:
+              depth: bool = False, ignore_runtime_exceptions: bool = False,
+              prefill: bool = False) -> None:
     animation = Animation(config, *(ship_shapes or (None, None)))
+    fill_requested = prefill
     previous = time.monotonic()
     fps_started = previous
     frames = 0
@@ -351,6 +356,9 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                     config.info = not config.info
                 elif _is_restart_key(key):
                     animation = Animation(config, *(ship_shapes or (None, None)))
+                elif _is_fill_key(key):
+                    animation = Animation(config, *(ship_shapes or (None, None)))
+                    fill_requested = True
 
             terminal_width, terminal_height = max(0, term.width), max(0, term.height)
             try:
@@ -389,6 +397,9 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                     raise
                 viewport = _clip_viewport(last_viewport, terminal_width, terminal_height)
             origin_x, origin_y, width, height = viewport
+            if fill_requested:
+                animation.fill(width, height)
+                fill_requested = False
             terminal_size = (terminal_width, terminal_height)
             resized = terminal_size != previous_terminal_size
             if resized:
@@ -419,7 +430,8 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
 
 
 def run(config: Config, block: bool = False, screensaver: bool = False, ship_shapes=None,
-        depth: bool = False, ignore_runtime_exceptions: bool = False) -> None:
+        depth: bool = False, ignore_runtime_exceptions: bool = False,
+        prefill: bool = False) -> None:
     term = Terminal()
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise OSError("shiptext requires an interactive terminal")
@@ -430,6 +442,6 @@ def run(config: Config, block: bool = False, screensaver: bool = False, ship_sha
             # Blessed restores terminal modes even if rendering or control handling fails.
             with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
                 with _disable_software_flow_control(sys.stdin.fileno()):
-                    _run_loop(term, config, block, screensaver, ship_shapes, depth, ignore_runtime_exceptions)
+                    _run_loop(term, config, block, screensaver, ship_shapes, depth, ignore_runtime_exceptions, prefill)
     except _QuitRequested:
         pass
