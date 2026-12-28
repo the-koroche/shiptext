@@ -77,6 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("-et", "--easing-type", choices=("in", "out", "inout", "in-out"), help="curve direction: in accelerates, out decelerates, inout combines both", display_default=defaults.easing_type)
     add_argument("-fi", "--fade-in", type=float, help="fade ships in near their starting edge (fraction of terminal width, 0–1)", display_default=f"{defaults.fade_in:g}")
     add_argument("-fo", "--fade-out", type=float, help="fade ships out near their destination edge (fraction of terminal width, 0–1)", display_default=f"{defaults.fade_out:g}")
+    add_argument("-ft", "--fade-type", choices=("default", "random", "distance", "invdistance"), help="fade behavior: screen-edge position, per-ship random values, or normal/inverted ship depth", display_default=defaults.fade_type)
     add_argument("-at", "--alpha-type", choices=("distance", "random"), help="derive alpha from ship lifetime or choose it randomly", display_default=defaults.alpha_type)
     add_argument("-am", "--alpha-min", type=float, help="minimum ship opacity (0 = transparent, 1 = opaque)", display_default=f"{defaults.alpha_min:g}")
     add_argument("-ax", "--alpha-max", type=float, help="maximum ship opacity (0 = transparent, 1 = opaque)", display_default=f"{defaults.alpha_max:g}")
@@ -115,7 +116,7 @@ def main() -> int:
         mapping = {
             "fps": "fps", "spawnrate": "spawnrate", "direction": "direction",
             "color": "color", "background_color": "background_color", "easing": "easing", "easing_type": "easing_type",
-            "fade_in": "fade_in", "fade_out": "fade_out",
+            "fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type",
             "alpha_type": "alpha_type", "alpha_min": "alpha_min",
             "alpha_max": "alpha_max", "socket": "socket",
         }
