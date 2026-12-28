@@ -1,5 +1,6 @@
 import unittest
 
+from shiptext.__main__ import build_parser
 from shiptext.config import Config
 from shiptext.expressions import evaluate_expression
 from shiptext.terminal import _resolve_viewport
@@ -41,6 +42,10 @@ class ViewportExpressionTests(unittest.TestCase):
             _resolve_viewport(Config(width="width-100"), 80, 24)
         with self.assertRaisesRegex(ValueError, "must not be negative"):
             _resolve_viewport(Config(x=-1), 80, 24)
+
+    def test_ignore_runtime_exceptions_cli_flag(self):
+        args = build_parser().parse_args(["--ignore-runtime-exceptions"])
+        self.assertTrue(args.ignore_runtime_exceptions)
 
     def test_config_accepts_expression_settings_atomically(self):
         config = Config()
