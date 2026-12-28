@@ -95,6 +95,19 @@ def _color_sequence(term: Terminal, rgb: tuple[int, int, int]) -> str:
     return term.color_rgb(*rgb)
 
 
+
+def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
+    try:
+        rgb = term.get_bgcolor(timeout=0.2, bits=8)
+    except Exception:
+        return (0, 0, 0)
+    if (not isinstance(rgb, (tuple, list)) or len(rgb) != 3
+            or any(isinstance(channel, bool) or not isinstance(channel, int) or not 0 <= channel <= 255
+                   for channel in rgb)):
+        return (0, 0, 0)
+    return tuple(rgb)
+
+
 def _draw(term: Terminal, animation: Animation, config: Config,
           fps: float, width: int, height: int,
           background_rgb: tuple[int, int, int] | None = None,
@@ -182,16 +195,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                 background_name = config.background_color
                 if background_name == "default":
                     background_rgb = None
-                    try:
-                        detected_background = term.get_bgcolor(timeout=0.2, bits=8)
-                    except (AttributeError, OSError, ValueError):
-                        detected_background = (-1, -1, -1)
-                    blend_background_rgb = (
-                        tuple(detected_background)
-                        if len(detected_background) == 3
-                        and all(isinstance(channel, int) and 0 <= channel <= 255 for channel in detected_background)
-                        else (0, 0, 0)
-                    )
+                    blend_background_rgb = _terminal_background_rgb(term)
                 else:
                     background_rgb = parse_color(background_name)
                     blend_background_rgb = background_rgb
