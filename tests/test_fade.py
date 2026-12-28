@@ -1,6 +1,4 @@
 import unittest
-from unittest.mock import patch
-
 from shiptext.animation import Animation
 from shiptext.config import Config
 from shiptext.__main__ import build_parser
