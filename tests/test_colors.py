@@ -107,3 +107,13 @@ def test_manual_ship_accepts_expanded_color():
         24,
     )
     assert ship.color == (123, 44, 255)
+
+
+
+def test_config_validation_does_not_resolve_random_colors(monkeypatch):
+    def unexpected(*args, **kwargs):
+        raise AssertionError("random color should only be resolved when rendered")
+
+    monkeypatch.setattr("shiptext.colors.random.randint", unexpected)
+    monkeypatch.setattr("shiptext.colors.random.choice", unexpected)
+    Config(color="random", background_color="randombright").validate()
