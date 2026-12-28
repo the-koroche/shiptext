@@ -5,7 +5,7 @@ import time
 
 from blessed import Terminal
 
-from shiptext.animation import Animation
+from shiptext.animation import Animation, shape_dimensions
 from shiptext.config import Config
 from shiptext.control import ControlServer
 
@@ -106,14 +106,16 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     ]
 
     for ship, x in animation.visible_ships():
-        if not 0 <= ship.y < height:
-            continue
         rgb = ship.rendered_color(width, config)
         bold = bool(sum(rgb) > 128)
-        for offset, char in enumerate(ship.shape):
-            column = x + offset
-            if 0 <= column < width:
-                frame[ship.y][column] = (char, rgb, bold)
+        for row_offset, line in enumerate(ship.shape.splitlines()):
+            row_index = ship.y + row_offset
+            if not 0 <= row_index < height:
+                continue
+            for column_offset, char in enumerate(line):
+                column = x + column_offset
+                if 0 <= column < width:
+                    frame[row_index][column] = (char, rgb, bold)
 
     if config.info and width >= 12 and height:
         label = f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
@@ -140,8 +142,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     sys.stdout.flush()
 
 
-def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool) -> None:
-    animation = Animation(config)
+def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, ship_shapes=None) -> None:
+    animation = Animation(config, *(ship_shapes or (None, None)))
     previous = time.monotonic()
     fps_started = previous
     frames = 0
@@ -187,11 +189,11 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool) ->
                     time.sleep(delay)
 
 
-def run(config: Config, block: bool = False, screensaver: bool = False) -> None:
+def run(config: Config, block: bool = False, screensaver: bool = False, ship_shapes=None) -> None:
     term = Terminal()
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise OSError("shiptext requires an interactive terminal")
 
     # Blessed restores the terminal modes even if rendering or control handling fails.
     with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
-        _run_loop(term, config, block, screensaver)
+        _run_loop(term, config, block, screensaver, ship_shapes)
