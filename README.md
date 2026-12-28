@@ -40,6 +40,7 @@ shiptext -S /tmp/shiptext.sock
 shiptext --block
 shiptext --screensaver
 shiptext --info
+shiptext --prefill
 shiptext --ignore-runtime-exceptions
 shiptext --ignore-runtime-exceptions off
 shiptext --clear-on-resize
@@ -94,7 +95,7 @@ The `--direction` option controls the probability that each automatically spawne
 
 Use `--ships-file PATH` to load custom ship shapes from a JSON file. The file must contain `left` and `right` arrays of strings (at least one array must be non-empty); each string may contain `\n` escapes for multi-line shapes. When omitted, the built-in shapes are used. See [Custom ship shapes](#custom-ship-shapes) below.
 
-Use `--background-color` to set the terminal background using the same color formats as `--color`; `default` preserves the terminal background. The setting is also available as `background_color` in TOML and `background_color` (or `bc`) through the runtime control socket. Press `q`, `Q`, `й`, or `Й` to quit; `d`, `D`, `в`, or `В` to toggle depth mode; `i`, `I`, `ш`, or `Ш` to toggle the info overlay; and `r`, `R`, `к`, or `К` to restart the world (clear ships and restart the simulation). `--block` disables all keyboard controls and requires the JSON control socket; if no socket path is configured, shiptext creates one in `$XDG_RUNTIME_DIR/shiptext.sock` (or a per-user path in the system temporary directory). `--screensaver` exits on keyboard input. The two modes cannot be combined. Press `d`, `D`, `в`, or `В` at any time to toggle depth-texture mode.
+Use `--prefill` to start with the viewport immediately populated by ships at different points in their lifetimes. Press `f`, `F`, `а`, or `А` to reset the world and fill it again instantly. Ships keep moving and aging normally after the fill. The `r` restart shortcut still starts with an empty scene.\n\nUse `--background-color` to set the terminal background using the same color formats as `--color`; `default` preserves the terminal background. The setting is also available as `background_color` in TOML and `background_color` (or `bc`) through the runtime control socket. Press `q`, `Q`, `й`, or `Й` to quit; `d`, `D`, `в`, or `В` to toggle depth mode; `i`, `I`, `ш`, or `Ш` to toggle the info overlay; and `r`, `R`, `к`, or `К` to restart the world (clear ships and restart the simulation). `--block` disables all keyboard controls and requires the JSON control socket; if no socket path is configured, shiptext creates one in `$XDG_RUNTIME_DIR/shiptext.sock` (or a per-user path in the system temporary directory). `--screensaver` exits on keyboard input. The two modes cannot be combined. Press `d`, `D`, `в`, or `В` at any time to toggle depth-texture mode.
 
 Color values support the basic and bright ANSI names (`black`, `red`, `brightcyan`, `brightwhite`, etc.), `#RGB` / `#RRGGBB` hexadecimal strings, `rgb(R,G,B)` strings, and indexed ANSI colors written as `ansi256(N)` or `color256(N)` (where N is 0–255). `random` chooses a random RGB color, while `randombright` chooses from the bright ANSI palette. The same formats work for `--background-color`, TOML settings, runtime settings, and per-ship colors in the JSON control socket. Colors are normalized to RGB internally, so fading and background compositing work consistently across all formats.
 
