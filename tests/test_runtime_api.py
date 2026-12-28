@@ -9,12 +9,13 @@ class RuntimeApiModelTests(unittest.TestCase):
         animation = Animation(Config(spawnrate=0))
         ship = animation.spawn({
             "x": 12.5, "y": 4, "shape": "<==>", "direction": "right",
-            "lifetime": 3, "color": [10, 20, 30], "brightness": 0.4,
+            "lifetime": 3, "color": [10, 20, 30], "alpha": 0.4,
             "easing": "linear", "target_x": 80,
         }, 100, 30)
         self.assertEqual(ship.x, 12.5)
         self.assertEqual(ship.y, 4)
         self.assertEqual(ship.color, (10, 20, 30))
+        self.assertEqual(ship.alpha, 0.4)
         self.assertEqual(ship.target_x, 80)
         animation.update(0.1, 100, 30)
         self.assertAlmostEqual(ship.x, 12.5 + (80 - 12.5) * (0.1 / 3))
@@ -30,10 +31,10 @@ class RuntimeApiModelTests(unittest.TestCase):
     def test_update_and_remove_ship(self):
         animation = Animation(Config(spawnrate=0))
         ship = animation.spawn({"x": 1, "y": 2, "shape": ">"}, 80, 24)
-        updated = animation.update_ship(ship.id, {"x": 20, "y": 5, "brightness": 0.3}, 80, 24)
+        updated = animation.update_ship(ship.id, {"x": 20, "y": 5, "alpha": 0.3}, 80, 24)
         self.assertEqual(updated.x, 20)
         self.assertEqual(updated.y, 5)
-        self.assertEqual(updated.brightness, 0.3)
+        self.assertEqual(updated.alpha, 0.3)
         animation.remove_ship(ship.id)
         self.assertEqual(animation.ships, [])
 
