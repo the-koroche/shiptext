@@ -23,6 +23,7 @@ Run it as a module with `python -m shiptext`.
 ```text
 shiptext --help
 shiptext --fps 30 --spawnrate 5 --direction both --color cyan
+shiptext --ships-file ships.json
 shiptext --easing cubic --easing-type inout
 shiptext --fade-in 0.15 --fade-out 0.15
 shiptext --brightness-type distance --brightness-min 0.2 --brightness-max 1.0
@@ -32,7 +33,22 @@ shiptext --screensaver
 shiptext --info
 ```
 
+Use `--ships-file PATH` to load custom ship shapes from a JSON file. The file must contain non-empty `left` and `right` arrays of strings; each string may contain `\n` escapes for multi-line shapes. When omitted, the built-in shapes are used. See [Custom ship shapes](#custom-ship-shapes) below.
+
 In normal mode, press `q` or `Q` to quit. `--block` disables keyboard quitting and requires the JSON control socket; if no socket path is configured, shiptext creates one in `$XDG_RUNTIME_DIR/shiptext.sock` (or a per-user path in the system temporary directory). `--screensaver` exits on keyboard input. The two modes cannot be combined.
+
+## Custom ship shapes
+
+Create a JSON file with separate arrays for ships moving left and right:
+
+\`\`\`json
+{
+  "left": ["<==", "<==\\n<==/"],
+  "right": ["==>", "\\==>\\n/==>"]
+}
+\`\`\`
+
+Pass it at startup with \`shiptext --ships-file ships.json\`. Newlines are preserved and each line is drawn on a consecutive terminal row. Ships move horizontally as a single object; their horizontal bounds use the longest line, and their vertical bounds use the number of lines. Both arrays must contain at least one shape.
 
 ## Terminal backend
 
