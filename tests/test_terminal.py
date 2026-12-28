@@ -84,7 +84,7 @@ class SignalPolicyTests(unittest.TestCase):
 
 class SoftwareFlowControlTests(unittest.TestCase):
     def test_disables_ixon_and_restores_original_terminal_attributes(self):
-        original = [0x100, 0x200, 0x300, 0x400, 0x500, 0x600, [0] * 32]
+        original = [0x100 | terminal_module.termios.IXON, 0x200, 0x300, 0x400, 0x500, 0x600, [0] * 32]
         expected = original.copy()
         expected[0] &= ~terminal_module.termios.IXON
 
