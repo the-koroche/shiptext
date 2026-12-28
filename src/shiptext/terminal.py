@@ -91,10 +91,10 @@ def _resolve_viewport(config: Config, terminal_width: int, terminal_height: int)
     return x, y, resolved_width, resolved_height
 
 
-def _terminal_dimensions(term: Terminal) -> tuple[int, int]:
+def _terminal_dimensions(term: Terminal, fd: int | None = None) -> tuple[int, int]:
     """Read the current terminal dimensions directly, avoiding stale cached values."""
     try:
-        size = os.get_terminal_size(sys.stdout.fileno())
+        size = os.get_terminal_size(sys.stdout.fileno() if fd is None else fd)
     except (OSError, ValueError):
         return max(0, term.width), max(0, term.height)
     return max(0, size.columns), max(0, size.lines)
