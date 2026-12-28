@@ -89,7 +89,7 @@ class Config:
         if self.alpha_type not in {"distance", "random"}:
             raise ValueError("alpha_type must be distance or random")
         if not 0.0 <= self.alpha_min <= 1.0 or not 0.0 <= self.alpha_max <= 1.0:
-            raise ValueError("brightness values must be between 0 and 1")
+            raise ValueError("alpha values must be between 0 and 1")
         if self.alpha_min > self.alpha_max:
             raise ValueError("alpha_min cannot exceed alpha_max")
 
