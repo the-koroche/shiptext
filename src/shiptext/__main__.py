@@ -93,8 +93,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("--block", action="store_true", help="ignore keyboard quit; control through the JSON socket", display_default="off")
     add_argument("--screensaver", action="store_true", help="quit on keyboard input", display_default="off")
     add_argument("--depth", action="store_true", help="start in depth-texture rendering mode", display_default="off")
-    add_argument("--ignore-runtime-exceptions", nargs="?", const="on", choices=("on", "off"),
-                 type=str.lower, default=None,
+    add_argument("--ignore-runtime-exceptions", nargs="?", const="on", choices=("on", "off"), default=None,
                  help="keep rendering after recoverable runtime errors (optionally on/off)",
                  display_default="off")
     return parser
