@@ -55,10 +55,12 @@ def evaluate_expression(expression: int | float | str, width: int, height: int) 
     else:
         raise ValueError("viewport values must be numbers or arithmetic expressions")
 
-    if isinstance(result, bool) or not isinstance(result, (int, float)) or not math.isfinite(result):
+    if isinstance(result, bool) or not isinstance(result, (int, float)):
         raise ValueError("viewport expression must produce a finite number")
     if abs(result) > 1_000_000:
         raise ValueError("viewport value exceeds the supported range")
+    if not math.isfinite(result):
+        raise ValueError("viewport expression must produce a finite number")
     return int(result)
 
 
