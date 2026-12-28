@@ -33,6 +33,9 @@ class ViewportExpressionTests(unittest.TestCase):
         config = Config(x=90, y=35, width=30, height=20)
         self.assertEqual(_resolve_viewport(config, 100, 40), (90, 35, 10, 5))
 
+        with self.assertRaisesRegex(ValueError, "must be greater than zero"):
+            _resolve_viewport(Config(x=100), 100, 40)
+
     def test_invalid_resolved_viewport_raises(self):
         with self.assertRaisesRegex(ValueError, "must be greater than zero"):
             _resolve_viewport(Config(width="width-100"), 80, 24)
@@ -44,6 +47,9 @@ class ViewportExpressionTests(unittest.TestCase):
         updated = config.with_settings({"width": "width-10", "height": "(height+10)/2"})
         self.assertEqual(updated.width, "width-10")
         self.assertEqual(updated.height, "(height+10)/2")
+
+        updated = config.with_settings({"x": 5, "y": 5, "w": "width-10", "h": "rheight-y"})
+        self.assertEqual(_resolve_viewport(updated, 120, 40), (5, 5, 105, 35))
         with self.assertRaises(ValueError):
             config.with_settings({"width": "width/0", "fps": 30})
         self.assertEqual(config.fps, 60)
