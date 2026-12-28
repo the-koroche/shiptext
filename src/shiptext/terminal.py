@@ -123,7 +123,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         for column, char in enumerate(label[:width]):
             frame[0][column] = (char, (255, 255, 255), True, background_rgb)
 
-    output = [term.home, term.clear]
+    output = [term.home]
     for row_index, row in enumerate(frame):
         output.append(term.move_xy(0, row_index))
         column = 0
