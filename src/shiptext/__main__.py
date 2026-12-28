@@ -44,6 +44,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-i", "--info", action="store_true", default=None, help="show FPS and ship count")
     parser.add_argument("--block", action="store_true", help="ignore keyboard quit; control through the JSON socket")
     parser.add_argument("--screensaver", action="store_true", help="quit on keyboard input")
+    parser.add_argument("--depth", action="store_true", help="start in depth-texture rendering mode")
     return parser
 
 
@@ -91,7 +92,7 @@ def main() -> int:
         parser.error(str(error))
 
     try:
-        run(config, block=args.block, screensaver=args.screensaver, ship_shapes=ship_shapes)
+        run(config, block=args.block, screensaver=args.screensaver, ship_shapes=ship_shapes, depth=args.depth)
     except OSError as error:
         print(f"shiptext: runtime error: {error}", file=sys.stderr)
         return 1
