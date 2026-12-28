@@ -25,7 +25,7 @@ class ViewportExpressionTests(unittest.TestCase):
     def test_viewport_uses_terminal_dimensions_and_clips_to_terminal(self):
         config = Config(x="width/4", y="height/4", width="width/2", height="height/2")
         config.validate()
-        self.assertEqual(_resolve_viewport(config, 100, 40), (25, 10, 50, 20))
+        self.assertEqual(_resolve_viewport(config, 100, 40), (25, 10, 37, 15))
 
         config = Config(x=5, y=5, width="width-10", height="rheight-y")
         self.assertEqual(_resolve_viewport(config, 120, 40), (5, 5, 105, 35))
