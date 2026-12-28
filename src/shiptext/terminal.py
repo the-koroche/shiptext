@@ -215,7 +215,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
           fps: float, width: int, height: int,
           background_rgb: tuple[int, int, int] | None = None,
           blend_background_rgb: tuple[int, int, int] | None = None,
-          depth: bool = False, origin_x: int = 0, origin_y: int = 0) -> None:
+          depth: bool = False, origin_x: int = 0, origin_y: int = 0,
+          clear_screen: bool = False) -> None:
     if width <= 0 or height <= 0:
         return
 
@@ -253,7 +254,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         for column, char in enumerate(label[:width]):
             frame[0][column] = (char, None if depth else (255, 255, 255), True, frame_background_rgb)
 
-    output = []
+    # Keep resize cleanup and the new frame in one write so terminal emulators
+    # can process them together instead of visibly presenting an empty screen.
+    output = [term.clear] if clear_screen else []
     for row_index, row in enumerate(frame):
         output.append(term.move_xy(origin_x, origin_y + row_index))
         column = 0
@@ -390,9 +393,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
             resized = terminal_size != previous_terminal_size
             if resized:
                 previous_terminal_size = terminal_size
-                if config.clear_on_resize:
-                    sys.stdout.write(term.clear)
-                    sys.stdout.flush()
+            clear_screen = resized and config.clear_on_resize
             if not state["paused"] or resized:
                 try:
                     if not state["paused"]:
@@ -403,7 +404,8 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                         fps = frames / (now - fps_started)
                         frames = 0
                         fps_started = now
-                    _draw(term, animation, config, fps, width, height, background_rgb, blend_background_rgb, depth, origin_x, origin_y)
+                    _draw(term, animation, config, fps, width, height, background_rgb,
+                          blend_background_rgb, depth, origin_x, origin_y, clear_screen)
                 except Exception:
                     if not ignore_runtime_exceptions:
                         raise
