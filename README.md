@@ -63,7 +63,7 @@ Ships move between a start and target position over their lifetime. Each ship re
 
 ## Fading and alpha
 
-`fade_in` and `fade_out` control fading at the drawing region edges. Values are fractions of the region width: `0.15` means 15%. Brightness can be derived from randomized lifetime (`distance`) or selected randomly (`random`).
+`fade_in` and `fade_out` control fading at the drawing region edges. Values are fractions of the region width: `0.15` means 15%. Alpha can be derived from randomized lifetime (`distance`) or selected randomly (`random`). Faded ship colors are composited against the configured background; with `background_color = "default"`, shiptext queries the terminal background and falls back to black if the terminal does not report it.
 
 ## JSON control socket
 
