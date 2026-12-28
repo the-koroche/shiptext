@@ -34,10 +34,10 @@ class QuitKeyTests(unittest.TestCase):
             self.assertTrue(_is_restart_key(key))
 
     def test_pause_and_resume_control_keys(self):
-        self.assertTrue(_is_pause_key("\\x11"))
-        self.assertTrue(_is_resume_key("\\x13"))
-        self.assertFalse(_is_pause_key("\\x13"))
-        self.assertFalse(_is_resume_key("\\x11"))
+        self.assertTrue(_is_pause_key("\x11"))
+        self.assertTrue(_is_resume_key("\x13"))
+        self.assertFalse(_is_pause_key("\x13"))
+        self.assertFalse(_is_resume_key("\x11"))
 
     def test_pause_toggle_keys_include_english_and_russian_layouts(self):
         for key in ("p", "P", "з", "З"):
@@ -45,7 +45,7 @@ class QuitKeyTests(unittest.TestCase):
                 self.assertTrue(_is_pause_toggle_key(key))
 
     def test_unhandled_keys_are_not_pause_controls(self):
-        for key in ("a", "я", " ", "", "\\x04", "\\x12"):
+        for key in ("a", "я", " ", "", "\x04", "\x12"):
             with self.subTest(key=key):
                 self.assertFalse(_is_pause_key(key))
                 self.assertFalse(_is_resume_key(key))
