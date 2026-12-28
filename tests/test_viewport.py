@@ -8,8 +8,13 @@ from shiptext.terminal import _resolve_viewport
 
 class ViewportExpressionTests(unittest.TestCase):
     def test_clear_on_resize_cli_flag(self):
-        args = build_parser().parse_args(["--clear-on-resize"])
-        self.assertTrue(args.clear_on_resize)
+        parser = build_parser()
+        self.assertEqual(parser.parse_args(["--clear-on-resize"]).clear_on_resize, "on")
+        self.assertEqual(parser.parse_args(["--clear-on-resize", "on"]).clear_on_resize, "on")
+        self.assertEqual(parser.parse_args(["--clear-on-resize", "off"]).clear_on_resize, "off")
+        self.assertIsNone(parser.parse_args([]).clear_on_resize)
+        with self.assertRaises(SystemExit):
+            parser.parse_args(["--clear-on-resize", "ON"])
 
     def test_clear_on_resize_config_and_socket_setting(self):
         config = Config(clear_on_resize=True)
@@ -59,8 +64,13 @@ class ViewportExpressionTests(unittest.TestCase):
             _resolve_viewport(Config(x=-1), 80, 24)
 
     def test_ignore_runtime_exceptions_cli_flag(self):
-        args = build_parser().parse_args(["--ignore-runtime-exceptions"])
-        self.assertTrue(args.ignore_runtime_exceptions)
+        parser = build_parser()
+        self.assertEqual(parser.parse_args(["--ignore-runtime-exceptions"]).ignore_runtime_exceptions, "on")
+        self.assertEqual(parser.parse_args(["--ignore-runtime-exceptions", "on"]).ignore_runtime_exceptions, "on")
+        self.assertEqual(parser.parse_args(["--ignore-runtime-exceptions", "off"]).ignore_runtime_exceptions, "off")
+        self.assertIsNone(parser.parse_args([]).ignore_runtime_exceptions)
+        with self.assertRaises(SystemExit):
+            parser.parse_args(["--ignore-runtime-exceptions", "OFF"])
 
     def test_config_accepts_expression_settings_atomically(self):
         config = Config()
