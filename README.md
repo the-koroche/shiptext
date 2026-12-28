@@ -37,7 +37,9 @@ shiptext --screensaver
 shiptext --info
 ```
 
-Short aliases are available: `-sf` (`--ships-file`), `-f` (`--fps`), `-s` (`--spawnrate`), `-l` (`--lifetime`), `-d` (`--direction`), `-C` (`--color`), and `-bg` (`--background-color`). The socket option uses `-S` (`--socket`).\n\nUse `--ships-file PATH` to load custom ship shapes from a JSON file. The file must contain `left` and `right` arrays of strings (at least one array must be non-empty); each string may contain `\n` escapes for multi-line shapes. When omitted, the built-in shapes are used. See [Custom ship shapes](#custom-ship-shapes) below.
+Short aliases are available: `-sf` (`--ships-file`), `-f` (`--fps`), `-s` (`--spawnrate`), `-l` (`--lifetime`), `-d` (`--direction`), `-C` (`--color`), and `-bg` (`--background-color`). The socket option uses `-S` (`--socket`).
+
+Use `--ships-file PATH` to load custom ship shapes from a JSON file. The file must contain `left` and `right` arrays of strings (at least one array must be non-empty); each string may contain `\n` escapes for multi-line shapes. When omitted, the built-in shapes are used. See [Custom ship shapes](#custom-ship-shapes) below.
 
 Use `--background-color` to set the terminal background using the same named and random color choices as `--color`; `default` preserves the terminal background. The setting is also available as `background_color` in TOML and `background_color` (or `bc`) through the runtime control socket. In normal mode, press `q`, `Q`, `й`, or `Й` to quit. `--block` disables keyboard quitting and requires the JSON control socket; if no socket path is configured, shiptext creates one in `$XDG_RUNTIME_DIR/shiptext.sock` (or a per-user path in the system temporary directory). `--screensaver` exits on keyboard input. The two modes cannot be combined.
 
