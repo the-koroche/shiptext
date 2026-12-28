@@ -88,9 +88,10 @@ class Config:
             self.lifetime_min = self.lifetime_max
         if self.lifetime_min > 86400.0 or self.lifetime_max > 86400.0:
             raise ValueError("lifetime values cannot exceed 86400 seconds")
-        if self.background_color != "default":
+        if self.background_color not in {"default", "random", "randombright"}:
             parse_color(self.background_color)
-        parse_color(self.color)
+        if self.color not in {"random", "randombright"}:
+            parse_color(self.color)
         if self.easing not in {"linear", "quad", "cubic", "exponential", "sine"}:
             raise ValueError("easing must be linear, quad, cubic, exponential, or sine")
         if self.easing_type not in {"in", "out", "inout"}:
