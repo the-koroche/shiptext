@@ -23,7 +23,7 @@ Run it as a module with `python -m shiptext`.
 ```text
 shiptext --help
 shiptext --fps 30 --spawnrate 5 --direction both --color cyan
-shiptext --background-color black
+shiptext --background-color cyan
 shiptext --lifetime-min 2 --lifetime-max 5
 shiptext --lifetime 4
 shiptext --ships-file ships.json
