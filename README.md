@@ -202,3 +202,7 @@ height = "height"
 ```
 
 Load it with `shiptext --config config.toml`.
+
+## License
+
+shiptext is licensed under the [MIT License](LICENSE).
