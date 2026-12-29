@@ -153,7 +153,7 @@ Example response:
 {"request_id":"r1","status":"ok","data":{"ship":{"id":"ship-1"}}}
 ```
 
-Errors use `status: "error"` and include an `error.code` and `error.message`. Supported commands:
+Errors use `status: "error"` and include an `error.code` and an `error.message`. Supported commands:
 
 - `{"command":"status"}`
 - `{"command":"pause"}` / `{"command":"resume"}`
@@ -202,6 +202,10 @@ height = "height"
 ```
 
 Load it with `shiptext --config config.toml`.
+
+## AI Assistance
+
+This project was developed with assistance from AI tools. All design decisions, implementation direction, code review, and final changes were overseen by the project maintainer.
 
 ## License
 
