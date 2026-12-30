@@ -97,7 +97,7 @@ Color values support the basic and bright ANSI names (`black`, `red`, `brightcya
 
 ## Render modes
 
-Use `--visual-mode` to choose the initial render mode. Press `1`–`4` at runtime to switch modes; both the top number row and the numeric keypad are supported. `D` remains a shortcut for toggling between Default and Depth. The info overlay remains available in every mode.
+Use `--visual-mode` to choose the initial render mode. Press `1`–`4` at runtime to switch modes; both the top number row and the numeric keypad (with Num Lock enabled) are supported. `D` remains a shortcut for toggling between Default and Depth. The info overlay remains available in every mode.
 
 - `default`: render ship characters using their configured colors, alpha, and edge fading.
 - `depth`: render each ship as a grayscale block matching its shape dimensions. The grayscale value is based on lifetime: `lifetime_min` is white (closest), `lifetime_max` is black (farthest), with linear interpolation between them. Lifetimes outside the configured range are clamped. This mode ignores alpha and edge fading.
