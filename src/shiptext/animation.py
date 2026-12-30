@@ -458,10 +458,13 @@ class Animation:
         for ship in self.ships:
             if old_width > 0:
                 ship.depth = min(max(ship.depth * depth_scale, 0.0), 1.0)
-            if not ship.go_right or ship.target_x != old_width:
+            if not ship.go_right:
                 continue
             if ship.continuation_speed is None:
+                if ship.target_x != old_width:
+                    continue
                 speed = ship.velocity
+
                 if speed <= 0.0:
                     distance = ship.target_x - ship.start_x
                     speed = distance / ship.lifetime
