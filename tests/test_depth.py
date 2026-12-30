@@ -26,17 +26,14 @@ class FakeTerminal:
 
 
 class DepthModeTests(unittest.TestCase):
-    def test_lifetime_maps_to_grayscale(self):
-        self.assertEqual(_depth_rgb(2.0, 2.0, 5.0), (255, 255, 255))
-        self.assertEqual(_depth_rgb(5.0, 2.0, 5.0), (0, 0, 0))
-        self.assertEqual(_depth_rgb(3.5, 2.0, 5.0), (128, 128, 128))
+    def test_normalized_depth_maps_to_grayscale(self):
+        self.assertEqual(_depth_rgb(0.0), (255, 255, 255))
+        self.assertEqual(_depth_rgb(1.0), (0, 0, 0))
+        self.assertEqual(_depth_rgb(0.5), (128, 128, 128))
 
-    def test_lifetime_outside_range_is_clamped(self):
-        self.assertEqual(_depth_rgb(1.0, 2.0, 5.0), (255, 255, 255))
-        self.assertEqual(_depth_rgb(8.0, 2.0, 5.0), (0, 0, 0))
-
-    def test_equal_lifetime_bounds_are_white(self):
-        self.assertEqual(_depth_rgb(4.0, 4.0, 4.0), (255, 255, 255))
+    def test_normalized_depth_is_clamped(self):
+        self.assertEqual(_depth_rgb(-1.0), (255, 255, 255))
+        self.assertEqual(_depth_rgb(2.0), (0, 0, 0))
 
     def test_depth_keys_support_english_and_russian_layouts(self):
         for key in ("d", "D", "в", "В"):
