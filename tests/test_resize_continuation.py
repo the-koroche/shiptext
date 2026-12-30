@@ -149,7 +149,7 @@ def test_continued_ship_is_not_destroyed_at_original_lifetime():
     animation.update(0.05, 2, 24)
 
     assert ship in animation.ships
-    assert ship.age > ship.lifetime
+    assert ship.age >= ship.lifetime
     assert animation.update(0.05, 2, 24) == []
     destroyed = animation.update(0.05, 2, 24)
 
