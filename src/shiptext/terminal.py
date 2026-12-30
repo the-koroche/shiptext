@@ -325,8 +325,6 @@ def _is_quit_key(key: str) -> bool:
     return key in ("q", "Q", "й", "Й")
 
 
-def _is_depth_key(key: str) -> bool:
-    return key in ("d", "D", "в", "В")
 
 def _visual_mode_for_key(key: str) -> str | None:
     """Return a render mode for number-row and common keypad key names."""
@@ -406,8 +404,6 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None,
                     state["paused"] = not state["paused"]
                 elif _visual_mode_for_key(key) is not None:
                     config.visual_mode = _visual_mode_for_key(key)
-                elif _is_depth_key(key):
-                    config.visual_mode = "normal" if config.visual_mode == "depth" else "depth"
                 elif _is_info_key(key):
                     config.info = {"off": "simple", "simple": "detailed", "detailed": "off"}[config.info]
                 elif _is_restart_key(key):
