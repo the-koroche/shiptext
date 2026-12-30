@@ -146,6 +146,10 @@ class Ship:
     easing_type: str = "inout"
     fade_in_factor: float = 1.0
     fade_out_factor: float = 1.0
+    velocity: float = 0.0
+    continuation_start_x: float | None = None
+    continuation_start_age: float | None = None
+    continuation_speed: float | None = None
 
     def __post_init__(self) -> None:
         if self.start_x is None:
@@ -202,6 +206,7 @@ class Animation:
         self.spawn_clock = 0.0
         self.elapsed = 0.0
         self._next_id = 1
+        self._last_width: int | None = None
 
 
     def _id(self) -> str:
@@ -396,6 +401,9 @@ class Animation:
     def update(self, dt: float, width: int, height: int) -> None:
         dt = min(max(dt, 0.0), 0.1)
         self.elapsed += dt
+        if self._last_width is not None and width > self._last_width:
+            self._continue_ships_after_resize(self._last_width, width)
+        self._last_width = width
         if self.config.spawn_rate > 0 and width > 0 and height > 0:
             self.spawn_clock += dt
             interval = 1.0 / self.config.spawn_rate
@@ -403,11 +411,44 @@ class Animation:
                 self.spawn_clock -= interval
                 self._spawn(width, height)
         for ship in self.ships:
+            previous_x = ship.x
             ship.age += dt
-            progress = min(ship.age / ship.lifetime, 1.0)
-            eased = ease(progress, ship.easing, ship.easing_type)
-            ship.x = ship.start_x + (ship.target_x - ship.start_x) * eased
-        self.ships = [ship for ship in self.ships if ship.age < ship.lifetime]
+            if ship.continuation_speed is not None:
+                ship.x = ship.continuation_start_x + ship.continuation_speed * (
+                    ship.age - ship.continuation_start_age
+                )
+            else:
+                progress = min(ship.age / ship.lifetime, 1.0)
+                eased = ease(progress, ship.easing, ship.easing_type)
+                ship.x = ship.start_x + (ship.target_x - ship.start_x) * eased
+                if dt > 0.0:
+                    ship.velocity = (ship.x - previous_x) / dt
+        self.ships = [
+            ship for ship in self.ships
+            if (
+                ship.x < ship.target_x
+                if ship.continuation_speed is not None and ship.go_right
+                else ship.x > ship.target_x
+                if ship.continuation_speed is not None
+                else ship.age < ship.lifetime
+            )
+        ]
+
+    def _continue_ships_after_resize(self, old_width: int, new_width: int) -> None:
+        if not self.config.continue_after_resize:
+            return
+        for ship in self.ships:
+            if not ship.go_right or ship.target_x != old_width:
+                continue
+            if ship.continuation_speed is None:
+                speed = ship.velocity
+                if speed <= 0.0:
+                    distance = ship.target_x - ship.start_x
+                    speed = distance / ship.lifetime
+                ship.continuation_start_x = ship.x
+                ship.continuation_start_age = ship.age
+                ship.continuation_speed = speed
+            ship.target_x = float(new_width)
 
     def _spawn(self, width: int, height: int) -> None:
         lifetime = random.uniform(self.config.lifetime_min, self.config.lifetime_max)
