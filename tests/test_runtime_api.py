@@ -21,7 +21,7 @@ class RuntimeApiModelTests(unittest.TestCase):
         self.assertAlmostEqual(ship.x, 12.5 + (80 - 12.5) * (0.1 / 3))
 
     def test_spawn_many_is_atomic(self):
-        animation = Animation(Config(spawnrate=0))
+        animation = Animation(Config(spawn_rate=0))
         with self.assertRaises(ValueError):
             animation.spawn_many([{"x": 0, "y": 0}, {"x": 0, "y": 0, "brightness": 2}], 80, 24)
         self.assertEqual(animation.ships, [])
@@ -29,7 +29,7 @@ class RuntimeApiModelTests(unittest.TestCase):
         self.assertEqual(first.id, "ship-1")
 
     def test_update_and_remove_ship(self):
-        animation = Animation(Config(spawnrate=0))
+        animation = Animation(Config(spawn_rate=0))
         ship = animation.spawn({"x": 1, "y": 2, "shape": ">"}, 80, 24)
         updated = animation.update_ship(ship.id, {"x": 20, "y": 5, "alpha": 0.3}, 80, 24)
         self.assertEqual(updated.x, 20)
@@ -60,7 +60,7 @@ class RuntimeApiModelTests(unittest.TestCase):
             def send_error(self, request_id, code, message):
                 self.responses.append((request_id, "error", None, {"code": code, "message": message}))
 
-        config = Config(spawnrate=0)
+        config = Config(spawn_rate=0)
         animation = Animation(config)
         control = FakeControl()
         state = {"paused": False, "stop": False}
