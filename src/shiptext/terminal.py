@@ -229,17 +229,20 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                         frame[row_index][column] = (char, rgb, bold, frame_background_rgb)
 
     if config.info != "off" and width >= 12 and height:
-        label = f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
+        stats = diagnostics or {}
         if config.info == "detailed":
-            stats = diagnostics or {}
-            label += (f"  1% low {stats.get('low_fps', fps):.0f}"
-                      f"  Destroyed/10s {stats.get('destroyed_10s', 0)}"
-                      f"  Res {width}x{height} ({width * height})"
-                      f"  v{__version__}")
+            labels = [
+                f"Res {width}x{height} ({width * height})  v{__version__}",
+                f"FPS {fps:3.0f}  Frametime {stats.get('frametime_ms', 0.0):.2f} ms  Ships {len(animation.ships)}",
+                f"FPS 1% low {stats.get('low_fps', fps):.0f}  Destroyed/10s {stats.get('destroyed_10s', 0)}",
+            ]
+        else:
+            labels = [f"FPS {fps:3.0f}  Ships {len(animation.ships)}"]
         if depth:
-            label += " (Depth)"
-        for column, char in enumerate(label[:width]):
-            frame[0][column] = (char, None if depth else (255, 255, 255), True, frame_background_rgb)
+            labels[0] += " (Depth)"
+        for row_index, label in enumerate(labels[:height]):
+            for column, char in enumerate(label[:width]):
+                frame[row_index][column] = (char, None if depth else (255, 255, 255), True, frame_background_rgb)
 
     output = [term.clear] if clear_screen else []
     for row_index, row in enumerate(frame):
@@ -413,7 +416,11 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None,
                         low_fps = 1.0 / max(sorted_times[p99_index], 1e-9)
                     else:
                         low_fps = fps
-                    diagnostics = {"low_fps": low_fps, "destroyed_10s": len(destroyed_times)}
+                    diagnostics = {
+                        "low_fps": low_fps,
+                        "frametime_ms": frame_elapsed * 1000.0,
+                        "destroyed_10s": len(destroyed_times),
+                    }
                     _draw(term, animation, config, fps, width, height, background_rgb,
                           blend_background_rgb, origin_x, origin_y, clear_screen, diagnostics)
                     redraw_requested = False
