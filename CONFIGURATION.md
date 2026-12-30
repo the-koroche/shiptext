@@ -1,13 +1,7 @@
 # Configuration and control interface
 
-This document describes shiptext's target configuration interface: startup CLI,
+This document describes shiptext's current configuration interface: startup CLI,
 TOML configuration, and the Unix-domain JSON control socket.
-
-> **Implementation status:** The namespaced TOML layout, canonical CLI options,
-> fully qualified socket setting keys, `visual_mode`, diagnostic levels, and
-> `interactive` modes are implemented on the
-> `feature/namespaced-configuration` branch. Only the canonical namespaced
-> TOML layout and current CLI options are accepted.
 
 ## Naming conventions
 
@@ -41,8 +35,7 @@ The four namespaces are:
 
 ## Configuration reference
 
-Each table below is the canonical reference for its namespace. Defaults are
-the intended defaults for the target interface. A dash in the CLI column means
+Each table below is the canonical reference for its namespace, including the current defaults. A dash in the CLI column means
 that the setting has no planned CLI option yet.
 
 ### `[simulation]`
