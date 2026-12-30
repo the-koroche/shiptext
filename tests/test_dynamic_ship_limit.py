@@ -6,7 +6,7 @@ from shiptext.config import Config
 
 class DynamicShipCapacityTests(unittest.TestCase):
     def test_manual_spawn_has_no_global_limit(self):
-        animation = Animation(Config(lifetime_max=2.0, spawnrate=2.0))
+        animation = Animation(Config(lifetime_max=2.0, spawn_rate=2.0))
         ships = animation.spawn_many([{} for _ in range(10)], 80, 24)
         self.assertEqual(len(ships), 10)
         self.assertEqual(len(animation.ships), 10)
