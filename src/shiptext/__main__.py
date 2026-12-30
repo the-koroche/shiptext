@@ -94,7 +94,7 @@ def build_parser() -> argparse.ArgumentParser:
                  help="diagnostic overlay level", display_default=defaults.info)
     add_argument("--interactive", choices=("default", "screensaver", "block"),
                  help="application interaction mode", display_default=defaults.interactive)
-    add_argument("--visual-mode", choices=("default", "depth"), help="rendering mode",
+    add_argument("--visual-mode", choices=("default", "depth", "color", "fade"), help="rendering mode",
                  display_default=defaults.visual_mode)
     add_argument("--prefill", action="store_true", help="fill the viewport with ships immediately at startup",
                  display_default="off")
