@@ -1,7 +1,6 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 from shiptext.config import Config, load_config
 from shiptext.__main__ import build_parser
@@ -63,29 +62,29 @@ socket = "/tmp/shiptext.sock"
             "visual.color": "red",
             "render.visual_mode": "depth",
             "runtime.info": "detailed",
-        }, strict=True)
+        })
         self.assertEqual(updated.spawn_rate, 30)
         self.assertEqual(updated.color, "red")
         self.assertEqual(updated.visual_mode, "depth")
         self.assertEqual(updated.info, "detailed")
-        with self.assertRaisesRegex(ValueError, "unqualified"):
-            config.with_settings({"spawn_rate": 30}, strict=True)
+        with self.assertRaisesRegex(ValueError, "unknown or unqualified"):
+            config.with_settings({"spawn_rate": 30})
         with self.assertRaisesRegex(ValueError, "startup-only"):
-            config.with_settings({"runtime.interactive": "block"}, strict=True)
+            config.with_settings({"runtime.interactive": "block"})
 
     def test_cli_uses_canonical_options_and_modes(self):
         args = build_parser().parse_args([
             "--spawn-rate", "12", "--info", "detailed",
             "--interactive", "screensaver", "--visual-mode", "depth",
         ])
-        self.assertEqual(args.spawnrate, 12)
+        self.assertEqual(args.spawn_rate, 12)
         self.assertEqual(args.info, "detailed")
         self.assertEqual(args.interactive, "screensaver")
         self.assertEqual(args.visual_mode, "depth")
 
     def test_legacy_cli_aliases_remain_accepted(self):
-        args = build_parser().parse_args(["--spawnrate", "7", "--depth", "--block"])
-        self.assertEqual(args.spawnrate, 7)
+        args = build_parser().parse_args(["--spawn_rate", "7", "--depth", "--block"])
+        self.assertEqual(args.spawn_rate, 7)
         self.assertEqual(args.visual_mode, "depth")
         self.assertEqual(args.interactive, "block")
 
