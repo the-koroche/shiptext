@@ -36,7 +36,7 @@ class LifetimeRangeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "greater than zero"):
                     Config(lifetime_min=minimum, lifetime_max=maximum).validate()
 
-    def test_legacy_cli_option_conflicts_with_range_options(self):
+    def test_lifetime_cli_option_conflicts_with_range_options(self):
         with patch.object(sys, "argv", ["shiptext", "--lifetime", "5", "-lm", "2"]):
             with self.assertRaises(SystemExit):
                 main()
