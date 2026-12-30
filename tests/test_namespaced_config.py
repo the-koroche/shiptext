@@ -89,6 +89,33 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(args.visual_mode, "depth")
         self.assertEqual(args.interactive, "block")
 
+    def test_control_set_uses_fully_qualified_keys(self):
+        from shiptext.animation import Animation
+        from shiptext.terminal import _dispatch
+
+        class FakeControl:
+            def __init__(self):
+                self.responses = []
+
+            def send_response(self, request_id, status, data=None, error=None):
+                self.responses.append((status, data, error))
+
+            def send_error(self, request_id, code, message):
+                self.responses.append(("error", None, {"code": code, "message": message}))
+
+        config = Config()
+        control = FakeControl()
+        animation = Animation(config)
+        state = {"paused": False, "stop": False}
+        _dispatch({"command": "set", "settings": {"simulation.spawn_rate": 42}},
+                  config, control, animation, state, 80, 24)
+        self.assertEqual(config.spawn_rate, 42)
+        self.assertEqual(control.responses[-1][0], "ok")
+        _dispatch({"command": "set", "settings": {"spawn_rate": 12}},
+                  config, control, animation, state, 80, 24)
+        self.assertEqual(control.responses[-1][0], "error")
+        self.assertEqual(control.responses[-1][2]["code"], "INVALID_ARGUMENT")
+
 
 if __name__ == "__main__":
     unittest.main()
