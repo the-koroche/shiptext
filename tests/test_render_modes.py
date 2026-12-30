@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from shiptext.animation import Animation
 from shiptext.config import Config
-from shiptext.terminal import _draw, _fade_rgb, _visual_mode_for_key
+from shiptext.terminal import _draw, _fade_frame, _fade_rgb, _visual_mode_for_key
 
 
 class FakeTerminal:
@@ -26,7 +26,7 @@ class FakeTerminal:
 
 class RenderModeTests(unittest.TestCase):
     def test_configuration_accepts_all_render_modes(self):
-        for mode in ("default", "depth", "color", "fade"):
+        for mode in ("normal", "no-shape", "depth", "no-depth", "color", "fade"):
             with self.subTest(mode=mode):
                 config = Config(visual_mode=mode)
                 config.validate()
@@ -34,10 +34,12 @@ class RenderModeTests(unittest.TestCase):
 
     def test_numeric_keys_select_all_render_modes(self):
         expected = {
-            "1": "default",
-            "2": "depth",
-            "3": "color",
-            "4": "fade",
+            "1": "normal",
+            "2": "no-shape",
+            "3": "depth",
+            "4": "no-depth",
+            "5": "color",
+            "6": "fade",
         }
         for key, mode in expected.items():
             with self.subTest(key=key):
@@ -45,17 +47,19 @@ class RenderModeTests(unittest.TestCase):
 
     def test_explicit_keypad_keys_select_render_modes(self):
         expected = {
-            "KEY_KP_1": "default",
-            "KEY_KP_2": "depth",
-            "KEY_KP_3": "color",
-            "KEY_KP_4": "fade",
+            "KEY_KP_1": "normal",
+            "KEY_KP_2": "no-shape",
+            "KEY_KP_3": "depth",
+            "KEY_KP_4": "no-depth",
+            "KEY_KP_5": "color",
+            "KEY_KP_6": "fade",
         }
         for key, mode in expected.items():
             with self.subTest(key=key):
                 self.assertEqual(_visual_mode_for_key(key), mode)
 
     def test_unrelated_keys_do_not_select_a_render_mode(self):
-        for key in ("", "0", "5", "d", "q", "KEY_UP", "KEY_DOWN", "KEY_LEFT"):
+        for key in ("", "0", "7", "d", "q", "KEY_UP", "KEY_DOWN", "KEY_LEFT"):
             with self.subTest(key=key):
                 self.assertIsNone(_visual_mode_for_key(key))
 
@@ -69,6 +73,46 @@ class RenderModeTests(unittest.TestCase):
         rendered = output.getvalue()
         self.assertNotIn("AB", rendered)
         self.assertIn("<BG:255,0,0>", rendered)
+
+    def test_no_depth_ignores_distance_alpha_but_keeps_edge_fade(self):
+        config = Config(color="#FF0000", visual_mode="no-depth", alpha_type="distance",
+                        fade_in=0.0, fade_out=0.0)
+        animation = Animation(config)
+        ship = animation.spawn({"shape": "X", "x": 1, "y": 0, "lifetime": 3.0,
+                                "alpha": 0.1}, 10, 2)
+        ship.alpha = 0.1
+        self.assertEqual(ship.rendered_color(10, config, (0, 0, 0), ignore_depth_alpha=True),
+                         (255, 0, 0))
+
+    def test_color_mode_uses_original_color_without_alpha_or_fade(self):
+        config = Config(color="#FF0000", visual_mode="color", fade_in=0.5,
+                        fade_out=0.5, alpha_type="distance")
+        animation = Animation(config)
+        animation.spawn({"shape": "X", "x": 1, "y": 0, "lifetime": 3.0,
+                         "alpha": 0.1}, 10, 2)
+        animation.ships[0].alpha = 0.1
+        output = io.StringIO()
+        with patch.object(sys, "stdout", output):
+            _draw(FakeTerminal(), animation, config, 60.0, 10, 2)
+        self.assertIn("<BG:255,0,0>", output.getvalue())
+
+    def test_no_shape_uses_color_blocks(self):
+        config = Config(color="#00FF00", visual_mode="no-shape", fade_in=0.0, fade_out=0.0)
+        animation = Animation(config)
+        animation.spawn({"shape": "AB", "x": 1, "y": 0, "lifetime": 3.0}, 10, 2)
+        output = io.StringIO()
+        with patch.object(sys, "stdout", output):
+            _draw(FakeTerminal(), animation, config, 60.0, 10, 2)
+        self.assertNotIn("AB", output.getvalue())
+        self.assertIn("<BG:0,255,0>", output.getvalue())
+
+    def test_fade_frame_is_cached_by_all_render_inputs(self):
+        _fade_frame.cache_clear()
+        first = _fade_frame(10, 3, (255, 255, 255), (0, 0, 0), 0.2, 0.2)
+        second = _fade_frame(10, 3, (255, 255, 255), (0, 0, 0), 0.2, 0.2)
+        changed = _fade_frame(10, 3, (255, 255, 255), (0, 0, 0), 0.3, 0.2)
+        self.assertIs(first, second)
+        self.assertIsNot(first, changed)
 
     def test_fade_gradient_combines_horizontal_fade_and_vertical_depth(self):
         white = (255, 255, 255)
