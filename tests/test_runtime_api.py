@@ -38,6 +38,30 @@ class RuntimeApiModelTests(unittest.TestCase):
         animation.remove_ship(ship.id)
         self.assertEqual(animation.ships, [])
 
+    def test_metadata_update_preserves_resize_continuation_and_depth(self):
+        animation = Animation(Config(
+            spawn_rate=0,
+            lifetime_min=2,
+            lifetime_max=6,
+        ))
+        ship = animation.spawn({
+            "x": 0, "y": 2, "shape": ">", "direction": "right", "lifetime": 4,
+        }, 120, 24)
+        animation.update(0.1, 120, 24)
+        animation.update(0.1, 180, 24)
+        continuation = ship.continuation_speed
+        depth = ship.depth
+        position = ship.x
+
+        updated = animation.update_ship(ship.id, {"alpha": 0.4, "y": 3}, 180, 24)
+
+        self.assertEqual(updated.alpha, 0.4)
+        self.assertEqual(updated.y, 3)
+        self.assertEqual(updated.x, position)
+        self.assertEqual(updated.depth, depth)
+        self.assertEqual(updated.continuation_speed, continuation)
+        self.assertEqual(updated.target_x, 180)
+
     def test_runtime_settings_are_validated_atomically(self):
         config = Config()
         with self.assertRaises(ValueError):
