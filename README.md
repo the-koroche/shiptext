@@ -52,7 +52,7 @@ Short aliases are available: `-sf` (`--ships-file`), `-f` (`--fps`), `-s` (`--sp
 
 ## Terminal resize
 
-When the terminal width increases, existing ships shift proportionally deeper in Depth mode. Existing right-moving ships also continue toward the new right edge at their current speed instead of stopping at the previous edge. New ships retain their normal depth. This is enabled by default; set `simulation.continue_after_resize = false` in TOML to disable both behaviors. The option is TOML-only and cannot be changed through the runtime control socket.
+When the terminal width increases, existing ships shift proportionally deeper in Depth mode. Existing right-moving ships also continue toward the new right edge at their current speed instead of stopping at the previous edge. New ships retain their normal depth. This is disabled by default; set `simulation.continue_after_resize = false` in TOML to enable both behaviors. The option is TOML-only and cannot be changed through the runtime control socket.
 
 Use `--clear-on-resize [on|off]` to control whether the terminal is cleared whenever its dimensions change. Omitting the value means `on`; the default is `off`. The setting is also available as `clear_on_resize = true` in TOML or `render.clear_on_resize: true` through the JSON control socket `set` command. The screen is cleared only when a resize is detected, not on every frame.
 
