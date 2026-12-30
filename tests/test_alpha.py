@@ -31,7 +31,7 @@ class AlphaTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unknown configuration"):
                 load_config(path)
 
-    def test_runtime_aliases_use_new_alpha_names(self):
+    def test_runtime_settings_use_namespaced_keys(self):
         config = Config()
         changed = config.with_settings({"visual.alpha_min": 0.3, "visual.alpha_max": 0.7, "visual.alpha_type": "random"})
         self.assertEqual((changed.alpha_min, changed.alpha_max, changed.alpha_type), (0.3, 0.7, "random"))
