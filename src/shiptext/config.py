@@ -10,7 +10,7 @@ from shiptext.expressions import validate_expression
 
 NAMESPACES = {
     "simulation": {"spawn_rate": "spawn_rate", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type"},
-    "visual": {"background_color": "background_color", "color": "color", "fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type", "alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type"},
+    "visual": {"background_color": "background_color", "color": "color", "fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type", "alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type", "ships_path": "ships_path"},
     "render": {"x": "x", "y": "y", "width": "width", "height": "height", "fps": "fps", "clear_on_resize": "clear_on_resize", "visual_mode": "visual_mode"},
     "runtime": {"socket": "socket", "info": "info", "interactive": "interactive"},
 }
@@ -26,6 +26,7 @@ class Config:
     direction: float | str = 1.0
     color: str = "white"
     background_color: str = "default"
+    ships_path: Path | None = None
     easing: str = "cubic"
     easing_type: str = "inout"
     fade_in: float = 0.15
@@ -78,6 +79,8 @@ class Config:
             raise ValueError("clear_on_resize must be a boolean")
         if not isinstance(self.socket, str):
             raise ValueError("socket must be a path string")
+        if self.ships_path is not None and not isinstance(self.ships_path, Path):
+            raise ValueError("ships_path must be a path or None")
         for name in ("color", "background_color", "easing", "easing_type", "fade_type", "alpha_type"):
             if not isinstance(getattr(self, name), str):
                 raise ValueError(f"{name} must be a string")
@@ -128,7 +131,7 @@ class Config:
             field = PUBLIC_TO_INTERNAL.get(key)
             if field is None:
                 raise ValueError(f"unknown or unqualified setting: {key}")
-            if field in {"socket", "interactive"}:
+            if field in {"socket", "interactive", "ships_path"}:
                 raise ValueError(f"{key} is a startup-only setting")
             normalized[field] = value
         if "lifetime_min" in normalized and "lifetime_max" not in normalized:
@@ -183,6 +186,13 @@ def load_config(path: str | Path) -> Config:
     with Path(path).open("rb") as stream:
         data = tomllib.load(stream)
     options = _flatten_namespaced(data)
+    if "ships_path" in options:
+        if not isinstance(options["ships_path"], str) or not options["ships_path"]:
+            raise ValueError("visual.ships_path must be a non-empty path string")
+        ships_path = Path(options["ships_path"]).expanduser()
+        if not ships_path.is_absolute():
+            ships_path = Path(path).expanduser().resolve().parent / ships_path
+        options["ships_path"] = ships_path.resolve()
     if "lifetime_min" in options and "lifetime_max" not in options:
         options["lifetime_max"] = options["lifetime_min"] + 2.0
     elif "lifetime_max" in options and "lifetime_min" not in options:
