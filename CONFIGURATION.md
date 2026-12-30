@@ -3,12 +3,11 @@
 This document describes shiptext's target configuration interface: startup CLI,
 TOML configuration, and the Unix-domain JSON control socket.
 
-> **Implementation status:** This is the target interface specification, not a
-> description of the current runtime. Current main still uses the legacy flat
-> configuration and socket setting names, `--spawnrate`, `--depth`, and the
-> separate `--block` / `--screensaver` flags. The namespaced TOML layout,
-> canonical CLI names, `visual_mode`, the new `info` levels, and
-> `interactive` are not implemented yet.
+> **Implementation status:** The namespaced TOML layout, canonical CLI options,
+> fully qualified socket setting keys, `visual_mode`, diagnostic levels, and
+> `interactive` modes are implemented on the
+> `feature/namespaced-configuration` branch. Legacy flat TOML and legacy CLI
+> switches remain accepted temporarily for migration.
 
 ## Naming conventions
 
