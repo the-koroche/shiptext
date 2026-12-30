@@ -401,14 +401,21 @@ class Animation:
         if "lifetime" not in changes:
             replacement.fade_in_factor = ship.fade_in_factor
             replacement.fade_out_factor = ship.fade_out_factor
+            replacement.depth = ship.depth
         replacement.age = 0.0 if "x" in changes else ship.age
         if "x" not in changes:
             replacement.x = ship.x
             replacement.start_x = ship.start_x
+        motion_fields = {"x", "direction", "lifetime", "easing", "easing_type", "target_x"}
+        if not motion_fields.intersection(changes):
+            replacement.velocity = ship.velocity
+            replacement.continuation_start_x = ship.continuation_start_x
+            replacement.continuation_start_age = ship.continuation_start_age
+            replacement.continuation_speed = ship.continuation_speed
         self.ships[self.ships.index(ship)] = replacement
         return replacement
 
-    def update(self, dt: float, width: int, height: int) -> None:
+    def update(self, dt: float, width: int, height: int) -> list[Ship]:
         dt = min(max(dt, 0.0), 0.1)
         self.elapsed += dt
         if self._last_width is not None and width > self._last_width:
@@ -433,25 +440,26 @@ class Animation:
                 ship.x = ship.start_x + (ship.target_x - ship.start_x) * eased
                 if dt > 0.0:
                     ship.velocity = (ship.x - previous_x) / dt
-        self.ships = [
-            ship for ship in self.ships
-            if (
-                ship.x < ship.target_x
-                if ship.continuation_speed is not None and ship.go_right
-                else ship.x > ship.target_x
-                if ship.continuation_speed is not None
-                else ship.age < ship.lifetime
-            )
-        ]
+        survivors = []
+        destroyed = []
+        for ship in self.ships:
+            if ship.continuation_speed is not None:
+                alive = ship.x < ship.target_x if ship.go_right else ship.x > ship.target_x
+            else:
+                alive = ship.age < ship.lifetime
+            (survivors if alive else destroyed).append(ship)
+        self.ships = survivors
+        return destroyed
 
     def _continue_ships_after_resize(self, old_width: int, new_width: int) -> None:
         if not self.config.continue_after_resize:
             return
         depth_scale = new_width / old_width if old_width > 0 else 1.0
         for ship in self.ships:
+            if old_width > 0:
+                ship.depth = min(max(ship.depth * depth_scale, 0.0), 1.0)
             if not ship.go_right or ship.target_x != old_width:
                 continue
-            ship.depth = min(max(ship.depth * depth_scale, 0.0), 1.0)
             if ship.continuation_speed is None:
                 speed = ship.velocity
                 if speed <= 0.0:
