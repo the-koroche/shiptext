@@ -60,9 +60,9 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("-W", "--width", help="rendering area width; supports viewport variables and arithmetic expressions", display_default="width")
     add_argument("-H", "--height", help="rendering area height; supports viewport variables and arithmetic expressions")
     add_argument("-f", "--fps", type=int, display_default=str(defaults.fps))
-    add_argument("-s", "--spawn-rate", "--spawnrate", dest="spawnrate", type=float,
-                 help="automatic ship spawn rate per second (--spawnrate is a deprecated alias)",
-                 display_default=f"{defaults.spawn_rate:g}")
+    add_argument("-s", "--spawn-rate", dest="spawn_rate", type=float,
+                 help="automatic ship spawn rate per second",
+                 display_default=f"{defaults.spawnrate:g}")
     add_argument("-l", "--lifetime", type=float, help="set lifetime range to VALUE-2 through VALUE+2",
                  display_default=f"{defaults.lifetime_min:g}–{defaults.lifetime_max:g} s")
     add_argument("-lm", "--lifetime-min", type=float, help="minimum ship lifetime in seconds",
@@ -96,12 +96,6 @@ def build_parser() -> argparse.ArgumentParser:
                  help="application interaction mode", display_default=defaults.interactive)
     add_argument("--visual-mode", choices=("default", "depth"), help="rendering mode",
                  display_default=defaults.visual_mode)
-    parser.add_argument("--depth", dest="visual_mode", action="store_const", const="depth",
-                        help=argparse.SUPPRESS)
-    parser.add_argument("--block", dest="interactive", action="store_const", const="block",
-                        help=argparse.SUPPRESS)
-    parser.add_argument("--screensaver", dest="interactive", action="store_const", const="screensaver",
-                        help=argparse.SUPPRESS)
     add_argument("--prefill", action="store_true", help="fill the viewport with ships immediately at startup",
                  display_default="off")
     add_argument("--clear-on-resize", nargs="?", const="on", choices=("on", "off"), default=None,
@@ -129,7 +123,7 @@ def main() -> int:
             config.lifetime_min, config.lifetime_max = args.lifetime_min, args.lifetime_max
 
         mapping = {
-            "fps": "fps", "spawnrate": "spawnrate", "direction": "direction",
+            "fps": "fps", "spawn_rate": "spawnrate", "direction": "direction",
             "color": "color", "background_color": "background_color", "easing": "easing",
             "easing_type": "easing_type", "fade_in": "fade_in", "fade_out": "fade_out",
             "fade_type": "fade_type", "alpha_type": "alpha_type", "alpha_min": "alpha_min",
