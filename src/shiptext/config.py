@@ -74,8 +74,8 @@ class Config:
             raise ValueError("info must be off, simple, or detailed")
         if not isinstance(self.interactive, str) or self.interactive not in {"default", "screensaver", "block"}:
             raise ValueError("interactive must be default, screensaver, or block")
-        if not isinstance(self.visual_mode, str) or self.visual_mode not in {"default", "depth"}:
-            raise ValueError("visual_mode must be default or depth")
+        if not isinstance(self.visual_mode, str) or self.visual_mode not in {"default", "depth", "color", "fade"}:
+            raise ValueError("visual_mode must be default, depth, color, or fade")
         if not isinstance(self.clear_on_resize, bool):
             raise ValueError("clear_on_resize must be a boolean")
         if not isinstance(self.continue_after_resize, bool):
