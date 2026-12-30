@@ -69,3 +69,33 @@ def test_resize_continuation_setting_requires_boolean(tmp_path):
 
     with pytest.raises(ValueError, match="continue_after_resize must be a boolean"):
         load_config(path)
+
+
+
+def test_width_increase_scales_existing_ship_depth_proportionally():
+    animation = Animation(Config(spawn_rate=0, lifetime_min=2, lifetime_max=6))
+    ship = animation.spawn({"x": 0, "shape": ">", "direction": "right", "lifetime": 4}, 120, 24)
+    assert ship.depth == pytest.approx(0.5)
+    animation.update(0.1, 120, 24)
+    animation.update(0.1, 180, 24)
+    assert ship.depth == pytest.approx(0.75)
+    animation.update(0.1, 240, 24)
+    assert ship.depth == pytest.approx(1.0)
+
+
+def test_width_decrease_does_not_change_existing_ship_depth():
+    animation = Animation(Config(spawn_rate=0, lifetime_min=2, lifetime_max=6))
+    ship = animation.spawn({"x": 0, "shape": ">", "direction": "right", "lifetime": 4}, 180, 24)
+    animation.update(0.1, 180, 24)
+    animation.update(0.1, 120, 24)
+    assert ship.depth == pytest.approx(0.5)
+
+
+def test_new_ships_keep_their_default_depth_after_resize():
+    animation = Animation(Config(spawn_rate=0, lifetime_min=2, lifetime_max=6))
+    old_ship = animation.spawn({"x": 0, "shape": ">", "direction": "right", "lifetime": 4}, 120, 24)
+    animation.update(0.1, 120, 24)
+    animation.update(0.1, 180, 24)
+    new_ship = animation.spawn({"x": 0, "shape": ">", "direction": "right", "lifetime": 4}, 180, 24)
+    assert old_ship.depth == pytest.approx(0.75)
+    assert new_ship.depth == pytest.approx(0.5)
