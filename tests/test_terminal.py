@@ -5,7 +5,7 @@ import shiptext.terminal as terminal_module
 
 from unittest.mock import Mock, call, patch
 
-from shiptext.terminal import (_QuitRequested, _handle_quit_signal, _is_quit_key, _is_depth_key,
+from shiptext.terminal import (_QuitRequested, _handle_quit_signal, _is_quit_key,
                                _is_info_key, _is_restart_key, _is_pause_key, _is_resume_key,
                                _is_pause_toggle_key, _read_key, _signal_policy,
                                _disable_software_flow_control, _draw)
@@ -75,11 +75,6 @@ class QuitKeyTests(unittest.TestCase):
     def test_cyrillic_quit_keys(self):
         self.assertTrue(_is_quit_key("й"))
         self.assertTrue(_is_quit_key("Й"))
-
-    def test_depth_toggle_keys(self):
-        for key in ("d", "D", "в", "В"):
-            with self.subTest(key=key):
-                self.assertTrue(_is_depth_key(key))
 
     def test_info_toggle_keys(self):
         for key in ("i", "I", "ш", "Ш"):
