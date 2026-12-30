@@ -30,7 +30,7 @@ class CustomShipTests(unittest.TestCase):
                 load_ship_shapes(path)
 
     def test_custom_shapes_are_used_for_automatic_spawns(self):
-        animation = Animation(Config(spawnrate=1), ("<==\n<==/",), ("\\==>\n/==>",))
+        animation = Animation(Config(spawn_rate=1), ("<==\n<==/",), ("\\==>\n/==>",))
         animation._spawn(80, 24)
         ship = animation.ships[0]
         self.assertEqual(ship.shape, "\\==>\n/==>")
