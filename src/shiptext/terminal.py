@@ -198,10 +198,11 @@ def _draw(term: Terminal, animation: Animation, config: Config,
           fps: float, width: int, height: int,
           background_rgb: tuple[int, int, int] | None = None,
           blend_background_rgb: tuple[int, int, int] | None = None,
-          depth: bool = False, origin_x: int = 0, origin_y: int = 0,
+          origin_x: int = 0, origin_y: int = 0,
           clear_screen: bool = False, diagnostics: dict | None = None) -> None:
     if width <= 0 or height <= 0:
         return
+    depth = config.visual_mode == "depth"
     frame_background_rgb = (0, 0, 0) if depth else background_rgb
     frame: list[list[tuple[str, tuple[int, int, int] | None, bool, tuple[int, int, int] | None]]] = [
         [(" ", None, False, frame_background_rgb) for _ in range(width)] for _ in range(height)
@@ -413,9 +414,8 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None,
                     else:
                         low_fps = fps
                     diagnostics = {"low_fps": low_fps, "destroyed_10s": len(destroyed_times)}
-                    depth = config.visual_mode == "depth"
                     _draw(term, animation, config, fps, width, height, background_rgb,
-                          blend_background_rgb, depth, origin_x, origin_y, clear_screen, diagnostics)
+                          blend_background_rgb, origin_x, origin_y, clear_screen, diagnostics)
                     redraw_requested = False
                 except Exception:
                     if not ignore_runtime_exceptions:
