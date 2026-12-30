@@ -44,13 +44,25 @@ def load_ship_shapes(path: str | Path) -> tuple[tuple[str, ...], tuple[str, ...]
             raise ValueError(f'"{direction}" must be an array')
         if len(shapes) > MAX_BATCH:
             raise ValueError(f'"{direction}" accepts at most {MAX_BATCH} shapes')
+        normalized = []
         for index, shape in enumerate(shapes):
-            if (not isinstance(shape, str) or not shape or len(shape) > MAX_SHAPE_LENGTH
+            if isinstance(shape, str):
+                shape = shape.replace("\\n", "\n")
+            elif isinstance(shape, list):
+                if not shape or any(not isinstance(line, str) for line in shape):
+                    raise ValueError(f'"{direction}[{index}]" must be a non-empty array of strings')
+                if any("\n" in line or "\r" in line for line in shape):
+                    raise ValueError(f'"{direction}[{index}]" array entries must each represent one line')
+                shape = "\n".join(shape)
+            else:
+                raise ValueError(f'"{direction}[{index}]" must be a string or an array of strings')
+            if (not shape or len(shape) > MAX_SHAPE_LENGTH
                     or any(ord(char) < 32 and char != "\n" for char in shape)):
                 raise ValueError(f'"{direction}[{index}]" must contain 1 to {MAX_SHAPE_LENGTH} printable characters (newlines allowed)')
             if any(len(line) > MAX_SHAPE_LENGTH for line in shape.split("\n")):
                 raise ValueError(f'"{direction}[{index}]" has a line longer than {MAX_SHAPE_LENGTH} characters')
-        result[direction] = tuple(shapes)
+            normalized.append(shape)
+        result[direction] = tuple(normalized)
     if not result["left"] and not result["right"]:
         raise ValueError('at least one of "left" or "right" must contain a ship shape')
     return result["left"], result["right"]
