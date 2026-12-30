@@ -25,7 +25,7 @@ class DynamicShipCapacityTests(unittest.TestCase):
             animation.spawn_many([{}, {"direction": "up"}], 80, 24)
         self.assertEqual(animation.ships, [])
 
-    def test_zero_spawnrate_disables_only_automatic_spawning(self):
+    def test_zero_spawn_rate_disables_only_automatic_spawning(self):
         animation = Animation(Config(spawn_rate=0.0))
         animation.spawn({}, 80, 24)
         animation.spawn_many([{}, {}], 80, 24)
