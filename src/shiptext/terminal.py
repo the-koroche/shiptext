@@ -397,10 +397,8 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None,
             if not state["paused"] or resized or redraw_requested:
                 try:
                     if not state["paused"]:
-                        for ship in animation.ships:
-                            if ship.age + dt >= ship.lifetime:
-                                destroyed_times.append(now)
-                        animation.update(dt, width, height)
+                        destroyed_ships = animation.update(dt, width, height)
+                        destroyed_times.extend(now for _ in destroyed_ships)
                         frame_times.append(frame_elapsed)
                         while destroyed_times and destroyed_times[0] < now - 10.0:
                             destroyed_times.popleft()
