@@ -155,3 +155,20 @@ def test_continued_ship_is_not_destroyed_at_original_lifetime():
 
     assert destroyed == [ship]
     assert animation.ships == []
+
+
+def test_continued_ship_extends_again_after_shrink_then_growth():
+    animation = Animation(Config(spawn_rate=0, lifetime_min=4, lifetime_max=4))
+    ship = animation.spawn(
+        {"x": 0, "shape": ">", "direction": "right", "lifetime": 4}, 120, 24
+    )
+
+    animation.update(0.1, 120, 24)
+    animation.update(0.1, 180, 24)
+    assert ship.target_x == 180
+
+    animation.update(0.1, 120, 24)
+    assert ship.target_x == 180
+
+    animation.update(0.1, 240, 24)
+    assert ship.target_x == 240
