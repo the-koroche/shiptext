@@ -48,7 +48,7 @@ shiptext --clear-on-resize off
 shiptext -x 10 -y 5 -W "width-10" -H "height-10"
 ```
 
-Short aliases are available: `-sf` (`--ships-file`), `-f` (`--fps`), `-s` (`--spawnrate`), `-l` (`--lifetime`), `-d` (`--direction`), `-C` (`--color`), `-bg` (`--background-color`), and `-ft` (`--fade-type`). The socket option uses `-S` (`--socket`).
+Short aliases are available: `-sf` (`--ships-file`), `-f` (`--fps`), `-s` (`--spawn_rate`), `-l` (`--lifetime`), `-d` (`--direction`), `-C` (`--color`), `-bg` (`--background-color`), and `-ft` (`--fade-type`). The socket option uses `-S` (`--socket`).
 
 ## Terminal resize
 
@@ -158,7 +158,7 @@ Errors use `status: "error"` and include an `error.code` and an `error.message`.
 - `{"command":"status"}`
 - `{"command":"pause"}` / `{"command":"resume"}`
 - `{"command":"stop"}`
-- `{"command":"set","settings":{"spawnrate":0,"fade_in":0.2}}`
+- `{"command":"set","settings":{"spawn_rate":0,"fade_in":0.2}}`
 - `{"command":"spawn","ship":{"x":10,"y":3,"direction":"right"}}`
 - `{"command":"spawn_many","ships":[{"x":0,"y":1},{"x":20,"y":4}]}`
 - `{"command":"get_ship","id":"ship-1"}`
@@ -178,7 +178,7 @@ TOML is used only for startup configuration:
 ```toml
 [shiptext]
 fps = 60
-spawnrate = 10.0
+spawn_rate = 10.0
 lifetime_min = 2.0
 lifetime_max = 5.0
 direction = 0.5
