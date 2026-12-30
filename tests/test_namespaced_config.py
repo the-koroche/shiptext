@@ -21,6 +21,7 @@ easing_type = "in"
 color = "cyan"
 alpha_min = 0.1
 alpha_max = 0.9
+ships_path = "./fleet/ships.json"
 
 [render]
 fps = 75
@@ -38,6 +39,7 @@ socket = "/tmp/shiptext.sock"
             config = load_config(path)
         self.assertEqual(config.spawn_rate, 25.0)
         self.assertEqual(config.color, "cyan")
+        self.assertEqual(config.ships_path, path.parent / "fleet" / "ships.json")
         self.assertEqual(config.fps, 75)
         self.assertEqual(config.visual_mode, "depth")
         self.assertEqual(config.info, "detailed")
@@ -71,6 +73,8 @@ socket = "/tmp/shiptext.sock"
             config.with_settings({"spawn_rate": 30})
         with self.assertRaisesRegex(ValueError, "startup-only"):
             config.with_settings({"runtime.interactive": "block"})
+        with self.assertRaisesRegex(ValueError, "startup-only"):
+            config.with_settings({"visual.ships_path": "./other.json"})
 
     def test_cli_uses_canonical_options_and_modes(self):
         args = build_parser().parse_args([
