@@ -55,7 +55,7 @@ that the setting has no planned CLI option yet.
 | `direction` | `--direction` | `1.0` | Probability that a spawned ship travels right: 0 means all left, 1 means all right, and 0.5 means an even mix. |
 | `easing` | `--easing` | `cubic` | Movement curve: `linear`, `quad`, `cubic`, `exponential` (or `exp`), or `sine` (or `sin`). |
 | `easing_type` | `--easing-type` | `inout` | Curve direction: `in`, `out`, or `inout` (also `in-out`). |
-| `continue_after_resize` | — | `true` | Continue existing right-moving ships to the new edge at their current speed and scale all existing ships' depth proportionally when the viewport width increases. TOML-only; disabling it preserves the previous resize behavior. |
+| `continue_after_resize` | — | `false` | Continue existing right-moving ships to the new edge at their current speed and scale all existing ships' depth proportionally when the viewport width increases. TOML-only; disabling it preserves the previous resize behavior. |
 
 Lifetime values must be positive and cannot exceed 86400 seconds. If the
 minimum exceeds the maximum, it is clamped to the maximum. The CLI convenience
@@ -178,7 +178,7 @@ lifetime_max = 5.0
 direction = 1.0
 easing = "cubic"
 easing_type = "inout"
-continue_after_resize = true
+continue_after_resize = false
 
 [visual]
 background_color = "default"
