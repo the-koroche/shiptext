@@ -36,19 +36,19 @@ class RenderModeTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertEqual(_visual_mode_for_key(key), mode)
 
-    def test_keypad_navigation_keys_select_render_modes(self):
+    def test_explicit_keypad_keys_select_render_modes(self):
         expected = {
-            "KEY_END": "default",
-            "KEY_DOWN": "depth",
-            "KEY_NPAGE": "color",
-            "KEY_LEFT": "fade",
+            "KEY_KP_1": "default",
+            "KEY_KP_2": "depth",
+            "KEY_KP_3": "color",
+            "KEY_KP_4": "fade",
         }
         for key, mode in expected.items():
             with self.subTest(key=key):
                 self.assertEqual(_visual_mode_for_key(key), mode)
 
     def test_unrelated_keys_do_not_select_a_render_mode(self):
-        for key in ("", "0", "5", "d", "q", "KEY_UP"):
+        for key in ("", "0", "5", "d", "q", "KEY_UP", "KEY_DOWN", "KEY_LEFT"):
             with self.subTest(key=key):
                 self.assertIsNone(_visual_mode_for_key(key))
 
