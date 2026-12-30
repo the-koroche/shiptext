@@ -99,3 +99,59 @@ def test_new_ships_keep_their_default_depth_after_resize():
     new_ship = animation.spawn({"x": 0, "shape": ">", "direction": "right", "lifetime": 4}, 180, 24)
     assert old_ship.depth == pytest.approx(0.75)
     assert new_ship.depth == pytest.approx(0.5)
+
+
+
+def test_width_increase_scales_depth_of_all_existing_ships():
+    animation = Animation(Config(spawn_rate=0, lifetime_min=2, lifetime_max=6))
+    right_ship = animation.spawn(
+        {"x": 0, "shape": ">", "direction": "right", "lifetime": 4}, 120, 24
+    )
+    left_ship = animation.spawn(
+        {"x": 60, "shape": "<", "direction": "left", "lifetime": 4}, 120, 24
+    )
+
+    animation.update(0.1, 120, 24)
+    animation.update(0.1, 180, 24)
+
+    assert right_ship.depth == pytest.approx(0.75)
+    assert left_ship.depth == pytest.approx(0.75)
+    assert right_ship.target_x == 180
+    assert left_ship.target_x == -1
+    assert left_ship.continuation_speed is None
+
+
+def test_disabling_resize_continuation_also_keeps_existing_depth():
+    animation = Animation(Config(
+        spawn_rate=0,
+        lifetime_min=2,
+        lifetime_max=6,
+        continue_after_resize=False,
+    ))
+    ship = animation.spawn(
+        {"x": 0, "shape": ">", "direction": "right", "lifetime": 4}, 120, 24
+    )
+    animation.update(0.1, 120, 24)
+    animation.update(0.1, 180, 24)
+
+    assert ship.depth == pytest.approx(0.5)
+
+
+def test_continued_ship_is_not_destroyed_at_original_lifetime():
+    animation = Animation(Config(spawn_rate=0, lifetime_min=0.1, lifetime_max=0.1))
+    ship = animation.spawn(
+        {"x": 0, "shape": ">", "direction": "right", "lifetime": 0.1, "target_x": 1},
+        1,
+        24,
+    )
+
+    assert animation.update(0.05, 1, 24) == []
+    animation.update(0.05, 2, 24)
+
+    assert ship in animation.ships
+    assert ship.age > ship.lifetime
+    assert animation.update(0.05, 2, 24) == []
+    destroyed = animation.update(0.05, 2, 24)
+
+    assert destroyed == [ship]
+    assert animation.ships == []
