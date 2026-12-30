@@ -150,6 +150,7 @@ class Ship:
     continuation_start_x: float | None = None
     continuation_start_age: float | None = None
     continuation_speed: float | None = None
+    depth: float = 0.0
 
     def __post_init__(self) -> None:
         if self.start_x is None:
@@ -218,6 +219,13 @@ class Animation:
     def _color(name: str) -> tuple[int, int, int]:
         return parse_color(name)
 
+    def _depth_for_lifetime(self, lifetime: float) -> float:
+        minimum = self.config.lifetime_min
+        maximum = self.config.lifetime_max
+        if maximum <= minimum:
+            return 0.0
+        return min(max((lifetime - minimum) / (maximum - minimum), 0.0), 1.0)
+
     def _fade_factors(self, lifetime: float) -> tuple[float, float]:
         if self.config.fade_type == "random":
             return random.random(), random.random()
@@ -274,9 +282,11 @@ class Animation:
         target_default = float(width if go_right else -shape_width)
         target_x = _number(values.get("target_x", target_default), "target_x", -MAX_COORDINATE, MAX_COORDINATE)
         fade_in_factor, fade_out_factor = self._fade_factors(lifetime)
-        return Ship(shape, x, y, lifetime, go_right, parse_color(values.get("color", self.config.color)),
+        ship = Ship(shape, x, y, lifetime, go_right, parse_color(values.get("color", self.config.color)),
                     alpha, 0.0, self._id(), x, target_x, easing_name, easing_type,
                     fade_in_factor, fade_out_factor)
+        ship.depth = self._depth_for_lifetime(lifetime)
+        return ship
 
     def spawn(self, values: dict, width: int, height: int) -> Ship:
         ship = self._make_ship(values, width, height)
@@ -360,9 +370,8 @@ class Animation:
             ship.x = ship.start_x + (ship.target_x - ship.start_x) * eased
             created.append(ship)
 
-        # Fill is a synthetic pre-populated scene, so draw farther ships first.
-        # Normal spawning keeps its existing insertion order and behavior.
-        created.sort(key=lambda ship: ship.lifetime, reverse=True)
+        # Draw farther ships first so nearer ships remain in the foreground.
+        created.sort(key=lambda ship: ship.depth, reverse=True)
         self.ships.extend(created)
         return created
 
@@ -438,9 +447,11 @@ class Animation:
     def _continue_ships_after_resize(self, old_width: int, new_width: int) -> None:
         if not self.config.continue_after_resize:
             return
+        depth_scale = new_width / old_width if old_width > 0 else 1.0
         for ship in self.ships:
             if not ship.go_right or ship.target_x != old_width:
                 continue
+            ship.depth = min(max(ship.depth * depth_scale, 0.0), 1.0)
             if ship.continuation_speed is None:
                 speed = ship.velocity
                 if speed <= 0.0:
@@ -481,11 +492,13 @@ class Animation:
         target = float(width if go_right else -shape_width)
         y = random.randrange(max(1, height - shape_height + 1))
         fade_in_factor, fade_out_factor = self._fade_factors(lifetime)
-        self.ships.append(Ship(shape, x, y, lifetime, go_right,
-                               self._color(self.config.color), alpha, 0.0, self._id(),
-                               x, target, self.config.easing, self.config.easing_type,
-                               fade_in_factor, fade_out_factor))
+        ship = Ship(shape, x, y, lifetime, go_right,
+                    self._color(self.config.color), alpha, 0.0, self._id(),
+                    x, target, self.config.easing, self.config.easing_type,
+                    fade_in_factor, fade_out_factor)
+        ship.depth = self._depth_for_lifetime(lifetime)
+        self.ships.append(ship)
 
     def visible_ships(self):
-        for ship in self.ships:
+        for ship in sorted(self.ships, key=lambda item: item.depth, reverse=True):
             yield ship, round(ship.x)
