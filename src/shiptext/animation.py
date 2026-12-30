@@ -286,15 +286,15 @@ class Animation:
         self.spawn_clock = 0.0
         self.elapsed = 0.0
         self._next_id = 1
-        if width <= 0 or height <= 0 or self.config.spawnrate <= 0:
+        if width <= 0 or height <= 0 or self.config.spawn_rate <= 0:
             return []
 
         # Recreate the normal spawn timeline, newest event first. Since no ship
         # can live longer than lifetime_max, older events cannot still be active.
-        event_count = min(math.ceil(self.config.spawnrate * self.config.lifetime_max), 4096)
+        event_count = min(math.ceil(self.config.spawn_rate * self.config.lifetime_max), 4096)
         created = []
         for event in range(event_count):
-            age = event / self.config.spawnrate
+            age = event / self.config.spawn_rate
             direction = self.config.direction
             if direction == "left":
                 go_right = False
@@ -384,9 +384,9 @@ class Animation:
     def update(self, dt: float, width: int, height: int) -> None:
         dt = min(max(dt, 0.0), 0.1)
         self.elapsed += dt
-        if self.config.spawnrate > 0 and width > 0 and height > 0:
+        if self.config.spawn_rate > 0 and width > 0 and height > 0:
             self.spawn_clock += dt
-            interval = 1.0 / self.config.spawnrate
+            interval = 1.0 / self.config.spawn_rate
             while self.spawn_clock >= interval:
                 self.spawn_clock -= interval
                 self._spawn(width, height)
