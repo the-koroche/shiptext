@@ -92,7 +92,7 @@ are supported where applicable. The background setting also accepts
 | `height` | `--height` | `"height"` | Viewport height. |
 | `fps` | `--fps` | `60` | Target frame rate; range 1–240. |
 | `clear_on_resize` | `--clear-on-resize` | `false` | Clear the terminal when its dimensions change. |
-| `visual_mode` | `--visual-mode` | `default` | Select what is rendered. Supported values: `default` and `depth`; additional modes may be added later. |
+| `visual_mode` | `--visual-mode` | `default` | Select the render mode: `default`, `depth`, `color`, or `fade`. |
 
 Viewport values may be numeric or expressions. Expressions support `+`,
 `-`, `*`, `/`, `//`, `%`, parentheses, and unary signs. Variables:
@@ -133,7 +133,7 @@ Normal keyboard shortcuts in `default` mode:
 
 - Q: quit.
 - P: toggle pause; Ctrl+S pauses and Ctrl+Q resumes.
-- D: switch between default and depth visual modes.
+- 1–4 (number row or numpad): select Default, Depth, Color, or Fade render mode.\n- D: switch between Default and Depth.
 - I: cycle diagnostic overlay levels.
 - R: restart with an empty scene.
 - F: reset and prefill the scene.
