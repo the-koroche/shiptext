@@ -31,10 +31,11 @@ class BackgroundColorTests(unittest.TestCase):
             path.write_text('[visual]\nbackground_color = "magenta"\n', encoding="utf-8")
             self.assertEqual(load_config(path).background_color, "magenta")
 
-    def test_runtime_background_color_and_alias(self):
+    def test_runtime_background_color(self):
         config = Config()
         self.assertEqual(config.with_settings({"visual.background_color": "cyan"}).background_color, "cyan")
-        self.assertEqual(config.with_settings({"visual.background_color": "red"}).background_color, "red")
+        with self.assertRaisesRegex(ValueError, "unknown or unqualified"):
+            config.with_settings({"background_color": "red"})
 
     def test_cli_background_color(self):
         with patch.object(sys, "argv", ["shiptext", "--background-color", "green"]):
