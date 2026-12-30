@@ -62,7 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("-f", "--fps", type=int, display_default=str(defaults.fps))
     add_argument("-s", "--spawn-rate", dest="spawn_rate", type=float,
                  help="automatic ship spawn rate per second",
-                 display_default=f"{defaults.spawnrate:g}")
+                 display_default=f"{defaults.spawn_rate:g}")
     add_argument("-l", "--lifetime", type=float, help="set lifetime range to VALUE-2 through VALUE+2",
                  display_default=f"{defaults.lifetime_min:g}–{defaults.lifetime_max:g} s")
     add_argument("-lm", "--lifetime-min", type=float, help="minimum ship lifetime in seconds",
@@ -123,7 +123,7 @@ def main() -> int:
             config.lifetime_min, config.lifetime_max = args.lifetime_min, args.lifetime_max
 
         mapping = {
-            "fps": "fps", "spawn_rate": "spawnrate", "direction": "direction",
+            "fps": "fps", "spawn_rate": "spawn_rate", "direction": "direction",
             "color": "color", "background_color": "background_color", "easing": "easing",
             "easing_type": "easing_type", "fade_in": "fade_in", "fade_out": "fade_out",
             "fade_type": "fade_type", "alpha_type": "alpha_type", "alpha_min": "alpha_min",
