@@ -32,10 +32,16 @@ python -m pip install --upgrade pip
 python -m pip install -e .
 ```
 
-On Windows, activate the virtual environment with:
+On Windows, use PowerShell:
 
 ```powershell
+git clone --depth 1 https://github.com/the-koroche/shiptext.git
+cd shiptext
+
+py -3 -m venv .venv
 .venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e .
 ```
 
 Then start shiptext:
