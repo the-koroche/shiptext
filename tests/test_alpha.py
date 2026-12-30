@@ -28,7 +28,7 @@ class AlphaTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.toml"
             path.write_text("[visual]\nbrightness_min = 0.3\n", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "unknown configuration"):
+            with self.assertRaisesRegex(ValueError, "unknown option"):
                 load_config(path)
 
     def test_runtime_settings_use_namespaced_keys(self):
