@@ -92,7 +92,7 @@ are supported where applicable. The background setting also accepts
 | `height` | `--height` | `"height"` | Viewport height. |
 | `fps` | `--fps` | `60` | Target frame rate; range 1–240. |
 | `clear_on_resize` | `--clear-on-resize` | `false` | Clear the terminal when its dimensions change. |
-| `visual_mode` | `--visual-mode` | `default` | Select the render mode: `default`, `depth`, `color`, or `fade`. |
+| `visual_mode` | `--visual-mode` | `normal` | Select one of six render modes: `normal`, `no-shape`, `depth`, `no-depth`, `color`, or `fade`. |
 
 Viewport values may be numeric or expressions. Expressions support `+`,
 `-`, `*`, `/`, `//`, `%`, parentheses, and unary signs. Variables:
@@ -152,6 +152,20 @@ belonging to one of the four persistent configuration namespaces.
 | `--help` | — | — | Show CLI help. |
 | `--version` | — | — | Show the version. |
 
+### Render modes
+
+- `normal`: ship glyphs with the configured opacity and edge-fade effects.
+- `no-shape`: colored blocks in place of glyphs; all Normal opacity and
+  edge-fade effects remain active.
+- `depth`: the existing depth visualization.
+- `no-depth`: ship glyphs with edge fading, but without lifetime-derived
+  depth opacity. Random opacity remains active when `alpha_type = "random"`.
+- `color`: solid blocks in each ship's original color, without opacity,
+  edge-fade, or depth effects.
+- `fade`: a full-viewport horizontal fade-in/fade-out combined with a
+  vertical depth gradient. The static gradient is cached and rebuilt when
+  viewport dimensions or any gradient input changes.
+
 ## TOML configuration
 
 A complete example using the canonical namespaced layout:
@@ -184,7 +198,7 @@ width = "width"
 height = "height"
 fps = 60
 clear_on_resize = false
-visual_mode = "default"
+visual_mode = "normal"
 
 [runtime]
 info = "off"
