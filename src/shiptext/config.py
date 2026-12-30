@@ -44,14 +44,6 @@ class Config:
     width: int | float | str = "width"
     height: int | float | str = "height"
 
-    @property
-    def spawn_rate(self) -> float:
-        return self.spawnrate
-
-    @spawn_rate.setter
-    def spawn_rate(self, value: float) -> None:
-        self.spawnrate = value
-
     def validate(self) -> None:
         for name in ("x", "y", "width", "height"):
             validate_expression(getattr(self, name), name)
@@ -76,8 +68,6 @@ class Config:
             self.direction = float(self.direction)
             if not math.isfinite(self.direction) or not 0 <= self.direction <= 1:
                 raise ValueError("numeric direction must be between 0 and 1")
-        if isinstance(self.info, bool):
-            self.info = "simple" if self.info else "off"
         if not isinstance(self.info, str) or self.info not in {"off", "simple", "detailed"}:
             raise ValueError("info must be off, simple, or detailed")
         if not isinstance(self.interactive, str) or self.interactive not in {"default", "screensaver", "block"}:
@@ -136,24 +126,6 @@ class Config:
             if not isinstance(key, str):
                 raise ValueError("setting names must be strings")
             field = PUBLIC_TO_INTERNAL.get(key)
-            if field is None and not strict:
-                legacy = {
-                    "spawnrate": "spawnrate", "spawn_rate": "spawnrate", "fps": "fps",
-                    "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max",
-                    "direction": "direction", "easing": "easing", "easing_type": "easing_type",
-                    "color": "color", "background_color": "background_color", "fade_in": "fade_in",
-                    "fade_out": "fade_out", "fade_type": "fade_type", "alpha_min": "alpha_min",
-                    "alpha_max": "alpha_max", "alpha_type": "alpha_type", "info": "info",
-                    "clear_on_resize": "clear_on_resize", "clearOnResize": "clear_on_resize",
-                    "x": "x", "y": "y", "width": "width", "height": "height",
-                    "w": "width", "h": "height", "W": "width", "H": "height",
-                    "r": "spawnrate", "lm": "lifetime_min", "lx": "lifetime_max",
-                    "d": "direction", "e": "easing", "et": "easing_type",
-                    "fi": "fade_in", "fo": "fade_out", "ft": "fade_type", "at": "alpha_type",
-                    "am": "alpha_min", "ax": "alpha_max", "c": "color", "bc": "background_color",
-                    "i": "info", "clearonresize": "clear_on_resize",
-                }
-                field = legacy.get(key.replace("-", "_"))
             if field is None:
                 raise ValueError(f"unknown or unqualified setting: {key}")
             if field in {"socket", "interactive"}:
@@ -171,16 +143,7 @@ class Config:
         try:
             field = PUBLIC_TO_INTERNAL.get(key)
             if field is None:
-                legacy = {
-                    "r": "simulation.spawn_rate", "lm": "simulation.lifetime_min",
-                    "lx": "simulation.lifetime_max", "d": "simulation.direction",
-                    "e": "simulation.easing", "et": "simulation.easing_type",
-                    "fi": "visual.fade_in", "fo": "visual.fade_out", "ft": "visual.fade_type",
-                    "at": "visual.alpha_type", "am": "visual.alpha_min", "ax": "visual.alpha_max",
-                    "c": "visual.color", "bc": "visual.background_color", "i": "runtime.info",
-                    "w": "render.width", "h": "render.height", "W": "render.width", "H": "render.height",
-                }
-                field = PUBLIC_TO_INTERNAL.get(legacy.get(key, ""))
+                return False
             if field is None or field in {"socket", "interactive"}:
                 return False
             current = getattr(self, field)
@@ -219,22 +182,7 @@ def _flatten_namespaced(data: dict) -> dict:
 def load_config(path: str | Path) -> Config:
     with Path(path).open("rb") as stream:
         data = tomllib.load(stream)
-    # Legacy flat and [shiptext] configurations remain readable for migration.
-    if "shiptext" in data:
-        options = data["shiptext"]
-        if not isinstance(options, dict):
-            raise ValueError("TOML [shiptext] must be a table")
-        allowed = set(Config.__dataclass_fields__)
-        unknown = set(options) - allowed
-        if unknown:
-            raise ValueError(f"unknown configuration option(s): {', '.join(sorted(unknown))}")
-        options = dict(options)
-    elif set(data).issubset(set(Config.__dataclass_fields__) | {"spawnrate"}):
-        options = dict(data)
-    else:
-        options = _flatten_namespaced(data)
-    if "spawn_rate" in options:
-        options["spawnrate"] = options.pop("spawn_rate")
+    options = _flatten_namespaced(data)
     if "lifetime_min" in options and "lifetime_max" not in options:
         options["lifetime_max"] = options["lifetime_min"] + 2.0
     elif "lifetime_max" in options and "lifetime_min" not in options:
