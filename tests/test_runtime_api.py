@@ -6,7 +6,7 @@ from shiptext.config import Config
 
 class RuntimeApiModelTests(unittest.TestCase):
     def test_custom_ship_uses_requested_position_and_properties(self):
-        animation = Animation(Config(spawnrate=0))
+        animation = Animation(Config(spawn_rate=0))
         ship = animation.spawn({
             "x": 12.5, "y": 4, "shape": "<==>", "direction": "right",
             "lifetime": 3, "color": [10, 20, 30], "alpha": 0.4,
@@ -41,9 +41,9 @@ class RuntimeApiModelTests(unittest.TestCase):
     def test_runtime_settings_are_validated_atomically(self):
         config = Config()
         with self.assertRaises(ValueError):
-            config.with_settings({"fps": 30, "brightness_min": 1.2})
+            config.with_settings({"render.fps": 30, "visual.brightness_min": 1.2})
         self.assertEqual(config.fps, 60)
-        changed = config.with_settings({"fps": 30, "fade-in": 0.2})
+        changed = config.with_settings({"render.fps": 30, "visual.fade_in": 0.2})
         self.assertEqual(changed.fps, 30)
         self.assertEqual(changed.fade_in, 0.2)
 
