@@ -202,7 +202,7 @@ x = 0
 y = 0
 width = "width"
 height = "height"
-visual_mode = "default"
+visual_mode = "normal"
 
 [runtime]
 socket = "/tmp/shiptext.sock"
