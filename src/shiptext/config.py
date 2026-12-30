@@ -9,7 +9,7 @@ from shiptext.colors import parse_color
 from shiptext.expressions import validate_expression
 
 NAMESPACES = {
-    "simulation": {"spawn_rate": "spawn_rate", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type"},
+    "simulation": {"spawn_rate": "spawn_rate", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type", "continue_after_resize": "continue_after_resize"},
     "visual": {"background_color": "background_color", "color": "color", "fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type", "alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type", "ships_path": "ships_path"},
     "render": {"x": "x", "y": "y", "width": "width", "height": "height", "fps": "fps", "clear_on_resize": "clear_on_resize", "visual_mode": "visual_mode"},
     "runtime": {"socket": "socket", "info": "info", "interactive": "interactive"},
@@ -29,6 +29,7 @@ class Config:
     ships_path: Path | None = None
     easing: str = "cubic"
     easing_type: str = "inout"
+    continue_after_resize: bool = True
     fade_in: float = 0.15
     fade_out: float = 0.15
     fade_type: str = "default"
@@ -77,6 +78,8 @@ class Config:
             raise ValueError("visual_mode must be default or depth")
         if not isinstance(self.clear_on_resize, bool):
             raise ValueError("clear_on_resize must be a boolean")
+        if not isinstance(self.continue_after_resize, bool):
+            raise ValueError("continue_after_resize must be a boolean")
         if not isinstance(self.socket, str):
             raise ValueError("socket must be a path string")
         if self.ships_path is not None and not isinstance(self.ships_path, Path):
@@ -131,7 +134,7 @@ class Config:
             field = PUBLIC_TO_INTERNAL.get(key)
             if field is None:
                 raise ValueError(f"unknown or unqualified setting: {key}")
-            if field in {"socket", "interactive", "ships_path"}:
+            if field in {"socket", "interactive", "ships_path", "continue_after_resize"}:
                 raise ValueError(f"{key} is a startup-only setting")
             normalized[field] = value
         if "lifetime_min" in normalized and "lifetime_max" not in normalized:
