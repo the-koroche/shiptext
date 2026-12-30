@@ -3,12 +3,11 @@
 This document describes shiptext's target configuration interface: startup CLI,
 TOML configuration, and the Unix-domain JSON control socket.
 
-> **Implementation status:** This is the target interface specification, not a
-> description of the current runtime. Current main still uses the legacy flat
-> configuration and socket setting names, `--spawnrate`, `--depth`, and the
-> separate `--block` / `--screensaver` flags. The namespaced TOML layout,
-> canonical CLI names, `visual_mode`, the new `info` levels, and
-> `interactive` are not implemented yet.
+> **Implementation status:** The namespaced TOML layout, canonical CLI options,
+> fully qualified socket setting keys, `visual_mode`, diagnostic levels, and
+> `interactive` modes are implemented on the
+> `feature/namespaced-configuration` branch. Only the canonical namespaced
+> TOML layout and current CLI options are accepted.
 
 ## Naming conventions
 
@@ -56,11 +55,12 @@ that the setting has no planned CLI option yet.
 | `direction` | `--direction` | `1.0` | Probability that a spawned ship travels right: 0 means all left, 1 means all right, and 0.5 means an even mix. |
 | `easing` | `--easing` | `cubic` | Movement curve: `linear`, `quad`, `cubic`, `exponential` (or `exp`), or `sine` (or `sin`). |
 | `easing_type` | `--easing-type` | `inout` | Curve direction: `in`, `out`, or `inout` (also `in-out`). |
+| `continue_after_resize` | — | `true` | Continue existing right-moving ships to the new edge at their current speed and scale all existing ships' depth proportionally when the viewport width increases. TOML-only; disabling it preserves the previous resize behavior. |
 
-Lifetime values must be positive and cannot exceed 86400 seconds. The minimum
-must not exceed the maximum. The CLI convenience option `--lifetime VALUE`
-sets a range from VALUE−2 through VALUE+2 seconds and is mutually exclusive
-with explicit lifetime bounds.
+Lifetime values must be positive and cannot exceed 86400 seconds. If the
+minimum exceeds the maximum, it is clamped to the maximum. The CLI convenience
+option `--lifetime VALUE` sets a range from VALUE−2 through VALUE+2 seconds
+and is mutually exclusive with explicit lifetime bounds.
 
 ### `[visual]`
 
@@ -74,6 +74,7 @@ with explicit lifetime bounds.
 | `alpha_min` | `--alpha-min` | `0.2` | Minimum ship opacity; range 0–1. |
 | `alpha_max` | `--alpha-max` | `1.0` | Maximum ship opacity; range 0–1. |
 | `alpha_type` | `--alpha-type` | `distance` | Opacity behavior: derive opacity from lifetime/depth (`distance`) or randomize it (`random`). |
+| `ships_path` | — | built-in shapes | Optional JSON file containing custom left/right ship shapes. Relative paths are resolved from the TOML file directory. Startup-only; `--ships-file` overrides it. |
 
 Color-valued settings accept ANSI names (including bright variants), `#RGB`,
 `#RRGGBB`, `rgb(R,G,B)`, `ansi256(N)`, or `color256(N)`. N ranges from
@@ -163,6 +164,7 @@ lifetime_max = 5.0
 direction = 1.0
 easing = "cubic"
 easing_type = "inout"
+continue_after_resize = true
 
 [visual]
 background_color = "default"
@@ -173,6 +175,7 @@ fade_type = "default"
 alpha_min = 0.2
 alpha_max = 1.0
 alpha_type = "distance"
+ships_path = "./ships.json"
 
 [render]
 x = 0
@@ -348,9 +351,11 @@ are retained. Changing lifetime recalculates per-ship fade factors.
 
 ## Custom ship-shape JSON
 
-The separate file passed to `--ships-file` is JSON, not TOML. It must contain
-exactly two arrays, `left` and `right`. At least one array must be
-non-empty.
+The file selected by `visual.ships_path` or `--ships-file` is JSON, not TOML.
+It must contain exactly two arrays, `left` and `right`. At least one array must
+be non-empty. Each shape may be written either as a string (where literal `\\n`
+sequences represent line breaks) or as an array of strings, one per line.
+`--ships-file` takes precedence over `visual.ships_path`.
 
 ```json
 {
@@ -359,24 +364,17 @@ non-empty.
 }
 ```
 
-Each shape must contain 1–128 printable characters (newlines are allowed);
-each line is limited to 128 characters. Each direction accepts at most
-256 shapes.
+The equivalent explicit-line representation is:
 
-## Compatibility and migration
-
-The target interface uses consistent names across all entry points:
-
-```text
-CLI:    --lifetime-min 2
-TOML:   [simulation] lifetime_min = 2
-Socket: {"command":"set","settings":{"simulation.lifetime_min":2}}
+```json
+{
+  "left": ["<==", ["<==\\", "<==/"]],
+  "right": ["==>", ["\\\\==>", "/==>"]]
+}
 ```
 
-The old `--spawnrate` / `spawnrate` spelling is replaced by
-`--spawn-rate` / `spawn_rate`, with socket key
-`simulation.spawn_rate`. The old `--depth` flag is represented by
-`--visual-mode depth`. The old `--block` and `--screensaver` flags are
-represented by `--interactive block` and `--interactive screensaver`.
-A compatibility alias may be retained temporarily during implementation,
-but all new examples and integrations must use the canonical spelling.
+Each shape must contain 1–128 printable characters (newlines are allowed);
+each line is limited to 128 characters. Each direction accepts at most
+256 shapes. Both representations are normalized to newline-separated strings
+before rendering.
+

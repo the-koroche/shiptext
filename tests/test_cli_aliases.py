@@ -16,7 +16,7 @@ class CliAliasTests(unittest.TestCase):
         ])
         self.assertEqual(args.ships_file, "ships.json")
         self.assertEqual(args.fps, 30)
-        self.assertEqual(args.spawnrate, 5.0)
+        self.assertEqual(args.spawn_rate, 5.0)
         self.assertEqual(args.lifetime, 4.0)
         self.assertEqual(args.direction, 0.5)
         self.assertEqual(args.color, "cyan")
@@ -24,7 +24,7 @@ class CliAliasTests(unittest.TestCase):
 
     def test_socket_short_alias_does_not_conflict_with_spawnrate(self):
         args = build_parser().parse_args(["-s", "5", "-S", "/tmp/shiptext.sock"])
-        self.assertEqual(args.spawnrate, 5.0)
+        self.assertEqual(args.spawn_rate, 5.0)
         self.assertEqual(args.socket, "/tmp/shiptext.sock")
 
 

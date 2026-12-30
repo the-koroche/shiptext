@@ -21,7 +21,7 @@ class ViewportExpressionTests(unittest.TestCase):
         config.validate()
         self.assertTrue(config.clear_on_resize)
 
-        updated = Config().with_settings({"clearOnResize": True})
+        updated = Config().with_settings({"render.clear_on_resize": True})
         self.assertTrue(updated.clear_on_resize)
 
         with self.assertRaisesRegex(ValueError, "clear_on_resize must be a boolean"):
@@ -74,14 +74,14 @@ class ViewportExpressionTests(unittest.TestCase):
 
     def test_config_accepts_expression_settings_atomically(self):
         config = Config()
-        updated = config.with_settings({"width": "width-10", "height": "(height+10)/2"})
+        updated = config.with_settings({"render.width": "width-10", "render.height": "(height+10)/2"})
         self.assertEqual(updated.width, "width-10")
         self.assertEqual(updated.height, "(height+10)/2")
 
-        updated = config.with_settings({"x": 5, "y": 5, "w": "width-10", "h": "rheight-y"})
+        updated = config.with_settings({"render.x": 5, "render.y": 5, "render.width": "width-10", "render.height": "rheight-y"})
         self.assertEqual(_resolve_viewport(updated, 120, 40), (5, 5, 105, 35))
         with self.assertRaises(ValueError):
-            config.with_settings({"width": "width/0", "fps": 30})
+            config.with_settings({"render.width": "width/0", "render.fps": 30})
         self.assertEqual(config.fps, 60)
 
 

@@ -6,7 +6,7 @@ from shiptext.config import Config
 
 class RuntimeApiModelTests(unittest.TestCase):
     def test_custom_ship_uses_requested_position_and_properties(self):
-        animation = Animation(Config(spawnrate=0))
+        animation = Animation(Config(spawn_rate=0))
         ship = animation.spawn({
             "x": 12.5, "y": 4, "shape": "<==>", "direction": "right",
             "lifetime": 3, "color": [10, 20, 30], "alpha": 0.4,
@@ -21,7 +21,7 @@ class RuntimeApiModelTests(unittest.TestCase):
         self.assertAlmostEqual(ship.x, 12.5 + (80 - 12.5) * (0.1 / 3))
 
     def test_spawn_many_is_atomic(self):
-        animation = Animation(Config(spawnrate=0))
+        animation = Animation(Config(spawn_rate=0))
         with self.assertRaises(ValueError):
             animation.spawn_many([{"x": 0, "y": 0}, {"x": 0, "y": 0, "brightness": 2}], 80, 24)
         self.assertEqual(animation.ships, [])
@@ -29,7 +29,7 @@ class RuntimeApiModelTests(unittest.TestCase):
         self.assertEqual(first.id, "ship-1")
 
     def test_update_and_remove_ship(self):
-        animation = Animation(Config(spawnrate=0))
+        animation = Animation(Config(spawn_rate=0))
         ship = animation.spawn({"x": 1, "y": 2, "shape": ">"}, 80, 24)
         updated = animation.update_ship(ship.id, {"x": 20, "y": 5, "alpha": 0.3}, 80, 24)
         self.assertEqual(updated.x, 20)
@@ -38,12 +38,36 @@ class RuntimeApiModelTests(unittest.TestCase):
         animation.remove_ship(ship.id)
         self.assertEqual(animation.ships, [])
 
+    def test_metadata_update_preserves_resize_continuation_and_depth(self):
+        animation = Animation(Config(
+            spawn_rate=0,
+            lifetime_min=2,
+            lifetime_max=6,
+        ))
+        ship = animation.spawn({
+            "x": 0, "y": 2, "shape": ">", "direction": "right", "lifetime": 4,
+        }, 120, 24)
+        animation.update(0.1, 120, 24)
+        animation.update(0.1, 180, 24)
+        continuation = ship.continuation_speed
+        depth = ship.depth
+        position = ship.x
+
+        updated = animation.update_ship(ship.id, {"alpha": 0.4, "y": 3}, 180, 24)
+
+        self.assertEqual(updated.alpha, 0.4)
+        self.assertEqual(updated.y, 3)
+        self.assertEqual(updated.x, position)
+        self.assertEqual(updated.depth, depth)
+        self.assertEqual(updated.continuation_speed, continuation)
+        self.assertEqual(updated.target_x, 180)
+
     def test_runtime_settings_are_validated_atomically(self):
         config = Config()
         with self.assertRaises(ValueError):
-            config.with_settings({"fps": 30, "brightness_min": 1.2})
+            config.with_settings({"render.fps": 30, "visual.brightness_min": 1.2})
         self.assertEqual(config.fps, 60)
-        changed = config.with_settings({"fps": 30, "fade-in": 0.2})
+        changed = config.with_settings({"render.fps": 30, "visual.fade_in": 0.2})
         self.assertEqual(changed.fps, 30)
         self.assertEqual(changed.fade_in, 0.2)
 
@@ -60,7 +84,7 @@ class RuntimeApiModelTests(unittest.TestCase):
             def send_error(self, request_id, code, message):
                 self.responses.append((request_id, "error", None, {"code": code, "message": message}))
 
-        config = Config(spawnrate=0)
+        config = Config(spawn_rate=0)
         animation = Animation(config)
         control = FakeControl()
         state = {"paused": False, "stop": False}

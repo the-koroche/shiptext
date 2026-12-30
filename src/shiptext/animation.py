@@ -44,13 +44,25 @@ def load_ship_shapes(path: str | Path) -> tuple[tuple[str, ...], tuple[str, ...]
             raise ValueError(f'"{direction}" must be an array')
         if len(shapes) > MAX_BATCH:
             raise ValueError(f'"{direction}" accepts at most {MAX_BATCH} shapes')
+        normalized = []
         for index, shape in enumerate(shapes):
-            if (not isinstance(shape, str) or not shape or len(shape) > MAX_SHAPE_LENGTH
+            if isinstance(shape, str):
+                shape = shape.replace("\\n", "\n")
+            elif isinstance(shape, list):
+                if not shape or any(not isinstance(line, str) for line in shape):
+                    raise ValueError(f'"{direction}[{index}]" must be a non-empty array of strings')
+                if any("\n" in line or "\r" in line for line in shape):
+                    raise ValueError(f'"{direction}[{index}]" array entries must each represent one line')
+                shape = "\n".join(shape)
+            else:
+                raise ValueError(f'"{direction}[{index}]" must be a string or an array of strings')
+            if (not shape or len(shape) > MAX_SHAPE_LENGTH
                     or any(ord(char) < 32 and char != "\n" for char in shape)):
                 raise ValueError(f'"{direction}[{index}]" must contain 1 to {MAX_SHAPE_LENGTH} printable characters (newlines allowed)')
             if any(len(line) > MAX_SHAPE_LENGTH for line in shape.split("\n")):
                 raise ValueError(f'"{direction}[{index}]" has a line longer than {MAX_SHAPE_LENGTH} characters')
-        result[direction] = tuple(shapes)
+            normalized.append(shape)
+        result[direction] = tuple(normalized)
     if not result["left"] and not result["right"]:
         raise ValueError('at least one of "left" or "right" must contain a ship shape')
     return result["left"], result["right"]
@@ -134,6 +146,11 @@ class Ship:
     easing_type: str = "inout"
     fade_in_factor: float = 1.0
     fade_out_factor: float = 1.0
+    velocity: float = 0.0
+    continuation_start_x: float | None = None
+    continuation_start_age: float | None = None
+    continuation_speed: float | None = None
+    depth: float = 0.0
 
     def __post_init__(self) -> None:
         if self.start_x is None:
@@ -190,6 +207,7 @@ class Animation:
         self.spawn_clock = 0.0
         self.elapsed = 0.0
         self._next_id = 1
+        self._last_width: int | None = None
 
 
     def _id(self) -> str:
@@ -200,6 +218,13 @@ class Animation:
     @staticmethod
     def _color(name: str) -> tuple[int, int, int]:
         return parse_color(name)
+
+    def _depth_for_lifetime(self, lifetime: float) -> float:
+        minimum = self.config.lifetime_min
+        maximum = self.config.lifetime_max
+        if maximum <= minimum:
+            return 0.0
+        return min(max((lifetime - minimum) / (maximum - minimum), 0.0), 1.0)
 
     def _fade_factors(self, lifetime: float) -> tuple[float, float]:
         if self.config.fade_type == "random":
@@ -257,9 +282,11 @@ class Animation:
         target_default = float(width if go_right else -shape_width)
         target_x = _number(values.get("target_x", target_default), "target_x", -MAX_COORDINATE, MAX_COORDINATE)
         fade_in_factor, fade_out_factor = self._fade_factors(lifetime)
-        return Ship(shape, x, y, lifetime, go_right, parse_color(values.get("color", self.config.color)),
+        ship = Ship(shape, x, y, lifetime, go_right, parse_color(values.get("color", self.config.color)),
                     alpha, 0.0, self._id(), x, target_x, easing_name, easing_type,
                     fade_in_factor, fade_out_factor)
+        ship.depth = self._depth_for_lifetime(lifetime)
+        return ship
 
     def spawn(self, values: dict, width: int, height: int) -> Ship:
         ship = self._make_ship(values, width, height)
@@ -286,15 +313,16 @@ class Animation:
         self.spawn_clock = 0.0
         self.elapsed = 0.0
         self._next_id = 1
-        if width <= 0 or height <= 0 or self.config.spawnrate <= 0:
+        self._last_width = width
+        if width <= 0 or height <= 0 or self.config.spawn_rate <= 0:
             return []
 
         # Recreate the normal spawn timeline, newest event first. Since no ship
         # can live longer than lifetime_max, older events cannot still be active.
-        event_count = min(math.ceil(self.config.spawnrate * self.config.lifetime_max), 4096)
+        event_count = min(math.ceil(self.config.spawn_rate * self.config.lifetime_max), 4096)
         created = []
         for event in range(event_count):
-            age = event / self.config.spawnrate
+            age = event / self.config.spawn_rate
             direction = self.config.direction
             if direction == "left":
                 go_right = False
@@ -342,9 +370,8 @@ class Animation:
             ship.x = ship.start_x + (ship.target_x - ship.start_x) * eased
             created.append(ship)
 
-        # Fill is a synthetic pre-populated scene, so draw farther ships first.
-        # Normal spawning keeps its existing insertion order and behavior.
-        created.sort(key=lambda ship: ship.lifetime, reverse=True)
+        # Draw farther ships first so nearer ships remain in the foreground.
+        created.sort(key=lambda ship: ship.depth, reverse=True)
         self.ships.extend(created)
         return created
 
@@ -374,28 +401,79 @@ class Animation:
         if "lifetime" not in changes:
             replacement.fade_in_factor = ship.fade_in_factor
             replacement.fade_out_factor = ship.fade_out_factor
+            replacement.depth = ship.depth
         replacement.age = 0.0 if "x" in changes else ship.age
         if "x" not in changes:
             replacement.x = ship.x
             replacement.start_x = ship.start_x
+        motion_fields = {"x", "direction", "lifetime", "easing", "easing_type", "target_x"}
+        if not motion_fields.intersection(changes):
+            replacement.velocity = ship.velocity
+            replacement.continuation_start_x = ship.continuation_start_x
+            replacement.continuation_start_age = ship.continuation_start_age
+            replacement.continuation_speed = ship.continuation_speed
         self.ships[self.ships.index(ship)] = replacement
         return replacement
 
-    def update(self, dt: float, width: int, height: int) -> None:
+    def update(self, dt: float, width: int, height: int) -> list[Ship]:
         dt = min(max(dt, 0.0), 0.1)
         self.elapsed += dt
-        if self.config.spawnrate > 0 and width > 0 and height > 0:
+        if self._last_width is not None and width > self._last_width:
+            self._continue_ships_after_resize(self._last_width, width)
+        self._last_width = width
+        if self.config.spawn_rate > 0 and width > 0 and height > 0:
             self.spawn_clock += dt
-            interval = 1.0 / self.config.spawnrate
+            interval = 1.0 / self.config.spawn_rate
             while self.spawn_clock >= interval:
                 self.spawn_clock -= interval
                 self._spawn(width, height)
         for ship in self.ships:
+            previous_x = ship.x
             ship.age += dt
-            progress = min(ship.age / ship.lifetime, 1.0)
-            eased = ease(progress, ship.easing, ship.easing_type)
-            ship.x = ship.start_x + (ship.target_x - ship.start_x) * eased
-        self.ships = [ship for ship in self.ships if ship.age < ship.lifetime]
+            if ship.continuation_speed is not None:
+                ship.x = ship.continuation_start_x + ship.continuation_speed * (
+                    ship.age - ship.continuation_start_age
+                )
+            else:
+                progress = min(ship.age / ship.lifetime, 1.0)
+                eased = ease(progress, ship.easing, ship.easing_type)
+                ship.x = ship.start_x + (ship.target_x - ship.start_x) * eased
+                if dt > 0.0:
+                    ship.velocity = (ship.x - previous_x) / dt
+        survivors = []
+        destroyed = []
+        for ship in self.ships:
+            if ship.continuation_speed is not None:
+                alive = ship.x < ship.target_x if ship.go_right else ship.x > ship.target_x
+            else:
+                alive = ship.age < ship.lifetime
+            (survivors if alive else destroyed).append(ship)
+        self.ships = survivors
+        return destroyed
+
+    def _continue_ships_after_resize(self, old_width: int, new_width: int) -> None:
+        if not self.config.continue_after_resize:
+            return
+        depth_scale = new_width / old_width if old_width > 0 else 1.0
+        for ship in self.ships:
+            if old_width > 0:
+                ship.depth = min(max(ship.depth * depth_scale, 0.0), 1.0)
+            if not ship.go_right:
+                continue
+            if ship.continuation_speed is None:
+                if ship.target_x != old_width:
+                    continue
+                speed = ship.velocity
+
+                if speed <= 0.0:
+                    distance = ship.target_x - ship.start_x
+                    speed = distance / ship.lifetime
+                ship.continuation_start_x = ship.x
+                ship.continuation_start_age = ship.age
+                ship.continuation_speed = speed
+            elif ship.target_x >= new_width:
+                continue
+            ship.target_x = float(new_width)
 
     def _spawn(self, width: int, height: int) -> None:
         lifetime = random.uniform(self.config.lifetime_min, self.config.lifetime_max)
@@ -427,11 +505,13 @@ class Animation:
         target = float(width if go_right else -shape_width)
         y = random.randrange(max(1, height - shape_height + 1))
         fade_in_factor, fade_out_factor = self._fade_factors(lifetime)
-        self.ships.append(Ship(shape, x, y, lifetime, go_right,
-                               self._color(self.config.color), alpha, 0.0, self._id(),
-                               x, target, self.config.easing, self.config.easing_type,
-                               fade_in_factor, fade_out_factor))
+        ship = Ship(shape, x, y, lifetime, go_right,
+                    self._color(self.config.color), alpha, 0.0, self._id(),
+                    x, target, self.config.easing, self.config.easing_type,
+                    fade_in_factor, fade_out_factor)
+        ship.depth = self._depth_for_lifetime(lifetime)
+        self.ships.append(ship)
 
     def visible_ships(self):
-        for ship in self.ships:
+        for ship in sorted(self.ships, key=lambda item: item.depth, reverse=True):
             yield ship, round(ship.x)

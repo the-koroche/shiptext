@@ -12,6 +12,9 @@ license = "MIT"
 license-files = ["LICENSE"]
 dependencies = ["blessed>=1.26.0"]
 
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
 [project.scripts]
 shiptext = "shiptext.__main__:main"
 

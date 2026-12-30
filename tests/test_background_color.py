@@ -28,13 +28,14 @@ class BackgroundColorTests(unittest.TestCase):
     def test_toml_background_color(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.toml"
-            path.write_text('[shiptext]\nbackground_color = "magenta"\n', encoding="utf-8")
+            path.write_text('[visual]\nbackground_color = "magenta"\n', encoding="utf-8")
             self.assertEqual(load_config(path).background_color, "magenta")
 
-    def test_runtime_background_color_and_alias(self):
+    def test_runtime_background_color(self):
         config = Config()
-        self.assertEqual(config.with_settings({"background_color": "cyan"}).background_color, "cyan")
-        self.assertEqual(config.with_settings({"bc": "red"}).background_color, "red")
+        self.assertEqual(config.with_settings({"visual.background_color": "cyan"}).background_color, "cyan")
+        with self.assertRaisesRegex(ValueError, "unknown or unqualified"):
+            config.with_settings({"background_color": "red"})
 
     def test_cli_background_color(self):
         with patch.object(sys, "argv", ["shiptext", "--background-color", "green"]):

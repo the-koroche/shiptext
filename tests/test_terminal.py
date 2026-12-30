@@ -33,6 +33,40 @@ class DrawTests(unittest.TestCase):
         flush.assert_called_once_with()
 
 
+
+    def test_detailed_info_is_rendered_as_seven_rows(self):
+        term = Mock()
+        term.move_xy.side_effect = lambda x, y: f"<{x},{y}>"
+        term.normal = ""
+        term.does_styling = False
+        animation = Mock()
+        animation.visible_ships.return_value = []
+        animation.ships = [object(), object()]
+        config = Mock()
+        config.info = "detailed"
+        config.visual_mode = "default"
+
+        with patch("shiptext.terminal.sys.stdout.write") as write, \
+             patch("shiptext.terminal.sys.stdout.flush"):
+            _draw(term, animation, config, 60.0, 100, 30, diagnostics={
+                "low_fps": 42.0, "frametime_ms": 16.67, "destroyed_10s": 7,
+            })
+
+        output = write.call_args.args[0]
+        expected = [
+            f"shiptext ({terminal_module.__version__})",
+            "100x30 (3000)",
+            "FPS: 60",
+            "FPS 1% low: 42",
+            "Frame time: 16.67 ms",
+            "Ships count: 2",
+            "Ships destroyed: 7/10s",
+        ]
+        for row, label in enumerate(expected):
+            with self.subTest(row=row):
+                self.assertIn(f"<0,{row}>{label}", output)
+
+
 class QuitKeyTests(unittest.TestCase):
     def test_english_quit_keys(self):
         self.assertTrue(_is_quit_key("q"))

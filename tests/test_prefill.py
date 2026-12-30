@@ -10,7 +10,7 @@ from shiptext.terminal import _is_fill_key
 
 class AnimationPrefillTests(unittest.TestCase):
     def test_fill_replaces_scene_with_ships_at_different_lifecycle_stages(self):
-        config = Config(spawnrate=10, lifetime_min=2, lifetime_max=5,
+        config = Config(spawn_rate=10, lifetime_min=2, lifetime_max=5,
                         direction=0.5, alpha_min=0.2, alpha_max=1.0)
         animation = Animation(config)
         animation.spawn({"x": 1, "y": 1}, 40, 12)
@@ -34,23 +34,23 @@ class AnimationPrefillTests(unittest.TestCase):
         self.assertEqual([ship.lifetime for ship in ships],
                          sorted((ship.lifetime for ship in ships), reverse=True))
 
-    def test_fill_respects_spawnrate_times_maximum_lifetime(self):
-        config = Config(spawnrate=110, lifetime_min=5, lifetime_max=5)
+    def test_fill_respects_spawn_rate_times_maximum_lifetime(self):
+        config = Config(spawn_rate=110, lifetime_min=5, lifetime_max=5)
         animation = Animation(config)
 
         ships = animation.fill(160, 40)
 
         self.assertEqual(len(ships), 550)
-        self.assertLessEqual(len(ships), config.spawnrate * config.lifetime_max)
+        self.assertLessEqual(len(ships), config.spawn_rate * config.lifetime_max)
 
-    def test_fill_with_zero_spawnrate_clears_existing_ships(self):
-        animation = Animation(Config(spawnrate=0))
+    def test_fill_with_zero_spawn_rate_clears_existing_ships(self):
+        animation = Animation(Config(spawn_rate=0))
         animation.spawn({}, 20, 5)
         self.assertEqual(animation.fill(20, 5), [])
         self.assertEqual(animation.ships, [])
 
     def test_fill_handles_empty_viewport_and_clears_existing_ships(self):
-        animation = Animation(Config(spawnrate=0))
+        animation = Animation(Config(spawn_rate=0))
         animation.spawn({}, 20, 5)
         self.assertEqual(animation.fill(0, 5), [])
         self.assertEqual(animation.ships, [])

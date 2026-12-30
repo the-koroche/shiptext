@@ -18,10 +18,10 @@ class LifetimeRangeTests(unittest.TestCase):
     def test_toml_infers_missing_bound(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.toml"
-            path.write_text("[shiptext]\nlifetime_min = 4\n", encoding="utf-8")
+            path.write_text("[simulation]\nlifetime_min = 4\n", encoding="utf-8")
             config = load_config(path)
             self.assertEqual((config.lifetime_min, config.lifetime_max), (4.0, 6.0))
-            path.write_text("[shiptext]\nlifetime_max = 8\n", encoding="utf-8")
+            path.write_text("[simulation]\nlifetime_max = 8\n", encoding="utf-8")
             config = load_config(path)
             self.assertEqual((config.lifetime_min, config.lifetime_max), (6.0, 8.0))
 
@@ -36,7 +36,7 @@ class LifetimeRangeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "greater than zero"):
                     Config(lifetime_min=minimum, lifetime_max=maximum).validate()
 
-    def test_legacy_cli_option_conflicts_with_range_options(self):
+    def test_lifetime_cli_option_conflicts_with_range_options(self):
         with patch.object(sys, "argv", ["shiptext", "--lifetime", "5", "-lm", "2"]):
             with self.assertRaises(SystemExit):
                 main()
@@ -58,13 +58,13 @@ class LifetimeRangeTests(unittest.TestCase):
 
     def test_runtime_single_bound_infers_other_bound(self):
         config = Config()
-        changed = config.with_settings({"lifetime_min": 7})
+        changed = config.with_settings({"simulation.lifetime_min": 7})
         self.assertEqual((changed.lifetime_min, changed.lifetime_max), (7.0, 9.0))
-        changed = config.with_settings({"lifetime_max": 9})
+        changed = config.with_settings({"simulation.lifetime_max": 9})
         self.assertEqual((changed.lifetime_min, changed.lifetime_max), (7.0, 9.0))
 
     def test_each_spawn_gets_a_random_lifetime_in_range(self):
-        config = Config(spawnrate=0, lifetime_min=3, lifetime_max=7)
+        config = Config(spawn_rate=0, lifetime_min=3, lifetime_max=7)
         animation = Animation(config)
         with patch("shiptext.animation.random.uniform", side_effect=[3.5, 6.5]):
             first = animation.spawn({}, 80, 24)
