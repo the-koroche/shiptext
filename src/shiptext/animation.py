@@ -471,6 +471,8 @@ class Animation:
                 ship.continuation_start_x = ship.x
                 ship.continuation_start_age = ship.age
                 ship.continuation_speed = speed
+            elif ship.target_x >= new_width:
+                continue
             ship.target_x = float(new_width)
 
     def _spawn(self, width: int, height: int) -> None:
