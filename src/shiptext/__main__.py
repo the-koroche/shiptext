@@ -109,8 +109,9 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
     try:
-        ship_shapes = load_ship_shapes(args.ships_file) if args.ships_file else None
         config = load_config(args.config) if args.config else Config()
+        ships_path = Path(args.ships_file).expanduser() if args.ships_file else config.ships_path
+        ship_shapes = load_ship_shapes(ships_path) if ships_path is not None else None
         if args.lifetime is not None and (args.lifetime_min is not None or args.lifetime_max is not None):
             parser.error("--lifetime cannot be combined with --lifetime-min or --lifetime-max")
         if args.lifetime is not None:
