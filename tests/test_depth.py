@@ -46,7 +46,7 @@ class DepthModeTests(unittest.TestCase):
 
     def test_depth_render_uses_only_background_color_and_ship_shape_size(self):
         config = Config(lifetime_min=2.0, lifetime_max=5.0, fade_in=1.0, fade_out=1.0,
-                        alpha_min=0.0, alpha_max=0.0, alpha_type="random", info=True)
+                        alpha_min=0.0, alpha_max=0.0, alpha_type="random", info="simple")
         animation = Animation(config)
         animation.spawn({"shape": "###\n##", "x": 1, "y": 0, "lifetime": 3.5}, 20, 3)
         output = io.StringIO()
