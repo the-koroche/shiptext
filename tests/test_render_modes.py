@@ -25,6 +25,13 @@ class FakeTerminal:
 
 
 class RenderModeTests(unittest.TestCase):
+    def test_configuration_accepts_all_render_modes(self):
+        for mode in ("default", "depth", "color", "fade"):
+            with self.subTest(mode=mode):
+                config = Config(visual_mode=mode)
+                config.validate()
+                self.assertEqual(config.visual_mode, mode)
+
     def test_numeric_keys_select_all_render_modes(self):
         expected = {
             "1": "default",
@@ -53,7 +60,7 @@ class RenderModeTests(unittest.TestCase):
                 self.assertIsNone(_visual_mode_for_key(key))
 
     def test_color_mode_renders_ship_cells_as_color_blocks(self):
-        config = Config(color="red", visual_mode="color", fade_in=0.0, fade_out=0.0)
+        config = Config(color="red", visual_mode="color", fade_in=0.0, fade_out=0.0, alpha_min=1.0, alpha_max=1.0)
         animation = Animation(config)
         animation.spawn({"shape": "AB", "x": 1, "y": 0, "lifetime": 3.0}, 10, 2)
         output = io.StringIO()
