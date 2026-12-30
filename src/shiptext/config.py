@@ -29,7 +29,7 @@ class Config:
     ships_path: Path | None = None
     easing: str = "cubic"
     easing_type: str = "inout"
-    continue_after_resize: bool = True
+    continue_after_resize: bool = False
     fade_in: float = 0.15
     fade_out: float = 0.15
     fade_type: str = "default"
