@@ -234,7 +234,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         for ship, x in animation.visible_ships():
             if depth:
                 depth_rgb = _depth_rgb(ship.depth)
-                for row_offset, line in enumerate(ship.shape.split("\\n")):
+                for row_offset, line in enumerate(ship.shape.split("\n")):
                     row_index = ship.y + row_offset
                     if 0 <= row_index < height:
                         for column_offset, _ in enumerate(line):
@@ -244,7 +244,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 continue
             rgb = ship.rendered_color(width, config, blend_rgb)
             bold = bool(sum(rgb) > 128)
-            for row_offset, line in enumerate(ship.shape.split("\\n")):
+            for row_offset, line in enumerate(ship.shape.split("\n")):
                 row_index = ship.y + row_offset
                 if 0 <= row_index < height:
                     for column_offset, char in enumerate(line):
