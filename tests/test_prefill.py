@@ -10,7 +10,7 @@ from shiptext.terminal import _is_fill_key
 
 class AnimationPrefillTests(unittest.TestCase):
     def test_fill_replaces_scene_with_ships_at_different_lifecycle_stages(self):
-        config = Config(spawnrate=10, lifetime_min=2, lifetime_max=5,
+        config = Config(spawn_rate=10, lifetime_min=2, lifetime_max=5,
                         direction=0.5, alpha_min=0.2, alpha_max=1.0)
         animation = Animation(config)
         animation.spawn({"x": 1, "y": 1}, 40, 12)
