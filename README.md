@@ -52,6 +52,8 @@ Short aliases are available: `-sf` (`--ships-file`), `-f` (`--fps`), `-s` (`--sp
 
 ## Terminal resize
 
+When the terminal width increases, existing right-moving ships can continue toward the new right edge at their current speed instead of stopping at the previous edge. This is enabled by default; set `simulation.continue_after_resize = false` in TOML to keep the previous behavior. The option is TOML-only and cannot be changed through the runtime control socket.
+
 Use `--clear-on-resize [on|off]` to control whether the terminal is cleared whenever its dimensions change. Omitting the value means `on`; the default is `off`. The setting is also available as `clear_on_resize = true` in TOML or `render.clear_on_resize: true` through the JSON control socket `set` command. The screen is cleared only when a resize is detected, not on every frame.
 
 ## Render viewport
@@ -175,6 +177,7 @@ lifetime_max = 5.0
 direction = 0.5
 easing = "cubic"
 easing_type = "inout"
+continue_after_resize = true
 
 [visual]
 color = "randombright"
