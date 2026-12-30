@@ -26,7 +26,7 @@ class CustomShipShapeTests(unittest.TestCase):
             "left": ["<==", ["<==\\", "<==/"]],
             "right": ["==>", ["\\\\==>", "/==>"]],
         })
-        self.assertEqual(left, ("<==", "<==\n<==/"))
+        self.assertEqual(left, ("<==", "<==\\\n<==/"))
         self.assertEqual(right, ("==>", "\\\\==>\n/==>"))
 
     def test_invalid_shape_array_is_rejected(self):
