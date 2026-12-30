@@ -147,7 +147,7 @@ class Config:
             field = PUBLIC_TO_INTERNAL.get(key)
             if field is None:
                 return False
-            if field in {"socket", "interactive"}:
+            if field in {"socket", "interactive", "ships_path"}:
                 return False
             current = getattr(self, field)
             if isinstance(current, bool):
