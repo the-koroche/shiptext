@@ -79,12 +79,12 @@ socket = "/tmp/shiptext.sock"
     def test_cli_uses_canonical_options_and_modes(self):
         args = build_parser().parse_args([
             "--spawn-rate", "12", "--info", "detailed",
-            "--interactive", "screensaver", "--visual-mode", "depth",
+            "--interactive", "screensaver", "--visual-mode", "fade",
         ])
         self.assertEqual(args.spawn_rate, 12)
         self.assertEqual(args.info, "detailed")
         self.assertEqual(args.interactive, "screensaver")
-        self.assertEqual(args.visual_mode, "depth")
+        self.assertEqual(args.visual_mode, "fade")
 
     def test_replaced_cli_options_are_rejected(self):
         for option in ("--spawnrate", "--depth", "--block", "--screensaver"):
