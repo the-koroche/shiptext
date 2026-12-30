@@ -181,10 +181,14 @@ class Ship:
         return alpha
 
     def rendered_color(self, width: int, config: Config,
-                       background_rgb: tuple[int, int, int] = (0, 0, 0)) -> tuple[int, int, int]:
+                       background_rgb: tuple[int, int, int] = (0, 0, 0),
+                       ignore_depth_alpha: bool = False) -> tuple[int, int, int]:
         fade_in = config.fade_in * self.fade_in_factor
         fade_out = config.fade_out * self.fade_out_factor
-        factor = min(max(self.edge_alpha(width, fade_in, fade_out) * self.alpha, 0.0), 1.0)
+        alpha = self.alpha
+        if ignore_depth_alpha and config.alpha_type == "distance":
+            alpha = 1.0
+        factor = min(max(self.edge_alpha(width, fade_in, fade_out) * alpha, 0.0), 1.0)
         return tuple(round(background * (1.0 - factor) + foreground * factor)
                      for foreground, background in zip(self.color, background_rgb))
 
