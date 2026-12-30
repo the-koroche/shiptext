@@ -64,7 +64,7 @@ class DepthModeTests(unittest.TestCase):
         with patch.object(sys, "argv", ["shiptext", "--visual-mode", "depth"]):
             with patch("shiptext.__main__.run") as run:
                 self.assertEqual(main(), 0)
-                self.assertTrue(run.call_args.kwargs["depth"])
+                self.assertEqual(run.call_args.args[0].visual_mode, "depth")
 
 
 if __name__ == "__main__":
