@@ -369,7 +369,8 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                     blend_background_rgb = background_rgb
 
             now = time.monotonic()
-            dt = min(now - previous, 0.1)
+            frame_elapsed = max(0.0, now - previous)
+            dt = min(frame_elapsed, 0.1)
             previous = now
             terminal_width, terminal_height = max(0, term.width), max(0, term.height)
             try:
@@ -396,7 +397,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                             if ship.age + dt >= ship.lifetime:
                                 destroyed_times.append(now)
                         animation.update(dt, width, height)
-                        frame_times.append(dt)
+                        frame_times.append(frame_elapsed)
                         while destroyed_times and destroyed_times[0] < now - 10.0:
                             destroyed_times.popleft()
                     if not state["paused"]:
