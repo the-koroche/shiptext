@@ -128,14 +128,34 @@ class Config:
         if self.alpha_min > self.alpha_max:
             raise ValueError("alpha_min cannot exceed alpha_max")
 
-    def with_settings(self, settings: dict) -> Config:
+    def with_settings(self, settings: dict, *, strict: bool = False) -> Config:
         if not isinstance(settings, dict) or not settings:
             raise ValueError("settings must be a non-empty object")
         normalized = {}
         for key, value in settings.items():
-            if not isinstance(key, str) or key not in PUBLIC_TO_INTERNAL:
+            if not isinstance(key, str):
+                raise ValueError("setting names must be strings")
+            field = PUBLIC_TO_INTERNAL.get(key)
+            if field is None and not strict:
+                legacy = {
+                    "spawnrate": "spawnrate", "spawn_rate": "spawnrate", "fps": "fps",
+                    "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max",
+                    "direction": "direction", "easing": "easing", "easing_type": "easing_type",
+                    "color": "color", "background_color": "background_color", "fade_in": "fade_in",
+                    "fade_out": "fade_out", "fade_type": "fade_type", "alpha_min": "alpha_min",
+                    "alpha_max": "alpha_max", "alpha_type": "alpha_type", "info": "info",
+                    "clear_on_resize": "clear_on_resize", "clearOnResize": "clear_on_resize",
+                    "x": "x", "y": "y", "width": "width", "height": "height",
+                    "w": "width", "h": "height", "W": "width", "H": "height",
+                    "r": "spawnrate", "lm": "lifetime_min", "lx": "lifetime_max",
+                    "d": "direction", "e": "easing", "et": "easing_type",
+                    "fi": "fade_in", "fo": "fade_out", "ft": "fade_type", "at": "alpha_type",
+                    "am": "alpha_min", "ax": "alpha_max", "c": "color", "bc": "background_color",
+                    "i": "info", "clearonresize": "clear_on_resize",
+                }
+                field = legacy.get(key.replace("-", "_"))
+            if field is None:
                 raise ValueError(f"unknown or unqualified setting: {key}")
-            field = PUBLIC_TO_INTERNAL[key]
             if field in {"socket", "interactive"}:
                 raise ValueError(f"{key} is a startup-only setting")
             normalized[field] = value
