@@ -73,6 +73,7 @@ with explicit lifetime bounds.
 | `alpha_min` | `--alpha-min` | `0.2` | Minimum ship opacity; range 0–1. |
 | `alpha_max` | `--alpha-max` | `1.0` | Maximum ship opacity; range 0–1. |
 | `alpha_type` | `--alpha-type` | `distance` | Opacity behavior: derive opacity from lifetime/depth (`distance`) or randomize it (`random`). |
+| `ships_path` | — | built-in shapes | Optional JSON file containing custom left/right ship shapes. Relative paths are resolved from the TOML file directory. Startup-only; `--ships-file` overrides it. |
 
 Color-valued settings accept ANSI names (including bright variants), `#RGB`,
 `#RRGGBB`, `rgb(R,G,B)`, `ansi256(N)`, or `color256(N)`. N ranges from
@@ -172,6 +173,7 @@ fade_type = "default"
 alpha_min = 0.2
 alpha_max = 1.0
 alpha_type = "distance"
+ships_path = "./ships.json"
 
 [render]
 x = 0
@@ -347,9 +349,11 @@ are retained. Changing lifetime recalculates per-ship fade factors.
 
 ## Custom ship-shape JSON
 
-The separate file passed to `--ships-file` is JSON, not TOML. It must contain
-exactly two arrays, `left` and `right`. At least one array must be
-non-empty.
+The file selected by `visual.ships_path` or `--ships-file` is JSON, not TOML.
+It must contain exactly two arrays, `left` and `right`. At least one array must
+be non-empty. Each shape may be written either as a string (where literal `\\n`
+sequences represent line breaks) or as an array of strings, one per line.
+`--ships-file` takes precedence over `visual.ships_path`.
 
 ```json
 {
@@ -360,5 +364,6 @@ non-empty.
 
 Each shape must contain 1–128 printable characters (newlines are allowed);
 each line is limited to 128 characters. Each direction accepts at most
-256 shapes.
+256 shapes. Both representations are normalized to newline-separated strings
+before rendering.
 
