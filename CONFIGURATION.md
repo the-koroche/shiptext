@@ -6,8 +6,8 @@ TOML configuration, and the Unix-domain JSON control socket.
 > **Implementation status:** The namespaced TOML layout, canonical CLI options,
 > fully qualified socket setting keys, `visual_mode`, diagnostic levels, and
 > `interactive` modes are implemented on the
-> `feature/namespaced-configuration` branch. Legacy flat TOML and legacy CLI
-> switches remain accepted temporarily for migration.
+> `feature/namespaced-configuration` branch. Only the canonical namespaced
+> TOML layout and current CLI options are accepted.
 
 ## Naming conventions
 
@@ -362,20 +362,3 @@ Each shape must contain 1–128 printable characters (newlines are allowed);
 each line is limited to 128 characters. Each direction accepts at most
 256 shapes.
 
-## Compatibility and migration
-
-The target interface uses consistent names across all entry points:
-
-```text
-CLI:    --lifetime-min 2
-TOML:   [simulation] lifetime_min = 2
-Socket: {"command":"set","settings":{"simulation.lifetime_min":2}}
-```
-
-The old `--spawn_rate` / `spawn_rate` spelling is replaced by
-`--spawn-rate` / `spawn_rate`, with socket key
-`simulation.spawn_rate`. The old `--depth` flag is represented by
-`--visual-mode depth`. The old `--block` and `--screensaver` flags are
-represented by `--interactive block` and `--interactive screensaver`.
-A compatibility alias may be retained temporarily during implementation,
-but all new examples and integrations must use the canonical spelling.
