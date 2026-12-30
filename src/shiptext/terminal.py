@@ -3,6 +3,7 @@ from __future__ import annotations
 import signal
 import sys
 import time
+from collections import deque
 from contextlib import contextmanager
 
 try:
@@ -12,11 +13,11 @@ except ImportError:  # pragma: no cover - termios is unavailable on Windows
 
 from blessed import Terminal
 
+from shiptext import __version__
 from shiptext.animation import Animation, parse_color
-from shiptext.config import Config
+from shiptext.config import Config, NAMESPACES
 from shiptext.control import ControlServer
 from shiptext.expressions import evaluate_expression
-
 
 
 class _QuitRequested(Exception):
@@ -33,7 +34,6 @@ def _disable_software_flow_control(fd: int):
     if termios is None:
         yield
         return
-
     original = termios.tcgetattr(fd)
     updated = original.copy()
     updated[0] &= ~termios.IXON
@@ -59,28 +59,16 @@ def _signal_policy(block: bool):
             signal.signal(signum, handler)
 
 
-
-
 def _resolve_viewport(config: Config, terminal_width: int, terminal_height: int) -> tuple[int, int, int, int]:
     """Resolve the viewport using full-terminal and viewport-relative variables."""
-    rwidth = terminal_width
-    rheight = terminal_height
+    rwidth, rheight = terminal_width, terminal_height
     base_variables = {"rwidth": rwidth, "rheight": rheight, "x": 0, "y": 0}
-
-    # Resolve the origin first. At this stage width/height mean the full terminal
-    # dimensions; the final viewport dimensions are derived after x and y.
     x = evaluate_expression(config.x, rwidth, rheight, variables=base_variables)
-    y_variables = {**base_variables, "x": x}
-    y = evaluate_expression(config.y, rwidth, rheight, variables=y_variables)
+    y = evaluate_expression(config.y, rwidth, rheight, variables={**base_variables, "x": x})
     if x < 0 or y < 0:
         raise ValueError("viewport x and y must not be negative")
-
-    width = rwidth - x
-    height = rheight - y
-    variables = {
-        "x": x, "y": y, "width": width, "height": height,
-        "rwidth": rwidth, "rheight": rheight,
-    }
+    width, height = rwidth - x, rheight - y
+    variables = {"x": x, "y": y, "width": width, "height": height, "rwidth": rwidth, "rheight": rheight}
     requested_width = evaluate_expression(config.width, width, height, variables=variables)
     requested_height = evaluate_expression(config.height, width, height, variables=variables)
     resolved_width = max(0, min(requested_width, width))
@@ -92,13 +80,16 @@ def _resolve_viewport(config: Config, terminal_width: int, terminal_height: int)
 
 def _clip_viewport(viewport: tuple[int, int, int, int], terminal_width: int,
                    terminal_height: int) -> tuple[int, int, int, int]:
-    """Keep the last valid viewport within the current terminal bounds."""
     x, y, width, height = viewport
-    return (
-        x, y,
-        max(0, min(width, terminal_width - x)),
-        max(0, min(height, terminal_height - y)),
-    )
+    return x, y, max(0, min(width, terminal_width - x)), max(0, min(height, terminal_height - y))
+
+
+def _public_settings(config: Config) -> dict:
+    return {
+        f"{namespace}.{name}": getattr(config, field)
+        for namespace, values in NAMESPACES.items()
+        for name, field in values.items()
+    }
 
 
 def _dispatch(request: dict, config: Config, control: ControlServer,
@@ -108,19 +99,15 @@ def _dispatch(request: dict, config: Config, control: ControlServer,
     if request_id is not None and (isinstance(request_id, bool) or not isinstance(request_id, (str, int))):
         control.send_error(None, "INVALID_REQUEST_ID", "request_id must be a string, integer, or null")
         return False
-
     command = request.get("command")
     if not isinstance(command, str):
         control.send_error(request_id, "INVALID_REQUEST", "command must be a string")
         return False
-
     try:
         if command == "status":
             control.send_response(request_id, "ok", {
-                "paused": state["paused"],
-                "ships": len(animation.ships),
-                "settings": {key: value for key, value in config.__dict__.items() if key != "socket"},
-                "socket": config.socket,
+                "paused": state["paused"], "ships": len(animation.ships),
+                "settings": _public_settings(config), "socket": config.socket,
             })
         elif command == "pause":
             state["paused"] = True
@@ -184,10 +171,7 @@ def _dispatch(request: dict, config: Config, control: ControlServer,
 
 
 def _color_sequence(term: Terminal, rgb: tuple[int, int, int]) -> str:
-    if not term.does_styling:
-        return ""
-    return term.color_rgb(*rgb)
-
+    return term.color_rgb(*rgb) if term.does_styling else ""
 
 
 def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
@@ -196,8 +180,7 @@ def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
     except Exception:
         return (0, 0, 0)
     if (not isinstance(rgb, (tuple, list)) or len(rgb) != 3
-            or any(isinstance(channel, bool) or not isinstance(channel, int) or not 0 <= channel <= 255
-                   for channel in rgb)):
+            or any(isinstance(channel, bool) or not isinstance(channel, int) or not 0 <= channel <= 255 for channel in rgb)):
         return (0, 0, 0)
     return tuple(rgb)
 
@@ -216,46 +199,47 @@ def _draw(term: Terminal, animation: Animation, config: Config,
           background_rgb: tuple[int, int, int] | None = None,
           blend_background_rgb: tuple[int, int, int] | None = None,
           depth: bool = False, origin_x: int = 0, origin_y: int = 0,
-          clear_screen: bool = False) -> None:
+          clear_screen: bool = False, diagnostics: dict | None = None) -> None:
     if width <= 0 or height <= 0:
         return
-
-    # The frame buffer is owned by shiptext; Blessed only emits terminal capabilities.
     frame_background_rgb = (0, 0, 0) if depth else background_rgb
     frame: list[list[tuple[str, tuple[int, int, int] | None, bool, tuple[int, int, int] | None]]] = [
         [(" ", None, False, frame_background_rgb) for _ in range(width)] for _ in range(height)
     ]
-
     for ship, x in animation.visible_ships():
         if depth:
             depth_rgb = _depth_rgb(ship.lifetime, config.lifetime_min, config.lifetime_max)
             for row_offset, line in enumerate(ship.shape.split("\n")):
                 row_index = ship.y + row_offset
-                if not 0 <= row_index < height:
-                    continue
-                for column_offset, _ in enumerate(line):
-                    column = x + column_offset
-                    if 0 <= column < width:
-                        frame[row_index][column] = (" ", None, False, depth_rgb)
+                if 0 <= row_index < height:
+                    for column_offset, _ in enumerate(line):
+                        column = x + column_offset
+                        if 0 <= column < width:
+                            frame[row_index][column] = (" ", None, False, depth_rgb)
             continue
         rgb = ship.rendered_color(width, config, blend_background_rgb or background_rgb or (0, 0, 0))
         bold = bool(sum(rgb) > 128)
         for row_offset, line in enumerate(ship.shape.split("\n")):
             row_index = ship.y + row_offset
-            if not 0 <= row_index < height:
-                continue
-            for column_offset, char in enumerate(line):
-                column = x + column_offset
-                if 0 <= column < width:
-                    frame[row_index][column] = (char, rgb, bold, frame_background_rgb)
+            if 0 <= row_index < height:
+                for column_offset, char in enumerate(line):
+                    column = x + column_offset
+                    if 0 <= column < width:
+                        frame[row_index][column] = (char, rgb, bold, frame_background_rgb)
 
-    if config.info and width >= 12 and height:
-        label = f"FPS {fps:3.0f}  Ships {len(animation.ships)}" + (" (Depth)" if depth else "")
+    if config.info != "off" and width >= 12 and height:
+        label = f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
+        if config.info == "detailed":
+            stats = diagnostics or {}
+            label += (f"  1% low {stats.get('low_fps', fps):.0f}"
+                      f"  Destroyed/10s {stats.get('destroyed_10s', 0)}"
+                      f"  Res {width}x{height} ({width * height})"
+                      f"  v{__version__}")
+        if depth:
+            label += " (Depth)"
         for column, char in enumerate(label[:width]):
             frame[0][column] = (char, None if depth else (255, 255, 255), True, frame_background_rgb)
 
-    # Keep resize cleanup and the new frame in one write so terminal emulators
-    # can process them together instead of visibly presenting an empty screen.
     output = [term.clear] if clear_screen else []
     for row_index, row in enumerate(frame):
         output.append(term.move_xy(origin_x, origin_y + row_index))
@@ -301,11 +285,11 @@ def _is_fill_key(key: str) -> bool:
 
 
 def _is_pause_key(key: str) -> bool:
-    return key in ("\x11",)
+    return key == "\x11"
 
 
 def _is_resume_key(key: str) -> bool:
-    return key in ("\x13",)
+    return key == "\x13"
 
 
 def _is_pause_toggle_key(key: str) -> bool:
@@ -313,11 +297,7 @@ def _is_pause_toggle_key(key: str) -> bool:
 
 
 def _read_key(term: Terminal, block: bool) -> str:
-    if block:
-        return ""
-    # shiptext only handles single-character shortcuts, so do not wait for
-    # Escape-prefixed terminal sequences to arrive.
-    return str(term.inkey(timeout=0, esc_delay=0))
+    return "" if block else str(term.inkey(timeout=0, esc_delay=0))
 
 
 def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, ship_shapes=None,
@@ -330,6 +310,8 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
     fps_started = previous
     frames = 0
     fps = float(config.fps)
+    frame_times = deque(maxlen=600)
+    destroyed_times = deque()
     state = {"paused": False, "stop": False}
     background_name = None
     background_rgb = None
@@ -337,6 +319,7 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
     initial_width, initial_height = max(0, term.width), max(0, term.height)
     previous_terminal_size = (initial_width, initial_height)
     last_viewport = (0, 0, max(1, initial_width), max(1, initial_height))
+    config.visual_mode = "depth" if depth else config.visual_mode
 
     with ControlServer(config.socket) as control:
         while not state["stop"]:
@@ -353,9 +336,9 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                 elif _is_pause_toggle_key(key):
                     state["paused"] = not state["paused"]
                 elif _is_depth_key(key):
-                    depth = not depth
+                    config.visual_mode = "default" if config.visual_mode == "depth" else "depth"
                 elif _is_info_key(key):
-                    config.info = not config.info
+                    config.info = {"off": "simple", "simple": "detailed", "detailed": "off"}[config.info]
                 elif _is_restart_key(key):
                     animation = Animation(config, *(ship_shapes or (None, None)))
                 elif _is_fill_key(key):
@@ -376,7 +359,6 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                 _dispatch(request, config, control, animation, state, width, height, terminal_width, terminal_height)
                 if state["stop"]:
                     break
-
             if config.background_color != background_name:
                 background_name = config.background_color
                 if background_name == "default":
@@ -389,8 +371,6 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
             now = time.monotonic()
             dt = min(now - previous, 0.1)
             previous = now
-
-            # Re-evaluate expressions every frame so terminal resizes are reflected immediately.
             terminal_width, terminal_height = max(0, term.width), max(0, term.height)
             try:
                 viewport = _resolve_viewport(config, terminal_width, terminal_height)
@@ -412,22 +392,35 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
             if not state["paused"] or resized or redraw_requested:
                 try:
                     if not state["paused"]:
+                        for ship in animation.ships:
+                            if ship.age + dt >= ship.lifetime:
+                                destroyed_times.append(now)
                         animation.update(dt, width, height)
+                        frame_times.append(dt)
+                        while destroyed_times and destroyed_times[0] < now - 10.0:
+                            destroyed_times.popleft()
                     if not state["paused"]:
                         frames += 1
                     if not state["paused"] and now - fps_started >= 1.0:
                         fps = frames / (now - fps_started)
                         frames = 0
                         fps_started = now
+                    sorted_times = sorted(frame_times)
+                    if sorted_times:
+                        p99_index = min(len(sorted_times) - 1, int(len(sorted_times) * 0.99))
+                        low_fps = 1.0 / max(sorted_times[p99_index], 1e-9)
+                    else:
+                        low_fps = fps
+                    diagnostics = {"low_fps": low_fps, "destroyed_10s": len(destroyed_times)}
+                    depth = config.visual_mode == "depth"
                     _draw(term, animation, config, fps, width, height, background_rgb,
-                          blend_background_rgb, depth, origin_x, origin_y, clear_screen)
+                          blend_background_rgb, depth, origin_x, origin_y, clear_screen, diagnostics)
                     redraw_requested = False
                 except Exception:
                     if not ignore_runtime_exceptions:
                         raise
             else:
                 time.sleep(0.04)
-
             if not state["paused"]:
                 delay = max(0.0, 1.0 / config.fps - (time.monotonic() - now))
                 if delay:
@@ -440,11 +433,8 @@ def run(config: Config, block: bool = False, screensaver: bool = False, ship_sha
     term = Terminal()
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise OSError("shiptext requires an interactive terminal")
-
-    # Keep signal behavior explicit and always restore the process' previous handlers.
     try:
         with _signal_policy(block):
-            # Blessed restores terminal modes even if rendering or control handling fails.
             with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
                 with _disable_software_flow_control(sys.stdin.fileno()):
                     _run_loop(term, config, block, screensaver, ship_shapes, depth, ignore_runtime_exceptions, prefill)
