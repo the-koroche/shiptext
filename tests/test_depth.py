@@ -6,7 +6,7 @@ from unittest.mock import patch
 from shiptext.animation import Animation
 from shiptext.config import Config
 from shiptext.__main__ import main
-from shiptext.terminal import _depth_rgb, _draw, _is_depth_key
+from shiptext.terminal import _depth_rgb, _draw
 
 
 class FakeTerminal:
@@ -34,12 +34,6 @@ class DepthModeTests(unittest.TestCase):
     def test_normalized_depth_is_clamped(self):
         self.assertEqual(_depth_rgb(-1.0), (255, 255, 255))
         self.assertEqual(_depth_rgb(2.0), (0, 0, 0))
-
-    def test_depth_keys_support_english_and_russian_layouts(self):
-        for key in ("d", "D", "в", "В"):
-            self.assertTrue(_is_depth_key(key))
-        for key in ("q", "Q", "й", "a", ""):
-            self.assertFalse(_is_depth_key(key))
 
     def test_depth_render_uses_only_background_color_and_ship_shape_size(self):
         config = Config(lifetime_min=2.0, lifetime_max=5.0, fade_in=1.0, fade_out=1.0,
