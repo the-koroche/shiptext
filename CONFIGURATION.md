@@ -133,7 +133,7 @@ Normal keyboard shortcuts in `default` mode:
 
 - Q: quit.
 - P: toggle pause; Ctrl+S pauses and Ctrl+Q resumes.
-- 1–4 (number row or numpad): select Default, Depth, Color, or Fade render mode.\n- D: switch between Default and Depth.
+- 1–4 (number row or numpad with Num Lock enabled): select Default, Depth, Color, or Fade render mode.\n- D: switch between Default and Depth.
 - I: cycle diagnostic overlay levels.
 - R: restart with an empty scene.
 - F: reset and prefill the scene.
