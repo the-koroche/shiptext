@@ -121,7 +121,7 @@ def _dispatch(request: dict, config: Config, control: ControlServer,
             return True
         elif command == "set":
             settings = request.get("settings")
-            candidate = config.with_settings(settings)
+            candidate = config.with_settings(settings, strict=True)
             _resolve_viewport(candidate, terminal_width if terminal_width is not None else width,
                               terminal_height if terminal_height is not None else height)
             config.__dict__.update(candidate.__dict__)
