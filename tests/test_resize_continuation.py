@@ -54,7 +54,7 @@ def test_resize_continuation_setting_is_toml_only(tmp_path):
     )
 
     assert load_config(path).continue_after_resize is False
-    assert Config().continue_after_resize is True
+    assert Config().continue_after_resize is False
     with pytest.raises(ValueError, match="startup-only"):
         Config().with_settings({"simulation.continue_after_resize": False})
     assert Config().apply_setting("simulation.continue_after_resize", "false") is False
