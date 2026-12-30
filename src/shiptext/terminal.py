@@ -251,7 +251,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                         column = x + column_offset
                         if 0 <= column < width:
                             if mode == "color":
-                                frame[row_index][column] = (" ", None, False, rgb)
+                                if char != " ":
+                                    frame[row_index][column] = (" ", None, False, rgb)
                             else:
                                 frame[row_index][column] = (char, rgb, bold, frame_background_rgb)
 
@@ -311,10 +312,10 @@ def _is_depth_key(key: str) -> bool:
 def _visual_mode_for_key(key: str) -> str | None:
     """Return a render mode for number-row and common keypad key names."""
     modes = {
-        "1": "default", "KEY_END": "default", "KEY_KP_1": "default", "KEY_C1": "default",
-        "2": "depth", "KEY_DOWN": "depth", "KEY_KP_2": "depth", "KEY_B2": "depth",
-        "3": "color", "KEY_NPAGE": "color", "KEY_PGDN": "color", "KEY_KP_3": "color", "KEY_C3": "color",
-        "4": "fade", "KEY_LEFT": "fade", "KEY_KP_4": "fade", "KEY_B1": "fade",
+        "1": "default", "KEY_KP_1": "default", "KP_1": "default",
+        "2": "depth", "KEY_KP_2": "depth", "KP_2": "depth",
+        "3": "color", "KEY_KP_3": "color", "KP_3": "color",
+        "4": "fade", "KEY_KP_4": "fade", "KP_4": "fade",
     }
     return modes.get(key)
 
