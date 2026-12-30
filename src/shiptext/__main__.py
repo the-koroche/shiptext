@@ -150,9 +150,7 @@ def main() -> int:
         parser.error(str(error))
 
     try:
-        run(config, block=config.interactive == "block",
-            screensaver=config.interactive == "screensaver", ship_shapes=ship_shapes,
-            depth=config.visual_mode == "depth", prefill=args.prefill,
+        run(config, ship_shapes=ship_shapes, prefill=args.prefill,
             ignore_runtime_exceptions=args.ignore_runtime_exceptions == "on"
             if args.ignore_runtime_exceptions is not None else False)
     except (OSError, ValueError) as error:
