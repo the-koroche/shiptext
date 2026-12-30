@@ -15,8 +15,8 @@ class CustomShipShapeTests(unittest.TestCase):
 
     def test_string_shapes_support_literal_newline_escape(self):
         left, right = self._load({
-            "left": ["<==", r"<==\\n<==/"],
-            "right": ["==>", r"\\\\==>\\n/==>"],
+            "left": ["<==", r"<==\n<==/"],
+            "right": ["==>", r"\\==>\n/==>"],
         })
         self.assertEqual(left, ("<==", "<==\n<==/"))
         self.assertEqual(right, ("==>", "\\\\==>\n/==>"))
