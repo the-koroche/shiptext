@@ -3,6 +3,7 @@ from __future__ import annotations
 import signal
 import sys
 import time
+from functools import lru_cache
 from collections import deque
 from contextlib import contextmanager
 
@@ -206,6 +207,18 @@ def _fade_rgb(x: int, y: int, width: int, height: int,
                  for fg, bg in zip(color, background))
 
 
+@lru_cache(maxsize=4)
+def _fade_frame(width: int, height: int, color: tuple[int, int, int],
+                background: tuple[int, int, int], fade_in: float,
+                fade_out: float) -> tuple[tuple[tuple[int, int, int], ...], ...]:
+    """Build and cache the static full-viewport fade background."""
+    return tuple(
+        tuple(_fade_rgb(x, y, width, height, color, background, fade_in, fade_out)
+              for x in range(width))
+        for y in range(height)
+    )
+
+
 def _draw(term: Terminal, animation: Animation, config: Config,
           fps: float, width: int, height: int,
           background_rgb: tuple[int, int, int] | None = None,
@@ -216,6 +229,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         return
     mode = config.visual_mode
     depth = mode == "depth"
+    no_shape = mode == "no-shape"
+    no_depth = mode == "no-depth"
+    color_only = mode == "color"
     frame_background_rgb = (0, 0, 0) if depth else background_rgb
     frame: list[list[tuple[str, tuple[int, int, int] | None, bool, tuple[int, int, int] | None]]] = [
         [(" ", None, False, frame_background_rgb) for _ in range(width)] for _ in range(height)
@@ -224,10 +240,10 @@ def _draw(term: Terminal, animation: Animation, config: Config,
 
     if mode == "fade":
         base_rgb = (255, 255, 255) if config.color in {"random", "randombright"} else parse_color(config.color)
-        for row_index in range(height):
-            for column in range(width):
-                rgb = _fade_rgb(column, row_index, width, height, base_rgb, blend_rgb,
+        fade_rows = _fade_frame(width, height, base_rgb, blend_rgb,
                                 config.fade_in, config.fade_out)
+        for row_index, row in enumerate(fade_rows):
+            for column, rgb in enumerate(row):
                 frame[row_index][column] = (" ", None, False, rgb)
 
     if mode != "fade":
@@ -242,17 +258,19 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                             if 0 <= column < width:
                                 frame[row_index][column] = (" ", None, False, depth_rgb)
                 continue
-            rgb = ship.rendered_color(width, config, blend_rgb)
+            if color_only:
+                rgb = ship.color
+            else:
+                rgb = ship.rendered_color(width, config, blend_rgb, ignore_depth_alpha=no_depth)
             bold = bool(sum(rgb) > 128)
             for row_offset, line in enumerate(ship.shape.split("\n")):
                 row_index = ship.y + row_offset
                 if 0 <= row_index < height:
                     for column_offset, char in enumerate(line):
                         column = x + column_offset
-                        if 0 <= column < width:
-                            if mode == "color":
-                                if char != " ":
-                                    frame[row_index][column] = (" ", None, False, rgb)
+                        if 0 <= column < width and char != " ":
+                            if no_shape or color_only:
+                                frame[row_index][column] = (" ", None, False, rgb)
                             else:
                                 frame[row_index][column] = (char, rgb, bold, frame_background_rgb)
 
@@ -270,7 +288,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             ]
         else:
             labels = [f"FPS {fps:3.0f}  Ships {len(animation.ships)}"]
-        mode_labels = {"depth": "Depth", "color": "Color", "fade": "Fade"}
+        mode_labels = {"no-shape": "No Shape", "depth": "Depth", "no-depth": "No Depth",
+                       "color": "Color", "fade": "Fade"}
         if mode in mode_labels:
             labels[0] += f" ({mode_labels[mode]})"
         for row_index, label in enumerate(labels[:height]):
@@ -312,10 +331,12 @@ def _is_depth_key(key: str) -> bool:
 def _visual_mode_for_key(key: str) -> str | None:
     """Return a render mode for number-row and common keypad key names."""
     modes = {
-        "1": "default", "KEY_KP_1": "default", "KP_1": "default",
-        "2": "depth", "KEY_KP_2": "depth", "KP_2": "depth",
-        "3": "color", "KEY_KP_3": "color", "KP_3": "color",
-        "4": "fade", "KEY_KP_4": "fade", "KP_4": "fade",
+        "1": "normal", "KEY_KP_1": "normal", "KP_1": "normal",
+        "2": "no-shape", "KEY_KP_2": "no-shape", "KP_2": "no-shape",
+        "3": "depth", "KEY_KP_3": "depth", "KP_3": "depth",
+        "4": "no-depth", "KEY_KP_4": "no-depth", "KP_4": "no-depth",
+        "5": "color", "KEY_KP_5": "color", "KP_5": "color",
+        "6": "fade", "KEY_KP_6": "fade", "KP_6": "fade",
     }
     return modes.get(key)
 
@@ -386,7 +407,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None,
                 elif _visual_mode_for_key(key) is not None:
                     config.visual_mode = _visual_mode_for_key(key)
                 elif _is_depth_key(key):
-                    config.visual_mode = "default" if config.visual_mode == "depth" else "depth"
+                    config.visual_mode = "normal" if config.visual_mode == "depth" else "depth"
                 elif _is_info_key(key):
                     config.info = {"off": "simple", "simple": "detailed", "detailed": "off"}[config.info]
                 elif _is_restart_key(key):
