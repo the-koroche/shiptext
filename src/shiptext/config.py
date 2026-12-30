@@ -80,9 +80,9 @@ class Config:
             self.info = "simple" if self.info else "off"
         if not isinstance(self.info, str) or self.info not in {"off", "simple", "detailed"}:
             raise ValueError("info must be off, simple, or detailed")
-        if self.interactive not in {"default", "screensaver", "block"}:
+        if not isinstance(self.interactive, str) or self.interactive not in {"default", "screensaver", "block"}:
             raise ValueError("interactive must be default, screensaver, or block")
-        if self.visual_mode not in {"default", "depth"}:
+        if not isinstance(self.visual_mode, str) or self.visual_mode not in {"default", "depth"}:
             raise ValueError("visual_mode must be default or depth")
         if not isinstance(self.clear_on_resize, bool):
             raise ValueError("clear_on_resize must be a boolean")
@@ -136,8 +136,8 @@ class Config:
             if not isinstance(key, str) or key not in PUBLIC_TO_INTERNAL:
                 raise ValueError(f"unknown or unqualified setting: {key}")
             field = PUBLIC_TO_INTERNAL[key]
-            if field == "socket":
-                raise ValueError("runtime.socket cannot be changed at runtime")
+            if field in {"socket", "interactive"}:
+                raise ValueError(f"{key} is a startup-only setting")
             normalized[field] = value
         candidate = replace(self, **normalized)
         candidate.validate()
