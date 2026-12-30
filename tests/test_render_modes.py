@@ -60,7 +60,7 @@ class RenderModeTests(unittest.TestCase):
                 self.assertIsNone(_visual_mode_for_key(key))
 
     def test_color_mode_renders_ship_cells_as_color_blocks(self):
-        config = Config(color="red", visual_mode="color", fade_in=0.0, fade_out=0.0, alpha_min=1.0, alpha_max=1.0)
+        config = Config(color="#FF0000", visual_mode="color", fade_in=0.0, fade_out=0.0, alpha_min=1.0, alpha_max=1.0)
         animation = Animation(config)
         animation.spawn({"shape": "AB", "x": 1, "y": 0, "lifetime": 3.0}, 10, 2)
         output = io.StringIO()
