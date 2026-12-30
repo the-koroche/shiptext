@@ -185,12 +185,8 @@ def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
     return tuple(rgb)
 
 
-def _depth_rgb(lifetime: float, lifetime_min: float, lifetime_max: float) -> tuple[int, int, int]:
-    if lifetime_max <= lifetime_min:
-        value = 255
-    else:
-        proximity = min(max((lifetime_max - lifetime) / (lifetime_max - lifetime_min), 0.0), 1.0)
-        value = round(proximity * 255)
+def _depth_rgb(depth: float) -> tuple[int, int, int]:
+    value = round((1.0 - min(max(depth, 0.0), 1.0)) * 255)
     return (value, value, value)
 
 
@@ -209,7 +205,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     ]
     for ship, x in animation.visible_ships():
         if depth:
-            depth_rgb = _depth_rgb(ship.lifetime, config.lifetime_min, config.lifetime_max)
+            depth_rgb = _depth_rgb(ship.depth)
             for row_offset, line in enumerate(ship.shape.split("\n")):
                 row_index = ship.y + row_offset
                 if 0 <= row_index < height:
