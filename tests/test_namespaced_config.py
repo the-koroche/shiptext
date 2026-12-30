@@ -82,11 +82,10 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(args.interactive, "screensaver")
         self.assertEqual(args.visual_mode, "depth")
 
-    def test_legacy_cli_aliases_remain_accepted(self):
-        args = build_parser().parse_args(["--spawn_rate", "7", "--depth", "--block"])
-        self.assertEqual(args.spawn_rate, 7)
-        self.assertEqual(args.visual_mode, "depth")
-        self.assertEqual(args.interactive, "block")
+    def test_replaced_cli_options_are_rejected(self):
+        for option in ("--spawnrate", "--depth", "--block", "--screensaver"):
+            with self.subTest(option=option), self.assertRaises(SystemExit):
+                build_parser().parse_args([option])
 
     def test_control_set_uses_fully_qualified_keys(self):
         from shiptext.animation import Animation
