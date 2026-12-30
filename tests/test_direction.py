@@ -33,15 +33,15 @@ def test_config_rejects_invalid_direction(value):
 
 def test_runtime_direction_validation():
     config = Config()
-    assert config.with_settings({"direction": 0.25}).direction == 0.25
-    assert config.with_settings({"d": "LEFT"}).direction == "left"
+    assert config.with_settings({"simulation.direction": 0.25}).direction == 0.25
+    assert config.with_settings({"simulation.direction": "LEFT"}).direction == "left"
     with pytest.raises(ValueError):
-        config.with_settings({"direction": 1.5})
+        config.with_settings({"simulation.direction": 1.5})
 
 
 def test_toml_direction_number_and_string(tmp_path):
     path = tmp_path / "config.toml"
-    path.write_text("[shiptext]\ndirection = 0.35\n", encoding="utf-8")
+    path.write_text("[simulation]\ndirection = 0.35\n", encoding="utf-8")
     assert load_config(path).direction == 0.35
     path.write_text('[shiptext]\ndirection = "left"\n', encoding="utf-8")
     assert load_config(path).direction == "left"
