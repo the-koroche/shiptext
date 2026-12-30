@@ -303,6 +303,7 @@ class Animation:
         self.spawn_clock = 0.0
         self.elapsed = 0.0
         self._next_id = 1
+        self._last_width = width
         if width <= 0 or height <= 0 or self.config.spawn_rate <= 0:
             return []
 
