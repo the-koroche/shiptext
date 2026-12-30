@@ -170,5 +170,8 @@ def test_continued_ship_extends_again_after_shrink_then_growth():
     animation.update(0.1, 120, 24)
     assert ship.target_x == 180
 
+    animation.update(0.1, 150, 24)
+    assert ship.target_x == 180
+
     animation.update(0.1, 240, 24)
     assert ship.target_x == 240
