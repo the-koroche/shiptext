@@ -9,7 +9,7 @@ from shiptext.colors import parse_color
 from shiptext.expressions import validate_expression
 
 NAMESPACES = {
-    "simulation": {"spawn_rate": "spawnrate", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type"},
+    "simulation": {"spawn_rate": "spawn_rate", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type"},
     "visual": {"background_color": "background_color", "color": "color", "fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type", "alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type"},
     "render": {"x": "x", "y": "y", "width": "width", "height": "height", "fps": "fps", "clear_on_resize": "clear_on_resize", "visual_mode": "visual_mode"},
     "runtime": {"socket": "socket", "info": "info", "interactive": "interactive"},
@@ -20,7 +20,7 @@ PUBLIC_TO_INTERNAL = {f"{ns}.{name}": field for ns, values in NAMESPACES.items()
 @dataclass
 class Config:
     fps: int = 60
-    spawnrate: float = 10.0
+    spawn_rate: float = 10.0
     lifetime_min: float = 2.0
     lifetime_max: float = 5.0
     direction: float | str = 1.0
@@ -49,7 +49,7 @@ class Config:
             validate_expression(getattr(self, name), name)
         if isinstance(self.fps, bool) or not isinstance(self.fps, int):
             raise ValueError("fps must be an integer")
-        numeric = {"spawn_rate": self.spawnrate, "lifetime_min": self.lifetime_min, "lifetime_max": self.lifetime_max, "fade_in": self.fade_in, "fade_out": self.fade_out, "alpha_min": self.alpha_min, "alpha_max": self.alpha_max}
+        numeric = {"spawn_rate": self.spawn_rate, "lifetime_min": self.lifetime_min, "lifetime_max": self.lifetime_max, "fade_in": self.fade_in, "fade_out": self.fade_out, "alpha_min": self.alpha_min, "alpha_max": self.alpha_max}
         for name, value in numeric.items():
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
                 raise ValueError(f"{name} must be a finite number")
@@ -89,7 +89,7 @@ class Config:
         self.background_color = self.background_color.lower()
         if not 1 <= self.fps <= 240:
             raise ValueError("fps must be between 1 and 240")
-        if self.spawnrate < 0:
+        if self.spawn_rate < 0:
             raise ValueError("spawn_rate cannot be negative")
         if self.lifetime_min <= 0 or self.lifetime_max <= 0:
             raise ValueError("lifetime values must be greater than zero")
@@ -118,7 +118,7 @@ class Config:
         if self.alpha_min > self.alpha_max:
             raise ValueError("alpha_min cannot exceed alpha_max")
 
-    def with_settings(self, settings: dict, *, strict: bool = False) -> Config:
+    def with_settings(self, settings: dict) -> Config:
         if not isinstance(settings, dict) or not settings:
             raise ValueError("settings must be a non-empty object")
         normalized = {}
@@ -144,7 +144,7 @@ class Config:
             field = PUBLIC_TO_INTERNAL.get(key)
             if field is None:
                 return False
-            if field is None or field in {"socket", "interactive"}:
+            if field in {"socket", "interactive"}:
                 return False
             current = getattr(self, field)
             if isinstance(current, bool):
