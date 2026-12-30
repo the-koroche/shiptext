@@ -362,6 +362,15 @@ sequences represent line breaks) or as an array of strings, one per line.
 }
 ```
 
+The equivalent explicit-line representation is:
+
+```json
+{
+  "left": ["<==", ["<==\\\\", "<==/"]],
+  "right": ["==>", ["\\\\\\\\==>", "/==>"]]
+}
+```
+
 Each shape must contain 1–128 printable characters (newlines are allowed);
 each line is limited to 128 characters. Each direction accepts at most
 256 shapes. Both representations are normalized to newline-separated strings
