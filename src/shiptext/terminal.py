@@ -232,9 +232,13 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         stats = diagnostics or {}
         if config.info == "detailed":
             labels = [
-                f"Res {width}x{height} ({width * height})  v{__version__}",
-                f"FPS {fps:3.0f}  Frametime {stats.get('frametime_ms', 0.0):.2f} ms  Ships {len(animation.ships)}",
-                f"FPS 1% low {stats.get('low_fps', fps):.0f}  Destroyed/10s {stats.get('destroyed_10s', 0)}",
+                f"shiptext ({__version__})",
+                f"{width}x{height} ({width * height})",
+                f"FPS: {fps:.0f}",
+                f"FPS 1% low: {stats.get('low_fps', fps):.0f}",
+                f"Frame time: {stats.get('frametime_ms', 0.0):.2f} ms",
+                f"Ships count: {len(animation.ships)}",
+                f"Ships destroyed: {stats.get('destroyed_10s', 0)}/10s",
             ]
         else:
             labels = [f"FPS {fps:3.0f}  Ships {len(animation.ships)}"]
