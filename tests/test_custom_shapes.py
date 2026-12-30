@@ -15,15 +15,15 @@ class CustomShipShapeTests(unittest.TestCase):
 
     def test_string_shapes_support_literal_newline_escape(self):
         left, right = self._load({
-            "left": ["<==", "<==\\\\n<==/"],
-            "right": ["==>", "\\\\\\\\==>\\\\n/==>"],
+            "left": ["<==", r"<==\\n<==/"],
+            "right": ["==>", r"\\\\==>\\n/==>"],
         })
         self.assertEqual(left, ("<==", "<==\n<==/"))
         self.assertEqual(right, ("==>", "\\\\==>\n/==>"))
 
     def test_shapes_support_explicit_line_arrays(self):
         left, right = self._load({
-            "left": ["<==", ["<==\\\\", "<==/"]],
+            "left": ["<==", ["<==\\", "<==/"]],
             "right": ["==>", ["\\\\==>", "/==>"]],
         })
         self.assertEqual(left, ("<==", "<==\n<==/"))
