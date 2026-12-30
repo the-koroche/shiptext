@@ -179,6 +179,7 @@ easing_type = "inout"
 [visual]
 color = "randombright"
 background_color = "default"
+ships_path = "./ships.json"
 fade_in = 0.15
 fade_out = 0.15
 fade_type = "default"
