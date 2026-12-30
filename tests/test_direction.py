@@ -43,7 +43,7 @@ def test_toml_direction_number_and_string(tmp_path):
     path = tmp_path / "config.toml"
     path.write_text("[simulation]\ndirection = 0.35\n", encoding="utf-8")
     assert load_config(path).direction == 0.35
-    path.write_text('[shiptext]\ndirection = "left"\n', encoding="utf-8")
+    path.write_text('[simulation]\ndirection = "left"\n', encoding="utf-8")
     assert load_config(path).direction == "left"
 
 
