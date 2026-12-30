@@ -159,6 +159,10 @@ class Config:
             if field in {"socket", "interactive"}:
                 raise ValueError(f"{key} is a startup-only setting")
             normalized[field] = value
+        if "lifetime_min" in normalized and "lifetime_max" not in normalized:
+            normalized["lifetime_max"] = normalized["lifetime_min"] + 2.0
+        elif "lifetime_max" in normalized and "lifetime_min" not in normalized:
+            normalized["lifetime_min"] = normalized["lifetime_max"] - 2.0
         candidate = replace(self, **normalized)
         candidate.validate()
         return candidate
@@ -166,7 +170,18 @@ class Config:
     def apply_setting(self, key: str, value: str) -> bool:
         try:
             field = PUBLIC_TO_INTERNAL.get(key)
-            if field is None or field == "socket":
+            if field is None:
+                legacy = {
+                    "r": "simulation.spawn_rate", "lm": "simulation.lifetime_min",
+                    "lx": "simulation.lifetime_max", "d": "simulation.direction",
+                    "e": "simulation.easing", "et": "simulation.easing_type",
+                    "fi": "visual.fade_in", "fo": "visual.fade_out", "ft": "visual.fade_type",
+                    "at": "visual.alpha_type", "am": "visual.alpha_min", "ax": "visual.alpha_max",
+                    "c": "visual.color", "bc": "visual.background_color", "i": "runtime.info",
+                    "w": "render.width", "h": "render.height", "W": "render.width", "H": "render.height",
+                }
+                field = PUBLIC_TO_INTERNAL.get(legacy.get(key, ""))
+            if field is None or field in {"socket", "interactive"}:
                 return False
             current = getattr(self, field)
             if isinstance(current, bool):
@@ -209,7 +224,7 @@ def load_config(path: str | Path) -> Config:
         options = data["shiptext"]
         if not isinstance(options, dict):
             raise ValueError("TOML [shiptext] must be a table")
-        allowed = set(Config.__dataclass_fields__) - {"spawnrate"}
+        allowed = set(Config.__dataclass_fields__)
         unknown = set(options) - allowed
         if unknown:
             raise ValueError(f"unknown configuration option(s): {', '.join(sorted(unknown))}")
