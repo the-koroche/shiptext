@@ -61,7 +61,7 @@ class DepthModeTests(unittest.TestCase):
         self.assertIn("Ships", rendered)
 
     def test_depth_cli_flag_starts_in_depth_mode(self):
-        with patch.object(sys, "argv", ["shiptext", "--depth"]):
+        with patch.object(sys, "argv", ["shiptext", "--visual-mode", "depth"]):
             with patch("shiptext.__main__.run") as run:
                 self.assertEqual(main(), 0)
                 self.assertTrue(run.call_args.kwargs["depth"])
