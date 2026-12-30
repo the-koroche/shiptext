@@ -300,9 +300,10 @@ def _read_key(term: Terminal, block: bool) -> str:
     return "" if block else str(term.inkey(timeout=0, esc_delay=0))
 
 
-def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, ship_shapes=None,
-              depth: bool = False, ignore_runtime_exceptions: bool = False,
-              prefill: bool = False) -> None:
+def _run_loop(term: Terminal, config: Config, ship_shapes=None,
+              ignore_runtime_exceptions: bool = False, prefill: bool = False) -> None:
+    block = config.interactive == "block"
+    screensaver = config.interactive == "screensaver"
     animation = Animation(config, *(ship_shapes or (None, None)))
     fill_requested = prefill
     redraw_requested = prefill
@@ -319,7 +320,6 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
     initial_width, initial_height = max(0, term.width), max(0, term.height)
     previous_terminal_size = (initial_width, initial_height)
     last_viewport = (0, 0, max(1, initial_width), max(1, initial_height))
-    config.visual_mode = "depth" if depth else config.visual_mode
 
     with ControlServer(config.socket) as control:
         while not state["stop"]:
@@ -428,16 +428,15 @@ def _run_loop(term: Terminal, config: Config, block: bool, screensaver: bool, sh
                     time.sleep(delay)
 
 
-def run(config: Config, block: bool = False, screensaver: bool = False, ship_shapes=None,
-        depth: bool = False, ignore_runtime_exceptions: bool = False,
+def run(config: Config, ship_shapes=None, ignore_runtime_exceptions: bool = False,
         prefill: bool = False) -> None:
     term = Terminal()
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise OSError("shiptext requires an interactive terminal")
     try:
-        with _signal_policy(block):
+        with _signal_policy(config.interactive == "block"):
             with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
                 with _disable_software_flow_control(sys.stdin.fileno()):
-                    _run_loop(term, config, block, screensaver, ship_shapes, depth, ignore_runtime_exceptions, prefill)
+                    _run_loop(term, config, ship_shapes, ignore_runtime_exceptions, prefill)
     except _QuitRequested:
         pass
