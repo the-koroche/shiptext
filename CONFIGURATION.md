@@ -57,10 +57,10 @@ that the setting has no planned CLI option yet.
 | `easing_type` | `--easing-type` | `inout` | Curve direction: `in`, `out`, or `inout` (also `in-out`). |
 | `continue_after_resize` | — | `true` | Continue existing right-moving ships to the new edge at their current speed and scale all existing ships' depth proportionally when the viewport width increases. TOML-only; disabling it preserves the previous resize behavior. |
 
-Lifetime values must be positive and cannot exceed 86400 seconds. The minimum
-must not exceed the maximum. The CLI convenience option `--lifetime VALUE`
-sets a range from VALUE−2 through VALUE+2 seconds and is mutually exclusive
-with explicit lifetime bounds.
+Lifetime values must be positive and cannot exceed 86400 seconds. If the
+minimum exceeds the maximum, it is clamped to the maximum. The CLI convenience
+option `--lifetime VALUE` sets a range from VALUE−2 through VALUE+2 seconds
+and is mutually exclusive with explicit lifetime bounds.
 
 ### `[visual]`
 
