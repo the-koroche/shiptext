@@ -34,7 +34,7 @@ class DrawTests(unittest.TestCase):
 
 
 
-    def test_detailed_info_is_rendered_as_three_rows(self):
+    def test_detailed_info_is_rendered_as_seven_rows(self):
         term = Mock()
         term.move_xy.side_effect = lambda x, y: f"<{x},{y}>"
         term.normal = ""
@@ -53,9 +53,18 @@ class DrawTests(unittest.TestCase):
             })
 
         output = write.call_args.args[0]
-        self.assertIn("<0,0>Res 100x30 (3000)", output)
-        self.assertIn("<0,1>FPS  60  Frametime 16.67 ms  Ships 2", output)
-        self.assertIn("<0,2>FPS 1% low 42  Destroyed/10s 7", output)
+        expected = [
+            f"shiptext ({terminal_module.__version__})",
+            "100x30 (3000)",
+            "FPS: 60",
+            "FPS 1% low: 42",
+            "Frame time: 16.67 ms",
+            "Ships count: 2",
+            "Ships destroyed: 7/10s",
+        ]
+        for row, label in enumerate(expected):
+            with self.subTest(row=row):
+                self.assertIn(f"<0,{row}>{label}", output)
 
 
 class QuitKeyTests(unittest.TestCase):
