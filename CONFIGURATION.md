@@ -372,7 +372,7 @@ TOML:   [simulation] lifetime_min = 2
 Socket: {"command":"set","settings":{"simulation.lifetime_min":2}}
 ```
 
-The old `--spawnrate` / `spawnrate` spelling is replaced by
+The old `--spawn_rate` / `spawn_rate` spelling is replaced by
 `--spawn-rate` / `spawn_rate`, with socket key
 `simulation.spawn_rate`. The old `--depth` flag is represented by
 `--visual-mode depth`. The old `--block` and `--screensaver` flags are
