@@ -1,221 +1,200 @@
 # shiptext
 
-Animated ASCII ships for your terminal.
+**Animated ASCII ships for your terminal.**
+
+shiptext fills your terminal with small ships that drift across the screen. Tune their speed, lifetime, direction, colors, opacity, and fading—or switch between six render modes while the animation is running.
+
+- Adjustable spawn rate, lifetime range, direction, and movement easing.
+- ANSI, RGB, hexadecimal, and randomized colors.
+- Depth-aware opacity and configurable edge fading.
+- Six render modes, switchable at runtime.
+- Custom ship shapes loaded from JSON.
+- TOML startup configuration and an optional JSON control socket.
 
 ## Requirements
 
 - Python 3.11 or newer
-- [Blessed](https://pypi.org/project/blessed/) for terminal capabilities, colors, positioning, and keyboard input
+- [Blessed](https://pypi.org/project/blessed/)
 
-Blessed supports Linux, macOS, and Windows terminals. Unix-domain JSON control sockets are available on platforms that provide `AF_UNIX`.
+Blessed provides terminal colors, cursor positioning, and keyboard input. shiptext works with Linux, macOS, and Windows terminals. The JSON control socket uses Unix-domain sockets and is available on platforms that support `AF_UNIX`.
 
-## Install
+## Installation
+
+Clone the repository and install shiptext in editable mode:
 
 ```bash
+git clone --depth 1 https://github.com/the-koroche/shiptext.git
+cd shiptext
+
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
 python -m pip install -e .
+```
+
+On Windows, activate the virtual environment with:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Then start shiptext:
+
+```bash
 shiptext
 ```
 
-Run it as a module with `python -m shiptext`.
-
-## Startup options
-
-```text
-shiptext --help
-shiptext -f 30 -s 5 -d 0.5 -C brightcyan
-shiptext -C "#7B2CFF" -bg "#101018"
-shiptext -C "rgb(123,44,255)"
-shiptext -C "ansi256(123)"
-shiptext -sf ships.json -bg default -l 4
-shiptext --background-color cyan
-shiptext --lifetime-min 2 --lifetime-max 5
-shiptext --lifetime 4
-shiptext --ships-file ships.json
-shiptext --easing cubic --easing-type inout
-shiptext --fade-in 0.15 --fade-out 0.15
-shiptext --fade-type distance
-shiptext --fade-type invdistance
-shiptext --alpha-type distance --alpha-min 0.2 --alpha-max 1.0
-shiptext -S /tmp/shiptext.sock
-shiptext --interactive block
-shiptext --interactive screensaver
-shiptext --info
-shiptext --prefill
-shiptext --ignore-runtime-exceptions
-shiptext --ignore-runtime-exceptions off
-shiptext --clear-on-resize
-shiptext --clear-on-resize off
-shiptext -x 10 -y 5 -W "width-10" -H "height-10"
-```
-
-Short aliases are available: `-sf` (`--ships-file`), `-f` (`--fps`), `-s` (`--spawn-rate`), `-l` (`--lifetime`), `-d` (`--direction`), `-C` (`--color`), `-bg` (`--background-color`), and `-ft` (`--fade-type`). The socket option uses `-S` (`--socket`).
-
-## Terminal resize
-
-When the terminal width increases, existing ships shift proportionally deeper in Depth mode. Existing right-moving ships also continue toward the new right edge at their current speed instead of stopping at the previous edge. New ships retain their normal depth. This is disabled by default; set `simulation.continue_after_resize = false` in TOML to enable both behaviors. The option is TOML-only and cannot be changed through the runtime control socket.
-
-Use `--clear-on-resize [on|off]` to control whether the terminal is cleared whenever its dimensions change. Omitting the value means `on`; the default is `off`. The setting is also available as `clear_on_resize = true` in TOML or `render.clear_on_resize: true` through the JSON control socket `set` command. The screen is cleared only when a resize is detected, not on every frame.
-
-## Render viewport
-
-Use `-x` and `-y` to position the top-left corner of the rendering area, and `-W` / `--width` and `-H` / `--height` to set its dimensions. Values are measured in terminal character cells. Defaults are `x = 0`, `y = 0`, `width = width`, and `height = height`, so the default viewport fills the terminal.
-
-Each value accepts a number or an arithmetic expression. Expressions support `+`, `-`, `*`, `/`, `//`, and `%`, parentheses, and unary signs. Results are converted to whole character cells. Expressions are re-evaluated every frame, so they adapt when the terminal is resized.
-
-Available variables:
-
-- `rwidth` and `rheight`: actual full terminal dimensions.
-- `x` and `y`: resolved viewport origin.
-- `width`: available width after applying `x`, equal to `rwidth - x`.
-- `height`: available height after applying `y`, equal to `rheight - y`.
-
-The `x` and `y` expressions are resolved first, using the full terminal dimensions (`width`/`height` and `rwidth`/`rheight` are equivalent at that stage). The `width` and `height` expressions are then evaluated with all six variables available.
-
-Examples:
+You can also run it without relying on the console script:
 
 ```bash
-shiptext -x 10 -y 5 -W "width-10" -H "height-10"
-shiptext -x 5 -y 5 -W "width-10" -H "rheight-y"
-shiptext -x "rwidth/4" -y "rheight/4" -W "width/2" -H "height/2"
+python -m shiptext
 ```
 
-The same settings can be used in the `[render]` TOML namespace.
+## Quick start
 
-They can also be changed atomically through the JSON control socket using the `set` command, for example `{"command":"set","settings":{"render.x":"rwidth/4","render.y":"rheight/4","render.width":"width/2","render.height":"height/2"}}`. Expressions are evaluated safely; arbitrary Python code is not executed. Invalid formula syntax is always rejected. Invalid runtime dimensions are rejected as runtime errors.
+Start with the defaults, then try a preset that changes the animation's character.
 
-Use `--ignore-runtime-exceptions [on|off]` to control whether rendering continues after recoverable runtime errors, such as a formula resolving to a zero or negative viewport dimension after a terminal resize. Omitting the value means `on`; the default is `off`. The last valid viewport is retained until the expressions produce a valid geometry again. Invalid JSON `set` parameters are rejected without applying a partial update; the animation continues running.
+### 1. A calm stream
 
-The `--direction` option controls the probability that each automatically spawned ship moves right. Use a number from `0` to `1`: `0` means only left, `1` means only right, and `0.5` gives an even mix. For example, `0.2` means 20% right and 80% left. The strings `left` and `right` are also accepted as shortcuts for `0` and `1`. With custom ship shapes configured for only one direction, ships always use the available direction. The default is `1` (right).
+A small number of ships, longer lifetimes, and a cool color:
 
-Use `--ships-file PATH` to load custom ship shapes from a JSON file. The file must contain `left` and `right` arrays of strings (at least one array must be non-empty); each string may contain `\n` escapes for multi-line shapes. When omitted, the built-in shapes are used. See [Custom ship shapes](#custom-ship-shapes) below.
-
-Use `--prefill` to start with the viewport immediately populated by ships at different points in their lifetimes. Press `F` to reset the world and fill it again instantly. Ships keep moving and aging normally after the fill. The `r` restart shortcut still starts with an empty scene.
-
-Use `--background-color` to set the terminal background using the same color formats as `--color`; `default` preserves the terminal background. The setting is also available as `visual.background_color` in TOML and through the runtime control socket. Press `1`–`6` (number row or numpad with Num Lock enabled) to select a render mode. Press `Q` to quit, `I` to cycle the info overlay, and `R` to restart the world (clear ships and restart the simulation). `--interactive block` disables all keyboard controls and requires the JSON control socket; if no socket path is configured, shiptext creates one in `$XDG_RUNTIME_DIR/shiptext.sock` (or a per-user path in the system temporary directory). `--interactive screensaver` exits on keyboard input. The two modes cannot be combined.
-
-Color values support the basic and bright ANSI names (`black`, `red`, `brightcyan`, `brightwhite`, etc.), `#RGB` / `#RRGGBB` hexadecimal strings, `rgb(R,G,B)` strings, and indexed ANSI colors written as `ansi256(N)` or `color256(N)` (where N is 0–255). `random` chooses a random RGB color, while `randombright` chooses from the bright ANSI palette. The same formats work for `--background-color`, TOML settings, runtime settings, and per-ship colors in the JSON control socket. Colors are normalized to RGB internally, so fading and background compositing work consistently across all formats.
-
-## Render modes
-
-Use `--visual-mode` to choose the initial render mode. Press `1`–`6` at runtime to switch between Normal, No Shape, Depth, No Depth, Color, and Fade; both the top number row and the numeric keypad (with Num Lock enabled) are supported. The info overlay remains available in every mode.
-
-- `default`: render ship characters using their configured colors, alpha, and edge fading.
-- `depth`: render each ship as a grayscale block matching its shape dimensions. The grayscale value is based on lifetime: `lifetime_min` is white (closest), `lifetime_max` is black (farthest), with linear interpolation between them. Lifetimes outside the configured range are clamped. This mode ignores alpha and edge fading.
-- `color`: render each occupied ship cell as a solid block using the ship’s rendered color. Ship glyphs are hidden; color, alpha, and edge fading remain visible.
-- `fade`: render a full-viewport color field. Horizontal fade-in is applied at the left edge, fade-out at the right edge, and vertical intensity represents depth (brightest at the top, darkest at the bottom). The configured ship color is used; randomized color settings use white as a stable diagnostic color.
-
-## Custom ship shapes
-
-Create a JSON file with separate arrays for ships moving left and right:
-
-```json
-{
-  "left": ["<==", "<==\n<==/"],
-  "right": ["==>", "\\==>\n/==>"]
-}
+```bash
+shiptext --spawn-rate 3 --lifetime-min 4 --lifetime-max 8 --direction 0.5 --color brightcyan
 ```
 
-Pass it at startup with `shiptext --ships-file ships.json`. Newlines are preserved and each line is drawn on a consecutive terminal row. Ships move horizontally as a single object; their horizontal bounds use the longest line, and their vertical bounds use the number of lines. At least one array must contain a shape; the other may be empty.
+### 2. A busier scene
 
-## Terminal backend
+More ships, a wider range of lifetimes, and a randomized bright palette:
 
-Blessed provides terminal capability detection, 24-bit RGB color sequences, cursor positioning, keyboard input, alternate-screen handling, cursor visibility, and terminal mode restoration. The animation model and frame buffer remain independent of Blessed; shiptext builds each frame and uses Blessed to emit terminal capabilities.
-
-## Lifetime and easing
-
-Ships move between a start and target position over their lifetime. Each ship receives its own random lifetime in the configured range `lifetime_min` to `lifetime_max`. Use `--lifetime-min` (`-lm`) and `--lifetime-max` (`-lx`) to set the bounds. If only one bound is provided, the other is inferred with a two-second difference; defaults are 2 and 5 seconds. The legacy `--lifetime VALUE` sets the range to `VALUE-2` through `VALUE+2` and cannot be combined with either bound. Negative or zero lifetimes are rejected; if the minimum exceeds the maximum, the minimum is clamped down to the maximum. Available curves are `linear`, `quad`, `cubic`, `exponential`, and `sine`; types are `in`, `out`, and `inout`. The default is `cubic` with `inout`.
-
-## Fading and alpha
-
-`fade_in` and `fade_out` control fading at the drawing region edges. Values are fractions of the region width: `0.15` means 15%. Use `--fade-type` (`-ft`) to choose how each ship receives its fade distances:
-
-- `default` (the default) keeps the existing behavior: every ship uses the configured values, and fading depends on its horizontal position relative to the screen edges.
-- `random` independently chooses each ship's fade-in and fade-out factors between 0 and 1 when it is created. Each factor is retained for that ship, so the values do not flicker between frames.
-- `distance` scales both configured fade values by the ship's depth factor. The factor follows the same lifetime-based depth mapping as depth mode: shorter-lifetime ships are nearer and retain more fading; longer-lifetime ships are farther and receive less fading.
-- `invdistance` reverses that relationship: shorter-lifetime ships are nearer and receive less fading; longer-lifetime ships are farther and retain more fading.
-
-Alpha can be derived from randomized lifetime (`distance`) or selected randomly (`random`). Faded ship colors are composited against the configured background; with `background_color = "default"`, shiptext queries the terminal background and falls back to black if the terminal does not report it.
-
-## JSON control socket
-
-The Unix-domain socket uses newline-delimited JSON (one JSON object per line). A connection can carry multiple requests. The server handles one connected client at a time; after it disconnects, another client can connect. Every request receives one JSON response.
-
-Example request:
-
-```json
-{"request_id":"r1","command":"spawn","ship":{"x":12,"y":4,"shape":"<==>","direction":"right","lifetime":5,"color":[80,180,255],"alpha":0.8,"easing":"sine","easing_type":"inout","target_x":100}}
+```bash
+shiptext --spawn-rate 25 --lifetime-min 2 --lifetime-max 6 --direction 0.5 --color randombright --fade-in 0.2 --fade-out 0.2
 ```
 
-Example response:
+### 3. Dense, left-moving depth effect
 
-```json
-{"request_id":"r1","status":"ok","data":{"ship":{"id":"ship-1"}}}
+A more elaborate preset combining a high spawn rate, varied lifetimes, depth-based opacity, inverse distance fading, and a 90 FPS target:
+
+```bash
+shiptext --spawn-rate 200 --lifetime-min 1.5 --lifetime-max 30 --alpha-type distance --alpha-min 0 --alpha-max 1 --color brightred --fade-in 0.5 --fade-out 0 --fade-type invdistance --easing linear --easing-type in --fps 90 --direction left
 ```
 
-Errors use `status: "error"` and include an `error.code` and an `error.message`. Supported commands:
+Here, ships spawn at a rate of 200 per second and move left. Their lifetimes vary from 1.5 to 30 seconds; opacity is mapped across that lifetime range. The inverse-distance fade gives longer-lived, farther ships more fading, while the shorter-lived ships retain more of their fade effect. The fade-in distance is half the viewport width, and fade-out is disabled.
 
-- `{"command":"status"}`
-- `{"command":"pause"}` / `{"command":"resume"}`
-- `{"command":"stop"}`
-- `{"command":"set","settings":{"simulation.spawn_rate":0,"visual.fade_in":0.2}}`
-- `{"command":"spawn","ship":{"x":10,"y":3,"direction":"right"}}`
-- `{"command":"spawn_many","ships":[{"x":0,"y":1},{"x":20,"y":4}]}`
-- `{"command":"get_ship","id":"ship-1"}`
-- `{"command":"update_ship","id":"ship-1","changes":{"x":25,"alpha":0.5}}`
-- `{"command":"remove","id":"ship-1"}`
-- `{"command":"clear"}`
-- `{"command":"help"}`
+**Heads-up:** 200 ships per second is intentionally dense and can put significant load on the terminal and CPU. Reduce `--spawn-rate` if rendering becomes sluggish.
 
-A ship definition supports `x`, `y`, `shape`, `direction`, `lifetime`, `color` (a named color, hex/RGB string, ANSI 256 value, or RGB array), `alpha`, `easing`, `easing_type`, and `target_x`. Coordinates may be outside the visible terminal area. A ship moves from its initial `x` to `target_x` over its lifetime; the default target is the opposite edge. `spawn_many` validates the complete batch before adding any ships.
+Presets are starting points: combine or change individual options to get the result you want. Run `shiptext --help` for the CLI summary, or see the [configuration reference](CONFIGURATION.md) for every setting and its behavior.
 
-Runtime `set` changes global settings atomically. It does not retroactively alter existing ships' individual movement or appearance parameters. The socket path is restart-only. Messages are limited to 64 KiB and each `spawn_many` batch to 256 ships. There is no global limit on active ships: automatic and manual spawning can grow the active list dynamically, subject only to available system resources. A zero spawn rate disables automatic spawning but does not prevent manual spawning.
+## Keyboard controls
 
-## TOML configuration
+Controls are available in the default interaction mode.
 
-TOML is used only for startup configuration:
+| Key | Action |
+| --- | --- |
+| `1`–`6` | Select a render mode (number row or numpad with Num Lock enabled) |
+| `Q` | Quit |
+| `P` | Pause or resume |
+| `Ctrl+S` / `Ctrl+Q` | Pause / resume |
+| `I` | Cycle the info overlay: off, simple, detailed |
+| `R` | Restart with an empty scene |
+| `F` | Fill the viewport with ships immediately |
+
+### Render modes
+
+| Key | Mode | What it does |
+| --- | --- | --- |
+| `1` | Normal | Ship characters with configured colors, opacity, and edge fading. |
+| `2` | No Shape | Colored blocks instead of ship characters; other Normal effects remain. |
+| `3` | Depth | Grayscale blocks representing ship depth. |
+| `4` | No Depth | Ship characters without lifetime-derived opacity; edge fading remains. |
+| `5` | Color | Solid blocks in each ship's original color, without opacity or fading. |
+| `6` | Fade | A full-viewport fade field with a vertical depth gradient. |
+
+The initial mode can be selected with `--visual-mode`.
+
+## Configuration
+
+For repeatable setups, put your preferred values in a TOML file instead of keeping a long command in your shell history.
+
+For example, save this as `config.toml`:
 
 ```toml
 [simulation]
-spawn_rate = 10.0
+spawn_rate = 12.0
 lifetime_min = 2.0
-lifetime_max = 5.0
+lifetime_max = 7.0
 direction = 0.5
 easing = "cubic"
 easing_type = "inout"
-continue_after_resize = true
 
 [visual]
-color = "randombright"
+color = "brightcyan"
 background_color = "default"
-ships_path = "./ships.json"
 fade_in = 0.15
 fade_out = 0.15
-fade_type = "default"
+fade_type = "distance"
 alpha_type = "distance"
 alpha_min = 0.2
 alpha_max = 1.0
 
 [render]
 fps = 60
-clear_on_resize = true
-x = 0
-y = 0
-width = "width"
-height = "height"
 visual_mode = "normal"
 
 [runtime]
-socket = "/tmp/shiptext.sock"
 info = "simple"
-interactive = "default"
 ```
 
-Load it with `shiptext --config config.toml`.
+Load it with:
 
-## AI Assistance
+```bash
+shiptext --config config.toml
+```
 
-This project was developed with assistance from AI tools. All design decisions, implementation direction, code review, and final changes were overseen by the project maintainer.
+You can still pass CLI options alongside a config file; explicitly supplied command-line values override the corresponding TOML values.
+
+The [configuration reference](CONFIGURATION.md) documents all CLI options, TOML settings, render modes, viewport expressions, resize behavior, and the JSON control socket.
+
+## Colors and direction
+
+The `--color` and `--background-color` options accept ANSI color names (including bright variants), `#RGB` and `#RRGGBB` hex values, `rgb(R,G,B)`, and indexed colors such as `ansi256(123)`. Use `random` or `randombright` for randomized ship colors. The background also accepts `default` to keep the terminal's own background.
+
+The `--direction` option controls the probability that a newly spawned ship moves right:
+
+- `left` or `0`: all ships move left.
+- `right` or `1`: all ships move right.
+- `0.5`: an even mix of left- and right-moving ships.
+- Any value between `0` and `1`: the corresponding probability of moving right.
+
+## Custom ship shapes
+
+You can provide your own ship shapes in a JSON file:
+
+```json
+{
+  "left": ["<==", "<==\\n<==/"],
+  "right": ["==>", "\\\\==>\\n/==>"]
+}
+```
+
+Load the file with:
+
+```bash
+shiptext --ships-file ships.json
+```
+
+Each direction has its own list of shapes. A shape can contain multiple lines; shiptext moves it as one object. At least one of the two arrays must contain a shape. If no file is supplied, the built-in shapes are used.
+
+## Terminal resizing
+
+By default, shiptext keeps the existing resize behavior. To let existing right-moving ships continue toward an expanded right edge and scale their depth when the viewport width increases, enable the TOML-only setting:
+
+```toml
+[simulation]
+continue_after_resize = true
+```
+
+Use `--clear-on-resize` if you want the terminal cleared when its dimensions change.
 
 ## License
 
-shiptext is licensed under the [MIT License](LICENSE).
+shiptext is released under the [MIT License](LICENSE).
