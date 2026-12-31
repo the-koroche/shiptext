@@ -201,6 +201,10 @@ continue_after_resize = true
 
 Use `--clear-on-resize` if you want the terminal cleared when its dimensions change.
 
+## Contributing
+
+Development setup, testing instructions, and project guidelines are documented in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 shiptext is released under the [MIT License](LICENSE).
