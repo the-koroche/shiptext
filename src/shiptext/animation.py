@@ -459,7 +459,6 @@ class Animation:
             self._stars_viewport_size = (width, height)
             return
 
-        previous_size = self._stars_viewport_size
         self.stars = [(x, y, symbol) for x, y, symbol in self.stars
                       if 0 <= x < width and 0 <= y < height]
 
