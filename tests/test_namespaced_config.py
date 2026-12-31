@@ -161,9 +161,16 @@ socket = "/tmp/shiptext.sock"
         control = FakeControl()
         animation = Animation(config)
         state = {"paused": False, "stop": False}
-        _dispatch({"command": "set", "settings": {"simulation.spawn_rate": 42}},
-                  config, control, animation, state, 80, 24)
+        _dispatch({"command": "set", "settings": {
+            "simulation.spawn_rate": 42,
+            "visual.alpha.alpha_type": "random",
+            "visual.fade.fade_in": 0.25,
+            "visual.background.color": "#101018",
+        }}, config, control, animation, state, 80, 24)
         self.assertEqual(config.spawn_rate, 42)
+        self.assertEqual(config.alpha_type, "random")
+        self.assertEqual(config.fade_in, 0.25)
+        self.assertEqual(config.background_color, "#101018")
         self.assertEqual(control.responses[-1][0], "ok")
         _dispatch({"command": "set", "settings": {"spawn_rate": 12}},
                   config, control, animation, state, 80, 24)
