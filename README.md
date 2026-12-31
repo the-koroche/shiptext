@@ -188,7 +188,12 @@ You can provide your own ship shapes in an art JSON file:
   "ships": {
     "left": ["<==", "<==\\n<==/"],
     "right": ["==>", "\\\\==>\\n/==>"]
-  }
+  },
+  "stars": [
+    {"symbol": ".", "weight": 45},
+    {"symbol": "·", "weight": 40},
+    {"symbol": "*", "weight": 15}
+  ]
 }
 ```
 
