@@ -147,7 +147,7 @@ class Config:
             field = PUBLIC_TO_INTERNAL.get(key)
             if field is None:
                 raise ValueError(f"unknown or unqualified setting: {key}")
-            if field in {"socket", "interactive", "art_path", "continue_after_resize"}:
+            if field in {"socket", "interactive", "art_path", "continue_after_resize", "stars_regenerate_on_reset"}:
                 raise ValueError(f"{key} is a startup-only setting")
             normalized[field] = value
         if "lifetime_min" in normalized and "lifetime_max" not in normalized:
@@ -163,7 +163,7 @@ class Config:
             field = PUBLIC_TO_INTERNAL.get(key)
             if field is None:
                 return False
-            if field in {"socket", "interactive", "art_path", "continue_after_resize"}:
+            if field in {"socket", "interactive", "art_path", "continue_after_resize", "stars_regenerate_on_reset"}:
                 return False
             current = getattr(self, field)
             if isinstance(current, bool):
