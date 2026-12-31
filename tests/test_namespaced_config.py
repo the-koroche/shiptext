@@ -52,6 +52,16 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(config.interactive, "block")
         self.assertEqual(config.socket, "/tmp/shiptext.sock")
 
+    def test_star_settings_are_validated(self):
+        for values, expected in (
+            ({"stars": "on"}, "stars must be a boolean"),
+            ({"stars_density": -0.1}, "stars_density must be between 0 and 1"),
+            ({"stars_density": 1.1}, "stars_density must be between 0 and 1"),
+            ({"stars_color": "not-a-color"}, "stars_color"),
+        ):
+            with self.subTest(values=values), self.assertRaisesRegex(ValueError, expected):
+                Config(**values).validate()
+
     def test_unknown_namespace_and_key_are_rejected(self):
         for source, expected in (
             ("[other]\nvalue = 1\n", "namespace"),
