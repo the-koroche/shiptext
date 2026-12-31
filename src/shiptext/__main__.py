@@ -110,7 +110,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         config = load_config(args.config) if args.config else Config()
-        art_path = Path(args.art).expanduser() if args.art_file else config.art_path
+        art_path = Path(args.art).expanduser() if args.art else config.art_path
         ship_shapes = load_art(art_path) if art_path is not None else None
         if args.lifetime is not None and (args.lifetime_min is not None or args.lifetime_max is not None):
             parser.error("--lifetime cannot be combined with --lifetime-min or --lifetime-max")
