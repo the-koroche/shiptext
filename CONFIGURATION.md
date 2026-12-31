@@ -189,6 +189,11 @@ belonging to one of the four persistent configuration namespaces.
 
 ## TOML configuration
 
+Visual settings are grouped into dedicated subsections. Flat keys under the
+former `[visual]` table are no longer accepted; move each setting into its
+corresponding `[visual.*]` subsection as shown below. The same subsection
+paths are used by the JSON control socket.
+
 A complete example using the canonical namespaced layout:
 
 ```toml
@@ -328,6 +333,8 @@ Socket setting names are fully qualified TOML paths:
     "visual.background.color": "#101018",
     "visual.alpha.alpha_type": "random",
     "visual.fade.fade_in": 0.2,
+    "visual.stars.enabled": true,
+    "visual.stars.density": 0.02,
     "render.visual_mode": "depth",
     "runtime.info": "detailed"
   }
