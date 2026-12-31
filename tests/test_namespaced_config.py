@@ -25,6 +25,7 @@ art_path = "./fleet/art.json"
 stars = true
 stars_color = "#ffeeee"
 stars_density = 0.02
+stars_regenerate_on_reset = false
 
 [render]
 fps = 75
@@ -46,6 +47,7 @@ socket = "/tmp/shiptext.sock"
         self.assertTrue(config.stars)
         self.assertEqual(config.stars_color, "#ffeeee")
         self.assertEqual(config.stars_density, 0.02)
+        self.assertFalse(config.stars_regenerate_on_reset)
         self.assertEqual(config.fps, 75)
         self.assertEqual(config.visual_mode, "depth")
         self.assertEqual(config.info, "detailed")
@@ -55,6 +57,7 @@ socket = "/tmp/shiptext.sock"
     def test_star_settings_are_validated(self):
         for values, expected in (
             ({"stars": "on"}, "stars must be a boolean"),
+            ({"stars_regenerate_on_reset": "off"}, "stars_regenerate_on_reset must be a boolean"),
             ({"stars_density": -0.1}, "stars_density must be between 0 and 1"),
             ({"stars_density": 1.1}, "stars_density must be between 0 and 1"),
             ({"stars_color": "not-a-color"}, "stars_color"),
