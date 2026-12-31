@@ -416,7 +416,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                 elif _is_restart_key(key):
                     animation = Animation(config, *(ship_shapes or (None, None)), star_types=star_types)
                 elif _is_fill_key(key):
-                    animation = Animation(config, *(ship_shapes or (None, None)))
+                    animation = Animation(config, *(ship_shapes or (None, None)), star_types=star_types)
                     fill_requested = True
                     redraw_requested = True
 
@@ -489,6 +489,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                         "frametime_ms": frame_elapsed * 1000.0,
                         "destroyed_10s": len(destroyed_times),
                     }
+                    animation._ensure_stars(width, height)
                     _draw(term, animation, config, fps, width, height, background_rgb,
                           blend_background_rgb, origin_x, origin_y, clear_screen, diagnostics)
                     redraw_requested = False
