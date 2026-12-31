@@ -10,19 +10,27 @@ easing = "sine"
 easing_type = "inout"
 continue_after_resize = false
 
-[visual]
-background_color = "#0D1117"
+[visual.ships]
 color = "#58A6FF"
+
+[visual.fade]
 fade_in = 0.18
 fade_out = 0.18
 fade_type = "invdistance"
+
+[visual.alpha]
 alpha_min = 0.18
 alpha_max = 0.95
 alpha_type = "distance"
-stars = true
-stars_color = "#ffeeee"
-stars_density = 0.01
-stars_regenerate_on_reset = false
+
+[visual.stars]
+enabled = true
+color = "#ffeeee"
+density = 0.01
+regenerate_on_reset = false
+
+[visual.background]
+color = "#0D1117"
 
 [render]
 fps = 60
