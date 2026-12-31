@@ -24,12 +24,17 @@ Rules:
 - The same value type, validation rules, and semantics apply to CLI, TOML, and
   socket configuration.
 
-The four namespaces are:
+The top-level namespaces are `simulation`, `visual`, `render`, and
+`runtime`. The `visual` namespace is divided into focused subsections:
 
 | Namespace | Responsibility |
 | --- | --- |
 | `simulation` | Ship spawning, lifetime, direction, and movement |
-| `visual` | Colors, opacity, and visual effects |
+| `visual.ships` | Ship color and custom art path |
+| `visual.fade` | Edge fading |
+| `visual.alpha` | Ship opacity, including distance-based and random opacity |
+| `visual.stars` | Static background stars |
+| `visual.background` | Terminal background color |
 | `render` | Render viewport, frame rate, and rendering mode |
 | `runtime` | Diagnostics, socket control, and application interaction mode |
 
@@ -54,23 +59,43 @@ minimum exceeds the maximum, it is clamped to the maximum. The CLI convenience
 option `--lifetime VALUE` sets a range from VALUE−2 through VALUE+2 seconds
 and is mutually exclusive with explicit lifetime bounds.
 
-### `[visual]`
+### `[visual.ships]`
 
 | Name | CLI name | Default | Description |
 | --- | --- | --- | --- |
-| `background_color` | `--background-color` | `default` | Terminal background used for rendering and compositing. |
 | `color` | `--color` | `white` | Default ship color. |
+| `art_path` | — | built-in art | Optional JSON file containing custom ship shapes and star symbols. Relative paths are resolved from the TOML file directory. Startup-only; `--art` overrides it. |
+
+### `[visual.fade]`
+
+| Name | CLI name | Default | Description |
+| --- | --- | --- | --- |
 | `fade_in` | `--fade-in` | `0.15` | Fade distance at the starting edge, as a fraction of viewport width; range 0–1. |
 | `fade_out` | `--fade-out` | `0.15` | Fade distance at the destination edge, as a fraction of viewport width; range 0–1. |
 | `fade_type` | `--fade-type` | `default` | Fade behavior: `default`, `random`, `distance`, or `invdistance`. |
+
+### `[visual.alpha]`
+
+| Name | CLI name | Default | Description |
+| --- | --- | --- | --- |
 | `alpha_min` | `--alpha-min` | `0.2` | Minimum ship opacity; range 0–1. |
 | `alpha_max` | `--alpha-max` | `1.0` | Maximum ship opacity; range 0–1. |
 | `alpha_type` | `--alpha-type` | `distance` | Opacity behavior: derive opacity from lifetime/depth (`distance`) or randomize it (`random`). |
-| `art_path` | — | built-in art | Optional JSON file containing custom ship shapes and star symbols. Relative paths are resolved from the TOML file directory. Startup-only; `--art` overrides it. |
-| `stars` | `--stars` | `false` | Show static background stars; `--stars` is equivalent to `--stars on`, and `--stars off` disables them. TOML uses a boolean. |
-| `stars_color` | `--stars-color` | `#ffeeee` | Star color. |
-| `stars_density` | `--stars-density` | `0.01` | Fraction of viewport cells occupied by stars; range 0–1. |
-| `stars_regenerate_on_reset` | — | `false` | Regenerate the star field when `R` restarts the animation. When `false`, retain existing stars. TOML-only. |
+
+### `[visual.stars]`
+
+| Name | CLI name | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | `--stars` | `false` | Show static background stars; `--stars` is equivalent to `--stars on`, and `--stars off` disables them. TOML uses a boolean. |
+| `color` | `--stars-color` | `#ffeeee` | Star color. |
+| `density` | `--stars-density` | `0.01` | Fraction of viewport cells occupied by stars; range 0–1. |
+| `regenerate_on_reset` | — | `false` | Regenerate the star field when `R` restarts the animation. When `false`, retain existing stars. TOML-only. |
+
+### `[visual.background]`
+
+| Name | CLI name | Default | Description |
+| --- | --- | --- | --- |
+| `color` | `--background-color` | `default` | Terminal background used for rendering and compositing. |
 
 Color-valued settings accept ANSI names (including bright variants), `#RGB`,
 `#RRGGBB`, `rgb(R,G,B)`, `ansi256(N)`, or `color256(N)`. N ranges from
@@ -164,6 +189,11 @@ belonging to one of the four persistent configuration namespaces.
 
 ## TOML configuration
 
+Visual settings are grouped into dedicated subsections. Flat keys under the
+former `[visual]` table are no longer accepted; move each setting into its
+corresponding `[visual.*]` subsection as shown below. The same subsection
+paths are used by the JSON control socket.
+
 A complete example using the canonical namespaced layout:
 
 ```toml
@@ -176,20 +206,28 @@ easing = "cubic"
 easing_type = "inout"
 continue_after_resize = false
 
-[visual]
-background_color = "default"
+[visual.ships]
 color = "white"
+art_path = "./art.json"
+
+[visual.fade]
 fade_in = 0.15
 fade_out = 0.15
 fade_type = "default"
+
+[visual.alpha]
 alpha_min = 0.2
 alpha_max = 1.0
 alpha_type = "distance"
-art_path = "./art.json"
-stars = true
-stars_color = "#ffeeee"
-stars_density = 0.01
-stars_regenerate_on_reset = false
+
+[visual.stars]
+enabled = true
+color = "#ffeeee"
+density = 0.01
+regenerate_on_reset = false
+
+[visual.background]
+color = "default"
 
 [render]
 x = 0
@@ -210,7 +248,7 @@ Stars that remain inside the viewport keep their positions when the terminal
 is resized. Stars outside the new bounds are removed. Newly exposed areas are
 populated at the configured star density, without redistributing new stars
 across the existing viewport. Pressing `R` preserves the star field by default.
-Set `visual.stars_regenerate_on_reset = true` to generate a new field on reset.
+Set `visual.stars.regenerate_on_reset = true` to generate a new field on reset.
 
 Load it with:
 
@@ -221,7 +259,7 @@ shiptext --config config.toml
 CLI options override matching TOML values. Unspecified values retain defaults.
 Unknown keys and invalid values should be reported as configuration errors.
 The socket path is restart-only. Configuration files use the four namespaces documented in this reference:
-`[simulation]`, `[visual]`, `[render]`, and `[runtime]`.
+`[simulation]`, the `[visual.*]` subsections, `[render]`, and `[runtime]`.
 
 ## JSON control socket
 
@@ -292,7 +330,11 @@ Socket setting names are fully qualified TOML paths:
     "simulation.spawn_rate": 0,
     "simulation.lifetime_min": 2.0,
     "simulation.lifetime_max": 8.0,
-    "visual.background_color": "#101018",
+    "visual.background.color": "#101018",
+    "visual.alpha.alpha_type": "random",
+    "visual.fade.fade_in": 0.2,
+    "visual.stars.enabled": true,
+    "visual.stars.density": 0.02,
     "render.visual_mode": "depth",
     "runtime.info": "detailed"
   }
@@ -371,13 +413,13 @@ are retained. Changing lifetime recalculates per-ship fade factors.
 
 ## Custom art JSON
 
-The file selected by `visual.art_path` or `--art` is JSON, not TOML.
+The file selected by `visual.ships.art_path` or `--art` is JSON, not TOML.
 It must contain a `ships` object with `left` and `right` arrays. At least one
 array must be non-empty. An optional `stars` array defines one-character star
 symbols and their relative positive weights; weights do not need to sum to a
 particular value. Each shape may be written either as a string (where
 literal `\\n` sequences represent line breaks) or as an array of strings, one
-per line. `--art` takes precedence over `visual.art_path`.
+per line. `--art` takes precedence over `visual.ships.art_path`.
 
 ```json
 {

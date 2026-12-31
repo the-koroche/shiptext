@@ -137,19 +137,27 @@ direction = 0.5
 easing = "cubic"
 easing_type = "inout"
 
-[visual]
+[visual.ships]
 color = "brightcyan"
-background_color = "default"
+
+[visual.background]
+color = "default"
+
+[visual.fade]
 fade_in = 0.15
 fade_out = 0.15
 fade_type = "distance"
+
+[visual.alpha]
 alpha_type = "distance"
 alpha_min = 0.2
 alpha_max = 1.0
-stars = true
-stars_color = "#ffeeee"
-stars_density = 0.01
-stars_regenerate_on_reset = false
+
+[visual.stars]
+enabled = true
+color = "#ffeeee"
+density = 0.01
+regenerate_on_reset = false
 
 [render]
 fps = 60
@@ -206,7 +214,7 @@ shiptext --art art.json
 
 Each direction has its own list of shapes. A shape can contain multiple lines; shiptext moves it as one object. At least one of the two arrays must contain a shape. The optional `stars` array defines the available static star symbols and their relative weights. If omitted, the built-in symbols are used. If no file is supplied, the built-in ship shapes and star symbols are used.
 
-Enable stars with `--stars on`; set their color and density with `--stars-color` and `--stars-density`. Density is the fraction of viewport cells occupied by stars: `0.01` means 1% (about 72 stars in a 160 × 45 viewport). Stars are static and retain their positions when the terminal is resized; newly exposed space is populated at the configured star density. Pressing `R` preserves the star field by default. Set `stars_regenerate_on_reset = true` in `[visual]` to generate a new field on restart.
+Enable stars with `--stars on`; set their color and density with `--stars-color` and `--stars-density`. Density is the fraction of viewport cells occupied by stars: `0.01` means 1% (about 72 stars in a 160 × 45 viewport). Stars are static and retain their positions when the terminal is resized; newly exposed space is populated at the configured star density. Pressing `R` preserves the star field by default. Set `regenerate_on_reset = true` in `[visual.stars]` to generate a new field on restart.
 
 ## Terminal resizing
 

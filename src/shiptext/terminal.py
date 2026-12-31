@@ -246,7 +246,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             for column, rgb in enumerate(row):
                 frame[row_index][column] = (" ", None, False, rgb)
 
-    if config.stars is True:
+    if config.stars is True and mode not in {"depth", "fade"}:
         star_rgb = parse_color(config.stars_color)
         for star_x, star_y, symbol in animation.stars:
             if 0 <= star_x < width and 0 <= star_y < height:
@@ -260,9 +260,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 for row_offset, line in enumerate(ship.shape.split("\n")):
                     row_index = ship.y + row_offset
                     if 0 <= row_index < height:
-                        for column_offset, _ in enumerate(line):
+                        for column_offset, char in enumerate(line):
                             column = x + column_offset
-                            if 0 <= column < width:
+                            if 0 <= column < width and char != " ":
                                 frame[row_index][column] = (" ", None, False, depth_rgb)
                 continue
             if color_only:

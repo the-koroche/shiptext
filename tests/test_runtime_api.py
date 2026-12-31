@@ -68,7 +68,7 @@ class RuntimeApiModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             config.with_settings({"render.fps": 30, "visual.brightness_min": 1.2})
         self.assertEqual(config.fps, 60)
-        changed = config.with_settings({"render.fps": 30, "visual.fade_in": 0.2})
+        changed = config.with_settings({"render.fps": 30, "visual.fade.fade_in": 0.2})
         self.assertEqual(changed.fps, 30)
         self.assertEqual(changed.fade_in, 0.2)
 
