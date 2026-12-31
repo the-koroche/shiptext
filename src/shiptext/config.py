@@ -30,7 +30,7 @@ class Config:
     stars: bool = False
     stars_color: str = "#ffeeee"
     stars_density: float = 0.01
-    stars_regenerate_on_reset: bool = True
+    stars_regenerate_on_reset: bool = False
     easing: str = "cubic"
     easing_type: str = "inout"
     continue_after_resize: bool = False
