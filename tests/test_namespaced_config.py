@@ -22,6 +22,9 @@ color = "cyan"
 alpha_min = 0.1
 alpha_max = 0.9
 art_path = "./fleet/art.json"
+stars = true
+stars_color = "#ffeeee"
+stars_density = 0.02
 
 [render]
 fps = 75
@@ -40,6 +43,9 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(config.spawn_rate, 25.0)
         self.assertEqual(config.color, "cyan")
         self.assertEqual(config.art_path, path.parent / "fleet" / "art.json")
+        self.assertTrue(config.stars)
+        self.assertEqual(config.stars_color, "#ffeeee")
+        self.assertEqual(config.stars_density, 0.02)
         self.assertEqual(config.fps, 75)
         self.assertEqual(config.visual_mode, "depth")
         self.assertEqual(config.info, "detailed")
@@ -80,11 +86,15 @@ socket = "/tmp/shiptext.sock"
         args = build_parser().parse_args([
             "--spawn-rate", "12", "--info", "detailed",
             "--interactive", "screensaver", "--visual-mode", "fade",
+            "--stars", "on", "--stars-color", "cyan", "--stars-density", "0.02",
         ])
         self.assertEqual(args.spawn_rate, 12)
         self.assertEqual(args.info, "detailed")
         self.assertEqual(args.interactive, "screensaver")
         self.assertEqual(args.visual_mode, "fade")
+        self.assertEqual(args.stars, "on")
+        self.assertEqual(args.stars_color, "cyan")
+        self.assertEqual(args.stars_density, 0.02)
 
     def test_replaced_cli_options_are_rejected(self):
         for option in ("--spawnrate", "--depth", "--block", "--screensaver", "--ships-file", "--art-file"):
