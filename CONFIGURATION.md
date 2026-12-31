@@ -1,7 +1,7 @@
 # Configuration and control interface
 
-This document describes shiptext's current configuration interface: startup CLI,
-TOML configuration, and the Unix-domain JSON control socket.
+This reference documents shiptext's startup CLI, TOML configuration, and
+Unix-domain JSON control socket.
 
 ## Naming conventions
 
