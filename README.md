@@ -1,8 +1,8 @@
-# shiptext
-
 <p align="center">
   <img src="docs/images/readme-banner.png" alt="shiptext terminal simulation banner" width="100%">
 </p>
+
+# shiptext
 
 **Animated ASCII ships for your terminal.**
 
