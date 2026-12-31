@@ -87,7 +87,8 @@ class RenderModeTests(unittest.TestCase):
 
         animation.update(0.0, 10, 8)
         shrunk = set(animation.stars)
-        self.assertTrue(shrunk <= expanded)
+        retained = {star for star in expanded if star[0] < 10 and star[1] < 8}
+        self.assertTrue(retained <= shrunk)
         self.assertTrue(all(0 <= x < 10 and 0 <= y < 8 for x, y, _ in shrunk))
 
     def test_star_field_can_be_inherited_by_restarted_animation(self):
