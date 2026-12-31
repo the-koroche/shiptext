@@ -250,7 +250,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         star_rgb = parse_color(config.stars_color)
         for star_x, star_y, symbol in animation.stars:
             if 0 <= star_x < width and 0 <= star_y < height:
-                frame[star_y][star_x] = (symbol, star_rgb, False, frame_background_rgb)
+                star_background = frame[star_y][star_x][3] if mode == "fade" else frame_background_rgb
+                frame[star_y][star_x] = (symbol, star_rgb, False, star_background)
 
     if mode != "fade":
         for ship, x in animation.visible_ships():
