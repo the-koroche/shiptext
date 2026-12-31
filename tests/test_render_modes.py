@@ -84,6 +84,10 @@ class RenderModeTests(unittest.TestCase):
         expanded = set(animation.stars)
         self.assertTrue(original <= expanded)
         self.assertEqual(len(expanded), 36)
+        added = expanded - original
+        self.assertTrue(added)
+        self.assertTrue(all(x >= 20 or y >= 10 for x, y, _ in added))
+        self.assertEqual(len(added), 16)
 
         animation.update(0.0, 10, 8)
         shrunk = set(animation.stars)
