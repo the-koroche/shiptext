@@ -17,11 +17,15 @@ direction = 0.25
 easing = "sine"
 easing_type = "in"
 
-[visual]
+[visual.ships]
 color = "cyan"
+art_path = "./fleet/art.json"
+
+[visual.alpha]
 alpha_min = 0.1
 alpha_max = 0.9
-art_path = "./fleet/art.json"
+
+[visual.stars]
 stars = true
 stars_color = "#ffeeee"
 stars_density = 0.02
@@ -83,7 +87,7 @@ socket = "/tmp/shiptext.sock"
         config = Config()
         updated = config.with_settings({
             "simulation.spawn_rate": 30,
-            "visual.color": "red",
+            "visual.ships.color": "red",
             "render.visual_mode": "depth",
             "runtime.info": "detailed",
         })
@@ -91,7 +95,7 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(updated.color, "red")
         self.assertEqual(updated.visual_mode, "depth")
         self.assertEqual(updated.info, "detailed")
-        stars_updated = config.with_settings({"visual.stars": True, "visual.stars_density": 0.02})
+        stars_updated = config.with_settings({"visual.stars.stars": True, "visual.stars.stars_density": 0.02})
         self.assertTrue(stars_updated.stars)
         self.assertEqual(stars_updated.stars_density, 0.02)
         with self.assertRaisesRegex(ValueError, "unknown or unqualified"):
@@ -99,9 +103,9 @@ socket = "/tmp/shiptext.sock"
         with self.assertRaisesRegex(ValueError, "startup-only"):
             config.with_settings({"runtime.interactive": "block"})
         with self.assertRaisesRegex(ValueError, "startup-only"):
-            config.with_settings({"visual.art_path": "./other.json"})
+            config.with_settings({"visual.ships.art_path": "./other.json"})
         with self.assertRaisesRegex(ValueError, "startup-only"):
-            config.with_settings({"visual.stars_regenerate_on_reset": False})
+            config.with_settings({"visual.stars.stars_regenerate_on_reset": False})
 
     def test_cli_uses_canonical_options_and_modes(self):
         args = build_parser().parse_args([
