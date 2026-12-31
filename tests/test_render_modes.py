@@ -73,6 +73,33 @@ class RenderModeTests(unittest.TestCase):
             _draw(FakeTerminal(), animation, config, 60.0, 20, 10)
         self.assertIn("<FG:255,238,238>", output.getvalue())
 
+    def test_star_field_is_preserved_when_viewport_resizes(self):
+        config = Config(stars=True, stars_density=0.1)
+        animation = Animation(config)
+        animation.update(0.0, 20, 10)
+        original = set(animation.stars)
+        self.assertEqual(len(original), 20)
+
+        animation.update(0.0, 30, 12)
+        expanded = set(animation.stars)
+        self.assertTrue(original <= expanded)
+        self.assertEqual(len(expanded), 36)
+
+        animation.update(0.0, 10, 8)
+        shrunk = set(animation.stars)
+        self.assertTrue(shrunk <= expanded)
+        self.assertTrue(all(0 <= x < 10 and 0 <= y < 8 for x, y, _ in shrunk))
+
+    def test_star_field_can_be_inherited_by_restarted_animation(self):
+        config = Config(stars=True)
+        original = Animation(config)
+        original.update(0.0, 20, 10)
+        restarted = Animation(config)
+        restarted.inherit_stars(original)
+        self.assertEqual(restarted.stars, original.stars)
+        self.assertEqual(restarted._stars_settings, original._stars_settings)
+        self.assertEqual(restarted._stars_viewport_size, original._stars_viewport_size)
+
     def test_color_mode_renders_ship_cells_as_color_blocks(self):
         config = Config(color="#FF0000", visual_mode="color", fade_in=0.0, fade_out=0.0, alpha_min=1.0, alpha_max=1.0)
         animation = Animation(config)
