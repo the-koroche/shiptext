@@ -22,6 +22,7 @@ SHIPS_LEFT = (
 )
 MAX_BATCH = 256
 MAX_SHAPE_LENGTH = 128
+DEFAULT_STAR_TYPES = ((".", 45.0), ("·", 40.0), ("*", 15.0))
 
 
 def shape_dimensions(shape: str) -> tuple[int, int]:
@@ -29,14 +30,14 @@ def shape_dimensions(shape: str) -> tuple[int, int]:
     return max(map(len, lines), default=0), len(lines)
 
 
-def load_art(path: str | Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
+def load_art(path: str | Path) -> tuple[tuple[str, ...], tuple[str, ...], tuple[tuple[str, float], ...]]:
     try:
         with Path(path).open("r", encoding="utf-8") as stream:
             data = json.load(stream)
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ValueError(f"cannot load art file: {error}") from error
-    if not isinstance(data, dict) or set(data) != {"ships"}:
-        raise ValueError('art file must be an object with exactly a "ships" object')
+    if not isinstance(data, dict) or not {"ships"} <= set(data) or set(data) - {"ships", "stars"}:
+        raise ValueError('art file must contain a "ships" object and may contain a "stars" array')
     ships = data["ships"]
     if not isinstance(ships, dict) or set(ships) != {"left", "right"}:
         raise ValueError('art "ships" must be an object with exactly "left" and "right" arrays')
@@ -68,7 +69,22 @@ def load_art(path: str | Path) -> tuple[tuple[str, ...], tuple[str, ...]]:
         result[direction] = tuple(normalized)
     if not result["left"] and not result["right"]:
         raise ValueError('at least one of "ships.left" or "ships.right" must contain a ship shape')
-    return result["left"], result["right"]
+    star_types = DEFAULT_STAR_TYPES
+    if "stars" in data:
+        definitions = data["stars"]
+        if not isinstance(definitions, list) or not definitions or len(definitions) > 256:
+            raise ValueError('"stars" must be a non-empty array with at most 256 entries')
+        parsed = []
+        for index, definition in enumerate(definitions):
+            if not isinstance(definition, dict) or set(definition) != {"symbol", "weight"}:
+                raise ValueError(f'"stars[{index}]" must contain exactly "symbol" and "weight"')
+            symbol = definition["symbol"]
+            if not isinstance(symbol, str) or len(symbol) != 1 or symbol.isspace() or not symbol.isprintable():
+                raise ValueError(f'"stars[{index}].symbol" must be one printable non-whitespace character')
+            weight = _number(definition["weight"], f"stars[{index}].weight", 0.000001, 1_000_000.0)
+            parsed.append((symbol, weight))
+        star_types = tuple(parsed)
+    return result["left"], result["right"], star_types
 
 MAX_COORDINATE = 1_000_000.0
 
@@ -205,10 +221,13 @@ class Ship:
 
 
 class Animation:
-    def __init__(self, config: Config, ships_left=None, ships_right=None) -> None:
+    def __init__(self, config: Config, ships_left=None, ships_right=None, star_types=None) -> None:
         self.config = config
         self.ships_left = tuple(SHIPS_LEFT if ships_left is None else ships_left)
         self.ships_right = tuple(SHIPS_RIGHT if ships_right is None else ships_right)
+        self.star_types = tuple(DEFAULT_STAR_TYPES if star_types is None else star_types)
+        self.stars: list[tuple[int, int, str]] = []
+        self._stars_size: tuple[int, int] | None = None
         self.ships: list[Ship] = []
         self.spawn_clock = 0.0
         self.elapsed = 0.0
@@ -421,7 +440,23 @@ class Animation:
         self.ships[self.ships.index(ship)] = replacement
         return replacement
 
+    def _ensure_stars(self, width: int, height: int) -> None:
+        size = (width, height)
+        if self._stars_size == size:
+            return
+        self._stars_size = size
+        self.stars = []
+        if not self.config.stars or width <= 0 or height <= 0 or self.config.stars_density <= 0:
+            return
+        total = width * height
+        count = min(total, round(total * self.config.stars_density))
+        positions = random.sample(range(total), count)
+        symbols, weights = zip(*self.star_types)
+        self.stars = [(position % width, position // width, random.choices(symbols, weights=weights, k=1)[0])
+                      for position in positions]
+
     def update(self, dt: float, width: int, height: int) -> list[Ship]:
+        self._ensure_stars(width, height)
         dt = min(max(dt, 0.0), 0.1)
         self.elapsed += dt
         if self._last_width is not None and width > self._last_width:
