@@ -1,0 +1,30 @@
+# shiptext — Showcase
+# A dense, flowing scene that highlights the depth visualization.
+
+[simulation]
+spawn_rate = 7.0
+lifetime_min = 8.0
+lifetime_max = 20.0
+direction = 0.5
+easing = "sine"
+easing_type = "inout"
+continue_after_resize = false
+
+[visual]
+background_color = "#0D1117"
+color = "#58A6FF"
+fade_in = 0.18
+fade_out = 0.18
+fade_type = "invdistance"
+alpha_min = 0.18
+alpha_max = 0.95
+alpha_type = "distance"
+
+[render]
+fps = 60
+visual_mode = "depth"
+clear_on_resize = false
+
+[runtime]
+info = "off"
+interactive = "default"
