@@ -21,7 +21,7 @@ easing_type = "in"
 color = "cyan"
 alpha_min = 0.1
 alpha_max = 0.9
-ships_path = "./fleet/ships.json"
+art_path = "./fleet/art.json"
 
 [render]
 fps = 75
@@ -39,7 +39,7 @@ socket = "/tmp/shiptext.sock"
             config = load_config(path)
         self.assertEqual(config.spawn_rate, 25.0)
         self.assertEqual(config.color, "cyan")
-        self.assertEqual(config.ships_path, path.parent / "fleet" / "ships.json")
+        self.assertEqual(config.art_path, path.parent / "fleet" / "art.json")
         self.assertEqual(config.fps, 75)
         self.assertEqual(config.visual_mode, "depth")
         self.assertEqual(config.info, "detailed")
@@ -74,7 +74,7 @@ socket = "/tmp/shiptext.sock"
         with self.assertRaisesRegex(ValueError, "startup-only"):
             config.with_settings({"runtime.interactive": "block"})
         with self.assertRaisesRegex(ValueError, "startup-only"):
-            config.with_settings({"visual.ships_path": "./other.json"})
+            config.with_settings({"visual.art_path": "./other.json"})
 
     def test_cli_uses_canonical_options_and_modes(self):
         args = build_parser().parse_args([
@@ -87,7 +87,7 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(args.visual_mode, "fade")
 
     def test_replaced_cli_options_are_rejected(self):
-        for option in ("--spawnrate", "--depth", "--block", "--screensaver"):
+        for option in ("--spawnrate", "--depth", "--block", "--screensaver", "--ships-file"):
             with self.subTest(option=option), self.assertRaises(SystemExit):
                 build_parser().parse_args([option])
 
