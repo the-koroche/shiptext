@@ -227,7 +227,8 @@ class Animation:
         self.ships_right = tuple(SHIPS_RIGHT if ships_right is None else ships_right)
         self.star_types = tuple(DEFAULT_STAR_TYPES if star_types is None else star_types)
         self.stars: list[tuple[int, int, str]] = []
-        self._stars_size: tuple[int, int, bool, float] | None = None
+        self._stars_settings: tuple[bool, float] | None = None
+        self._stars_viewport_size: tuple[int, int] | None = None
         self.ships: list[Ship] = []
         self.spawn_clock = 0.0
         self.elapsed = 0.0
@@ -440,20 +441,42 @@ class Animation:
         self.ships[self.ships.index(ship)] = replacement
         return replacement
 
+    def inherit_stars(self, other: Animation) -> None:
+        """Keep the existing star field when creating a new ship animation."""
+        self.stars = other.stars.copy()
+        self._stars_settings = other._stars_settings
+        self._stars_viewport_size = other._stars_viewport_size
+
     def _ensure_stars(self, width: int, height: int) -> None:
-        size = (width, height, self.config.stars, self.config.stars_density)
-        if self._stars_size == size:
-            return
-        self._stars_size = size
-        self.stars = []
+        settings = (self.config.stars, self.config.stars_density)
+        if self._stars_settings != settings:
+            self._stars_settings = settings
+            self.stars = []
+            self._stars_viewport_size = None
+
         if not self.config.stars or width <= 0 or height <= 0 or self.config.stars_density <= 0:
+            self.stars = []
+            self._stars_viewport_size = (width, height)
             return
+
+        previous_size = self._stars_viewport_size
+        self.stars = [(x, y, symbol) for x, y, symbol in self.stars
+                      if 0 <= x < width and 0 <= y < height]
+
         total = width * height
-        count = min(total, round(total * self.config.stars_density))
-        positions = random.sample(range(total), count)
-        symbols, weights = zip(*self.star_types)
-        self.stars = [(position % width, position // width, random.choices(symbols, weights=weights, k=1)[0])
-                      for position in positions]
+        target_count = min(total, round(total * self.config.stars_density))
+        missing_count = max(0, target_count - len(self.stars))
+        if missing_count:
+            occupied = {y * width + x for x, y, _ in self.stars}
+            available = [position for position in range(total) if position not in occupied]
+            positions = random.sample(available, min(missing_count, len(available)))
+            symbols, weights = zip(*self.star_types)
+            self.stars.extend(
+                (position % width, position // width,
+                 random.choices(symbols, weights=weights, k=1)[0])
+                for position in positions
+            )
+        self._stars_viewport_size = (width, height)
 
     def update(self, dt: float, width: int, height: int) -> list[Ship]:
         self._ensure_stars(width, height)
