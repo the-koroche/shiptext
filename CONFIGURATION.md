@@ -70,6 +70,7 @@ and is mutually exclusive with explicit lifetime bounds.
 | `stars` | `--stars` | `false` | Show static background stars; `--stars` is equivalent to `--stars on`, and `--stars off` disables them. TOML uses a boolean. |
 | `stars_color` | `--stars-color` | `#ffeeee` | Star color. |
 | `stars_density` | `--stars-density` | `0.01` | Fraction of viewport cells occupied by stars; range 0–1. |
+| `stars_regenerate_on_reset` | — | `true` | Regenerate the star field when `R` restarts the animation. When `false`, retain existing stars. TOML-only. |
 
 Color-valued settings accept ANSI names (including bright variants), `#RGB`,
 `#RRGGBB`, `rgb(R,G,B)`, `ansi256(N)`, or `color256(N)`. N ranges from
@@ -188,6 +189,7 @@ art_path = "./art.json"
 stars = true
 stars_color = "#ffeeee"
 stars_density = 0.01
+stars_regenerate_on_reset = false
 
 [render]
 x = 0
@@ -203,6 +205,12 @@ info = "off"
 interactive = "default"
 # socket = "/tmp/shiptext.sock"
 ```
+
+Stars that remain inside the viewport keep their positions when the terminal
+is resized. Stars outside the new bounds are removed; when the viewport grows,
+new stars are added only as needed. Pressing `R` regenerates the star field by
+default. Set `visual.stars_regenerate_on_reset = false` to preserve it across
+animation restarts.
 
 Load it with:
 
