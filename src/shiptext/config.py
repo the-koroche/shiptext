@@ -10,7 +10,11 @@ from shiptext.expressions import validate_expression
 
 NAMESPACES = {
     "simulation": {"spawn_rate": "spawn_rate", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type", "continue_after_resize": "continue_after_resize"},
-    "visual": {"background_color": "background_color", "color": "color", "fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type", "alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type", "art_path": "art_path", "stars": "stars", "stars_color": "stars_color", "stars_density": "stars_density", "stars_regenerate_on_reset": "stars_regenerate_on_reset"},
+    "visual.ships": {"color": "color", "art_path": "art_path"},
+    "visual.fade": {"fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type"},
+    "visual.alpha": {"alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type"},
+    "visual.stars": {"stars": "stars", "stars_color": "stars_color", "stars_density": "stars_density", "stars_regenerate_on_reset": "stars_regenerate_on_reset"},
+    "visual.background": {"background_color": "background_color"},
     "render": {"x": "x", "y": "y", "width": "width", "height": "height", "fps": "fps", "clear_on_resize": "clear_on_resize", "visual_mode": "visual_mode"},
     "runtime": {"socket": "socket", "info": "info", "interactive": "interactive"},
 }
@@ -183,20 +187,29 @@ def _flatten_namespaced(data: dict) -> dict:
     if not isinstance(data, dict):
         raise ValueError("TOML configuration must contain namespace tables")
     flattened = {}
-    unknown_tables = set(data) - set(NAMESPACES)
-    if unknown_tables:
-        raise ValueError(f"unknown configuration namespace(s): {', '.join(sorted(unknown_tables))}")
-    for namespace, values in data.items():
-        if not isinstance(values, dict):
-            raise ValueError(f"[{namespace}] must be a TOML table")
-        allowed = NAMESPACES[namespace]
-        unknown = set(values) - set(allowed)
-        if unknown:
-            raise ValueError(f"unknown option(s) in [{namespace}]: {', '.join(sorted(unknown))}")
-        for name, value in values.items():
-            flattened[allowed[name]] = value
-    return flattened
 
+    def visit(table: dict, prefix: str = "") -> None:
+        for name, values in table.items():
+            namespace = f"{prefix}.{name}" if prefix else name
+            allowed = NAMESPACES.get(namespace)
+            if allowed is not None:
+                if not isinstance(values, dict):
+                    raise ValueError(f"[{namespace}] must be a TOML table")
+                unknown = set(values) - set(allowed)
+                if unknown:
+                    raise ValueError(f"unknown option(s) in [{namespace}]: {', '.join(sorted(unknown))}")
+                for option, value in values.items():
+                    flattened[allowed[option]] = value
+                continue
+            if any(candidate.startswith(namespace + ".") for candidate in NAMESPACES):
+                if not isinstance(values, dict):
+                    raise ValueError(f"[{namespace}] must contain nested TOML tables")
+                visit(values, namespace)
+                continue
+            raise ValueError(f"unknown configuration namespace: {namespace}")
+
+    visit(data)
+    return flattened
 
 def load_config(path: str | Path) -> Config:
     with Path(path).open("rb") as stream:
