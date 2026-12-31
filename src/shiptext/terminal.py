@@ -414,9 +414,15 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                 elif _is_info_key(key):
                     config.info = {"off": "simple", "simple": "detailed", "detailed": "off"}[config.info]
                 elif _is_restart_key(key):
+                    previous_animation = animation
                     animation = Animation(config, *(ship_shapes or (None, None)), star_types=star_types)
+                    if not config.stars_regenerate_on_reset:
+                        animation.inherit_stars(previous_animation)
                 elif _is_fill_key(key):
+                    previous_animation = animation
                     animation = Animation(config, *(ship_shapes or (None, None)), star_types=star_types)
+                    if not config.stars_regenerate_on_reset:
+                        animation.inherit_stars(previous_animation)
                     fill_requested = True
                     redraw_requested = True
 
