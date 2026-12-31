@@ -192,7 +192,7 @@ Each direction has its own list of shapes. A shape can contain multiple lines; s
 
 ## Terminal resizing
 
-By default, shiptext keeps the existing resize behavior. To let existing right-moving ships continue toward an expanded right edge and scale their depth when the viewport width increases, enable the TOML-only setting:
+By default, resizing does not change the target coordinates or depth values of ships already in the scene. To make existing right-moving ships continue toward an expanded right edge at their current speed and scale the depth of all existing ships proportionally when the viewport width increases, enable the TOML-only setting:
 
 ```toml
 [simulation]
