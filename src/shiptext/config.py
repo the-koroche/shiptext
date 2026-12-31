@@ -10,7 +10,7 @@ from shiptext.expressions import validate_expression
 
 NAMESPACES = {
     "simulation": {"spawn_rate": "spawn_rate", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type", "continue_after_resize": "continue_after_resize"},
-    "visual": {"background_color": "background_color", "color": "color", "fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type", "alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type", "art_path": "art_path"},
+    "visual": {"background_color": "background_color", "color": "color", "fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type", "alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type", "art_path": "art_path", "stars": "stars", "stars_color": "stars_color", "stars_density": "stars_density"},
     "render": {"x": "x", "y": "y", "width": "width", "height": "height", "fps": "fps", "clear_on_resize": "clear_on_resize", "visual_mode": "visual_mode"},
     "runtime": {"socket": "socket", "info": "info", "interactive": "interactive"},
 }
@@ -27,6 +27,9 @@ class Config:
     color: str = "white"
     background_color: str = "default"
     art_path: Path | None = None
+    stars: bool = False
+    stars_color: str = "#ffeeee"
+    stars_density: float = 0.01
     easing: str = "cubic"
     easing_type: str = "inout"
     continue_after_resize: bool = False
@@ -51,7 +54,7 @@ class Config:
             validate_expression(getattr(self, name), name)
         if isinstance(self.fps, bool) or not isinstance(self.fps, int):
             raise ValueError("fps must be an integer")
-        numeric = {"spawn_rate": self.spawn_rate, "lifetime_min": self.lifetime_min, "lifetime_max": self.lifetime_max, "fade_in": self.fade_in, "fade_out": self.fade_out, "alpha_min": self.alpha_min, "alpha_max": self.alpha_max}
+        numeric = {"spawn_rate": self.spawn_rate, "lifetime_min": self.lifetime_min, "lifetime_max": self.lifetime_max, "fade_in": self.fade_in, "fade_out": self.fade_out, "alpha_min": self.alpha_min, "alpha_max": self.alpha_max, "stars_density": self.stars_density}
         for name, value in numeric.items():
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
                 raise ValueError(f"{name} must be a finite number")
@@ -76,6 +79,8 @@ class Config:
             raise ValueError("interactive must be default, screensaver, or block")
         if not isinstance(self.visual_mode, str) or self.visual_mode not in {"normal", "no-shape", "depth", "no-depth", "color", "fade"}:
             raise ValueError("visual_mode must be normal, no-shape, depth, no-depth, color, or fade")
+        if not isinstance(self.stars, bool):
+            raise ValueError("stars must be a boolean")
         if not isinstance(self.clear_on_resize, bool):
             raise ValueError("clear_on_resize must be a boolean")
         if not isinstance(self.continue_after_resize, bool):
@@ -84,7 +89,7 @@ class Config:
             raise ValueError("socket must be a path string")
         if self.art_path is not None and not isinstance(self.art_path, Path):
             raise ValueError("art_path must be a path or None")
-        for name in ("color", "background_color", "easing", "easing_type", "fade_type", "alpha_type"):
+        for name in ("color", "background_color", "stars_color", "easing", "easing_type", "fade_type", "alpha_type"):
             if not isinstance(getattr(self, name), str):
                 raise ValueError(f"{name} must be a string")
         self.easing = {"exp": "exponential", "sin": "sine"}.get(self.easing.lower(), self.easing.lower())
@@ -93,6 +98,7 @@ class Config:
         self.alpha_type = self.alpha_type.lower()
         self.color = self.color.lower()
         self.background_color = self.background_color.lower()
+        self.stars_color = self.stars_color.lower()
         if not 1 <= self.fps <= 240:
             raise ValueError("fps must be between 1 and 240")
         if self.spawn_rate < 0:
@@ -109,6 +115,8 @@ class Config:
         if self.color not in {"random", "randombright"}:
             try: parse_color(self.color)
             except ValueError as error: raise ValueError(f"color: {error}") from None
+        try: parse_color(self.stars_color)
+        except ValueError as error: raise ValueError(f"stars_color: {error}") from None
         if self.easing not in {"linear", "quad", "cubic", "exponential", "sine"}:
             raise ValueError("easing must be linear, quad, cubic, exponential, or sine")
         if self.easing_type not in {"in", "out", "inout"}:
@@ -119,6 +127,8 @@ class Config:
             raise ValueError("fade_type must be default, random, distance, or invdistance")
         if self.alpha_type not in {"distance", "random"}:
             raise ValueError("alpha_type must be distance or random")
+        if not 0 <= self.stars_density <= 1:
+            raise ValueError("stars_density must be between 0 and 1")
         if not 0 <= self.alpha_min <= 1 or not 0 <= self.alpha_max <= 1:
             raise ValueError("alpha values must be between 0 and 1")
         if self.alpha_min > self.alpha_max:
