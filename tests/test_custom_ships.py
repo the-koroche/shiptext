@@ -18,10 +18,11 @@ class CustomShipTests(unittest.TestCase):
                 }
             }), encoding="utf-8")
 
-            left, right = load_art(path)
+            left, right, stars = load_art(path)
 
         self.assertEqual(left, ("<==", "<==\n<==/"))
         self.assertEqual(right, ("==>", "\\==>\n/==>"))
+        self.assertEqual(stars, ((".", 45.0), ("·", 40.0), ("*", 15.0)))
         self.assertEqual(shape_dimensions(left[1]), (4, 2))
 
     def test_rejects_missing_or_empty_direction(self):
