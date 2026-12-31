@@ -67,7 +67,7 @@ and is mutually exclusive with explicit lifetime bounds.
 | `alpha_max` | `--alpha-max` | `1.0` | Maximum ship opacity; range 0–1. |
 | `alpha_type` | `--alpha-type` | `distance` | Opacity behavior: derive opacity from lifetime/depth (`distance`) or randomize it (`random`). |
 | `art_path` | — | built-in art | Optional JSON file containing custom ship shapes and star symbols. Relative paths are resolved from the TOML file directory. Startup-only; `--art` overrides it. |
-| `stars` | `--stars` | `false` | Show static background stars; CLI values are `on` or `off`, TOML uses a boolean. |
+| `stars` | `--stars` | `false` | Show static background stars; `--stars` is equivalent to `--stars on`, and `--stars off` disables them. TOML uses a boolean. |
 | `stars_color` | `--stars-color` | `#ffeeee` | Star color. |
 | `stars_density` | `--stars-density` | `0.01` | Fraction of viewport cells occupied by stars; range 0–1. |
 
