@@ -19,6 +19,9 @@ fade_type = "invdistance"
 alpha_min = 0.18
 alpha_max = 0.95
 alpha_type = "distance"
+stars = true
+stars_color = "#ffeeee"
+stars_density = 0.01
 
 [render]
 fps = 60
