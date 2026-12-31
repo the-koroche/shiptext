@@ -73,6 +73,30 @@ class RenderModeTests(unittest.TestCase):
             _draw(FakeTerminal(), animation, config, 60.0, 20, 10)
         self.assertIn("<FG:255,238,238>", output.getvalue())
 
+    def test_stars_are_hidden_in_depth_and_fade_modes(self):
+        for mode in ("depth", "fade"):
+            with self.subTest(mode=mode):
+                config = Config(stars=True, visual_mode=mode, info="off")
+                animation = Animation(config, star_types=(("Z", 1.0),))
+                animation.update(0.0, 20, 10)
+                self.assertTrue(animation.stars)
+                output = io.StringIO()
+                with patch.object(sys, "stdout", output):
+                    _draw(FakeTerminal(), animation, config, 60.0, 20, 10)
+                self.assertNotIn("Z", output.getvalue())
+
+    def test_depth_mode_preserves_spaces_in_multiline_ship_shapes(self):
+        config = Config(visual_mode="depth", info="off")
+        animation = Animation(config)
+        animation.spawn({"shape": "A B", "x": 1, "y": 0,
+                         "lifetime": config.lifetime_min}, 10, 2)
+        output = io.StringIO()
+        with patch.object(sys, "stdout", output):
+            _draw(FakeTerminal(), animation, config, 60.0, 10, 2)
+        # The two occupied cells are separated by a space, so they must
+        # produce two independent depth-color runs rather than one solid bar.
+        self.assertEqual(output.getvalue().count("<BG:255,255,255>"), 2)
+
     def test_star_field_is_preserved_when_viewport_resizes(self):
         config = Config(stars=True, stars_density=0.1)
         animation = Animation(config)
