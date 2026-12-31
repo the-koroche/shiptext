@@ -55,7 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("-c", "--config", metavar="PATH", help="load settings from a TOML file")
     parser.add_argument("--art", metavar="PATH", help="load custom visual elements from a JSON file")
-    add_argument("--stars", choices=("off", "on"), help="show static background stars", display_default="off")
+    add_argument("--stars", nargs="?", const="on", choices=("off", "on"), help="show static background stars (optionally on/off)", display_default="off")
     add_argument("--stars-color", help="star color: ANSI names, #RGB/#RRGGBB, rgb(R,G,B), ansi256(N)", display_default=defaults.stars_color)
     add_argument("--stars-density", type=float, help="fraction of terminal cells occupied by stars (0–1)", display_default=f"{defaults.stars_density:g}")
     add_argument("-x", help="left edge of the rendering area; supports arithmetic expressions", display_default="0")
