@@ -1,5 +1,5 @@
 # shiptext — Showcase
-# A dense, flowing scene that highlights the depth visualization.
+# A dense, flowing scene showcasing ships, fading, and background stars.
 
 [simulation]
 spawn_rate = 7.0
@@ -34,7 +34,7 @@ color = "#0D1117"
 
 [render]
 fps = 60
-visual_mode = "depth"
+visual_mode = "normal"
 clear_on_resize = false
 
 [runtime]
