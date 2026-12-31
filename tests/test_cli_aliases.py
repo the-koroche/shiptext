@@ -25,6 +25,18 @@ class CliAliasTests(unittest.TestCase):
         self.assertEqual(args.color, "cyan")
         self.assertEqual(args.background_color, "default")
 
+    def test_on_off_options_default_to_on_when_value_is_omitted(self):
+        parser = build_parser()
+        for option in ("--stars", "--clear-on-resize", "--ignore-runtime-exceptions"):
+            with self.subTest(option=option):
+                self.assertEqual(getattr(parser.parse_args([option]), option[2:].replace("-", "_")), "on")
+
+    def test_on_off_options_accept_explicit_off(self):
+        args = build_parser().parse_args(["--stars", "off", "--clear-on-resize", "off", "--ignore-runtime-exceptions", "off"])
+        self.assertEqual(args.stars, "off")
+        self.assertEqual(args.clear_on_resize, "off")
+        self.assertEqual(args.ignore_runtime_exceptions, "off")
+
     def test_socket_short_alias_does_not_conflict_with_spawnrate(self):
         args = build_parser().parse_args(["-s", "5", "-S", "/tmp/shiptext.sock"])
         self.assertEqual(args.spawn_rate, 5.0)
