@@ -10,7 +10,7 @@ from shiptext.expressions import validate_expression
 
 NAMESPACES = {
     "simulation": {"spawn_rate": "spawn_rate", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type", "continue_after_resize": "continue_after_resize"},
-    "visual": {"background_color": "background_color", "color": "color", "fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type", "alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type", "art_path": "art_path", "stars": "stars", "stars_color": "stars_color", "stars_density": "stars_density"},
+    "visual": {"background_color": "background_color", "color": "color", "fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type", "alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type", "art_path": "art_path", "stars": "stars", "stars_color": "stars_color", "stars_density": "stars_density", "stars_regenerate_on_reset": "stars_regenerate_on_reset"},
     "render": {"x": "x", "y": "y", "width": "width", "height": "height", "fps": "fps", "clear_on_resize": "clear_on_resize", "visual_mode": "visual_mode"},
     "runtime": {"socket": "socket", "info": "info", "interactive": "interactive"},
 }
@@ -30,6 +30,7 @@ class Config:
     stars: bool = False
     stars_color: str = "#ffeeee"
     stars_density: float = 0.01
+    stars_regenerate_on_reset: bool = True
     easing: str = "cubic"
     easing_type: str = "inout"
     continue_after_resize: bool = False
@@ -81,6 +82,8 @@ class Config:
             raise ValueError("visual_mode must be normal, no-shape, depth, no-depth, color, or fade")
         if not isinstance(self.stars, bool):
             raise ValueError("stars must be a boolean")
+        if not isinstance(self.stars_regenerate_on_reset, bool):
+            raise ValueError("stars_regenerate_on_reset must be a boolean")
         if not isinstance(self.clear_on_resize, bool):
             raise ValueError("clear_on_resize must be a boolean")
         if not isinstance(self.continue_after_resize, bool):
