@@ -22,6 +22,7 @@ alpha_type = "distance"
 stars = true
 stars_color = "#ffeeee"
 stars_density = 0.01
+stars_regenerate_on_reset = false
 
 [render]
 fps = 60
