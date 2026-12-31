@@ -10,7 +10,7 @@ from shiptext.expressions import validate_expression
 
 NAMESPACES = {
     "simulation": {"spawn_rate": "spawn_rate", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type", "continue_after_resize": "continue_after_resize"},
-    "visual": {"background_color": "background_color", "color": "color", "fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type", "alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type", "ships_path": "ships_path"},
+    "visual": {"background_color": "background_color", "color": "color", "fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type", "alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type", "art_path": "art_path"},
     "render": {"x": "x", "y": "y", "width": "width", "height": "height", "fps": "fps", "clear_on_resize": "clear_on_resize", "visual_mode": "visual_mode"},
     "runtime": {"socket": "socket", "info": "info", "interactive": "interactive"},
 }
@@ -26,7 +26,7 @@ class Config:
     direction: float | str = 1.0
     color: str = "white"
     background_color: str = "default"
-    ships_path: Path | None = None
+    art_path: Path | None = None
     easing: str = "cubic"
     easing_type: str = "inout"
     continue_after_resize: bool = False
@@ -82,8 +82,8 @@ class Config:
             raise ValueError("continue_after_resize must be a boolean")
         if not isinstance(self.socket, str):
             raise ValueError("socket must be a path string")
-        if self.ships_path is not None and not isinstance(self.ships_path, Path):
-            raise ValueError("ships_path must be a path or None")
+        if self.art_path is not None and not isinstance(self.art_path, Path):
+            raise ValueError("art_path must be a path or None")
         for name in ("color", "background_color", "easing", "easing_type", "fade_type", "alpha_type"):
             if not isinstance(getattr(self, name), str):
                 raise ValueError(f"{name} must be a string")
@@ -134,7 +134,7 @@ class Config:
             field = PUBLIC_TO_INTERNAL.get(key)
             if field is None:
                 raise ValueError(f"unknown or unqualified setting: {key}")
-            if field in {"socket", "interactive", "ships_path", "continue_after_resize"}:
+            if field in {"socket", "interactive", "art_path", "continue_after_resize"}:
                 raise ValueError(f"{key} is a startup-only setting")
             normalized[field] = value
         if "lifetime_min" in normalized and "lifetime_max" not in normalized:
@@ -150,7 +150,7 @@ class Config:
             field = PUBLIC_TO_INTERNAL.get(key)
             if field is None:
                 return False
-            if field in {"socket", "interactive", "ships_path", "continue_after_resize"}:
+            if field in {"socket", "interactive", "art_path", "continue_after_resize"}:
                 return False
             current = getattr(self, field)
             if isinstance(current, bool):
@@ -189,13 +189,13 @@ def load_config(path: str | Path) -> Config:
     with Path(path).open("rb") as stream:
         data = tomllib.load(stream)
     options = _flatten_namespaced(data)
-    if "ships_path" in options:
-        if not isinstance(options["ships_path"], str) or not options["ships_path"]:
-            raise ValueError("visual.ships_path must be a non-empty path string")
-        ships_path = Path(options["ships_path"]).expanduser()
-        if not ships_path.is_absolute():
-            ships_path = Path(path).expanduser().resolve().parent / ships_path
-        options["ships_path"] = ships_path.resolve()
+    if "art_path" in options:
+        if not isinstance(options["art_path"], str) or not options["art_path"]:
+            raise ValueError("visual.art_path must be a non-empty path string")
+        art_path = Path(options["art_path"]).expanduser()
+        if not art_path.is_absolute():
+            art_path = Path(path).expanduser().resolve().parent / art_path
+        options["art_path"] = art_path.resolve()
     if "lifetime_min" in options and "lifetime_max" not in options:
         options["lifetime_max"] = options["lifetime_min"] + 2.0
     elif "lifetime_max" in options and "lifetime_min" not in options:
