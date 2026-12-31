@@ -246,6 +246,12 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             for column, rgb in enumerate(row):
                 frame[row_index][column] = (" ", None, False, rgb)
 
+    if config.stars:
+        star_rgb = parse_color(config.stars_color)
+        for star_x, star_y, symbol in animation.stars:
+            if 0 <= star_x < width and 0 <= star_y < height:
+                frame[star_y][star_x] = (symbol, star_rgb, False, frame_background_rgb)
+
     if mode != "fade":
         for ship, x in animation.visible_ships():
             if depth:
@@ -367,11 +373,11 @@ def _read_key(term: Terminal, block: bool) -> str:
     return "" if block else str(term.inkey(timeout=0, esc_delay=0))
 
 
-def _run_loop(term: Terminal, config: Config, ship_shapes=None,
+def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
               ignore_runtime_exceptions: bool = False, prefill: bool = False) -> None:
     block = config.interactive == "block"
     screensaver = config.interactive == "screensaver"
-    animation = Animation(config, *(ship_shapes or (None, None)))
+    animation = Animation(config, *(ship_shapes or (None, None)), star_types=star_types)
     fill_requested = prefill
     redraw_requested = prefill
     previous = time.monotonic()
@@ -407,7 +413,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None,
                 elif _is_info_key(key):
                     config.info = {"off": "simple", "simple": "detailed", "detailed": "off"}[config.info]
                 elif _is_restart_key(key):
-                    animation = Animation(config, *(ship_shapes or (None, None)))
+                    animation = Animation(config, *(ship_shapes or (None, None)), star_types=star_types)
                 elif _is_fill_key(key):
                     animation = Animation(config, *(ship_shapes or (None, None)))
                     fill_requested = True
@@ -496,7 +502,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None,
                     time.sleep(delay)
 
 
-def run(config: Config, ship_shapes=None, ignore_runtime_exceptions: bool = False,
+def run(config: Config, ship_shapes=None, star_types=None, ignore_runtime_exceptions: bool = False,
         prefill: bool = False) -> None:
     term = Terminal()
     if not sys.stdin.isatty() or not sys.stdout.isatty():
@@ -505,6 +511,6 @@ def run(config: Config, ship_shapes=None, ignore_runtime_exceptions: bool = Fals
         with _signal_policy(config.interactive == "block"):
             with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
                 with _disable_software_flow_control(sys.stdin.fileno()):
-                    _run_loop(term, config, ship_shapes, ignore_runtime_exceptions, prefill)
+                    _run_loop(term, config, ship_shapes, star_types, ignore_runtime_exceptions, prefill)
     except _QuitRequested:
         pass
