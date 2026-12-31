@@ -48,13 +48,11 @@ Run the complete test suite from the repository root:
 python -m pytest -q
 ```
 
-Run an individual test file when working on a specific area:
+Run an individual test file when working on a specific area. For example:
 
 ```bash
-python -m pytest tests/test_<area>.py -q
+python -m pytest tests/test_resize_continuation.py -q
 ```
-
-Replace `<area>` with the relevant test module name.
 
 Contributions should include tests for new behavior and for bug fixes whenever the behavior can be tested automatically. Update existing tests when an intentional behavior change makes their expectations obsolete. Do not remove coverage merely to make a test suite pass.
 
@@ -87,7 +85,7 @@ Do not add aliases or alternate configuration paths without a clear compatibilit
 
 ### Tests should describe behavior
 
-Tests should verify observable behavior rather than depend unnecessarily on private implementation details.
+Tests should verify observable behavior rather than depend unnecessarily on private implementation details. Follow the style of the surrounding code; the repository does not currently enforce a separate formatter or linter.
 
 - Cover normal use and relevant boundary cases.
 - Include invalid-input cases when validation is part of the feature.
