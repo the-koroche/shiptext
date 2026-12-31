@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 from shiptext import __version__
-from shiptext.animation import load_ship_shapes
+from shiptext.animation import load_art
 from shiptext.config import Config, load_config
 from shiptext.terminal import run
 
@@ -54,7 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("-c", "--config", metavar="PATH", help="load settings from a TOML file")
-    parser.add_argument("-sf", "--ships-file", metavar="PATH", help="load custom left/right ship shapes from a JSON file")
+    parser.add_argument("-af", "--art-file", dest="art_file", metavar="PATH", help="load custom visual elements from a JSON file")
     add_argument("-x", help="left edge of the rendering area; supports arithmetic expressions", display_default="0")
     add_argument("-y", help="top edge of the rendering area; supports arithmetic expressions", display_default="0")
     add_argument("-W", "--width", help="rendering area width; supports viewport variables and arithmetic expressions", display_default="width")
@@ -110,8 +110,8 @@ def main() -> int:
     args = parser.parse_args()
     try:
         config = load_config(args.config) if args.config else Config()
-        ships_path = Path(args.ships_file).expanduser() if args.ships_file else config.ships_path
-        ship_shapes = load_ship_shapes(ships_path) if ships_path is not None else None
+        art_path = Path(args.art_file).expanduser() if args.art_file else config.art_path
+        ship_shapes = load_art(art_path) if art_path is not None else None
         if args.lifetime is not None and (args.lifetime_min is not None or args.lifetime_max is not None):
             parser.error("--lifetime cannot be combined with --lifetime-min or --lifetime-max")
         if args.lifetime is not None:
