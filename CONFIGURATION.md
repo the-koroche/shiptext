@@ -1,7 +1,7 @@
 # Configuration and control interface
 
-This document describes shiptext's current configuration interface: startup CLI,
-TOML configuration, and the Unix-domain JSON control socket.
+This reference documents shiptext's startup CLI, TOML configuration, and
+Unix-domain JSON control socket.
 
 ## Naming conventions
 
@@ -35,8 +35,7 @@ The four namespaces are:
 
 ## Configuration reference
 
-Each table below is the canonical reference for its namespace, including the current defaults. A dash in the CLI column means
-that the setting has no planned CLI option yet.
+Each table below is the reference for its namespace, including the default values. A dash in the CLI column means that the setting has no direct CLI option; its configuration method is explained in the description.
 
 ### `[simulation]`
 
@@ -48,7 +47,7 @@ that the setting has no planned CLI option yet.
 | `direction` | `--direction` | `1.0` | Probability that a spawned ship travels right: 0 means all left, 1 means all right, and 0.5 means an even mix. |
 | `easing` | `--easing` | `cubic` | Movement curve: `linear`, `quad`, `cubic`, `exponential` (or `exp`), or `sine` (or `sin`). |
 | `easing_type` | `--easing-type` | `inout` | Curve direction: `in`, `out`, or `inout` (also `in-out`). |
-| `continue_after_resize` | — | `false` | Continue existing right-moving ships to the new edge at their current speed and scale all existing ships' depth proportionally when the viewport width increases. TOML-only; disabling it preserves the previous resize behavior. |
+| `continue_after_resize` | — | `false` | Continue existing right-moving ships to the new edge at their current speed and scale all existing ships' depth proportionally when the viewport width increases. TOML-only and read at startup. When disabled, existing ships keep their target coordinates and depth values after a viewport width increase. |
 
 Lifetime values must be positive and cannot exceed 86400 seconds. If the
 minimum exceeds the maximum, it is clamped to the maximum. The CLI convenience
@@ -105,15 +104,15 @@ Coordinates cannot be negative and resolved dimensions must be positive.
 Info levels:
 
 - `off`: no diagnostic overlay.
-- `simple`: current basic overlay, including FPS and active ship count.
-- `detailed`: all simple information plus 1% low FPS, the number of ships
-  destroyed during the previous 10 seconds, render resolution in terminal
-  cells and its cell-count product, and the shiptext version.
+- `simple`: an overlay showing FPS and active ship count.
+- `detailed`: all simple information plus 1% low FPS, the count of ships
+  destroyed in the last 10 seconds, render resolution in terminal cells and
+  its cell-count product, and the shiptext version.
 
-The 1% low FPS value should be derived from frame-time samples over a rolling
-window. The destruction count should use a rolling 10-second time window.
-Render resolution should be displayed as dimensions and total cells, for
-example `120 × 40 (4800 cells)`.
+The 1% low FPS value is calculated from frame-time samples in a rolling
+window. The destruction count covers a rolling 10-second window. Render
+resolution is shown as dimensions and total cells, for example
+`120 × 40 (4800 cells)`.
 
 Interaction modes:
 
@@ -150,7 +149,7 @@ belonging to one of the four persistent configuration namespaces.
 - `normal`: ship glyphs with the configured opacity and edge-fade effects.
 - `no-shape`: colored blocks in place of glyphs; all Normal opacity and
   edge-fade effects remain active.
-- `depth`: the existing depth visualization.
+- `depth`: grayscale blocks representing each ship's depth.
 - `no-depth`: ship glyphs with edge fading, but without lifetime-derived
   depth opacity. Random opacity remains active when `alpha_type = "random"`.
 - `color`: solid blocks in each ship's original color, without opacity,
@@ -207,8 +206,8 @@ shiptext --config config.toml
 
 CLI options override matching TOML values. Unspecified values retain defaults.
 Unknown keys and invalid values should be reported as configuration errors.
-The socket path is restart-only. The target interface does not define a
-separate `[base]` or `[other]` table.
+The socket path is restart-only. Configuration files use the four namespaces documented in this reference:
+`[simulation]`, `[visual]`, `[render]`, and `[runtime]`.
 
 ## JSON control socket
 
