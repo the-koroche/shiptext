@@ -22,6 +22,10 @@ color = "cyan"
 alpha_min = 0.1
 alpha_max = 0.9
 art_path = "./fleet/art.json"
+stars = true
+stars_color = "#ffeeee"
+stars_density = 0.02
+stars_regenerate_on_reset = false
 
 [render]
 fps = 75
@@ -40,11 +44,29 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(config.spawn_rate, 25.0)
         self.assertEqual(config.color, "cyan")
         self.assertEqual(config.art_path, path.parent / "fleet" / "art.json")
+        self.assertTrue(config.stars)
+        self.assertEqual(config.stars_color, "#ffeeee")
+        self.assertEqual(config.stars_density, 0.02)
+        self.assertFalse(config.stars_regenerate_on_reset)
         self.assertEqual(config.fps, 75)
         self.assertEqual(config.visual_mode, "depth")
         self.assertEqual(config.info, "detailed")
         self.assertEqual(config.interactive, "block")
         self.assertEqual(config.socket, "/tmp/shiptext.sock")
+
+    def test_star_regeneration_is_disabled_by_default(self):
+        self.assertFalse(Config().stars_regenerate_on_reset)
+
+    def test_star_settings_are_validated(self):
+        for values, expected in (
+            ({"stars": "on"}, "stars must be a boolean"),
+            ({"stars_regenerate_on_reset": "off"}, "stars_regenerate_on_reset must be a boolean"),
+            ({"stars_density": -0.1}, "stars_density must be between 0 and 1"),
+            ({"stars_density": 1.1}, "stars_density must be between 0 and 1"),
+            ({"stars_color": "not-a-color"}, "stars_color"),
+        ):
+            with self.subTest(values=values), self.assertRaisesRegex(ValueError, expected):
+                Config(**values).validate()
 
     def test_unknown_namespace_and_key_are_rejected(self):
         for source, expected in (
@@ -69,22 +91,31 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(updated.color, "red")
         self.assertEqual(updated.visual_mode, "depth")
         self.assertEqual(updated.info, "detailed")
+        stars_updated = config.with_settings({"visual.stars": True, "visual.stars_density": 0.02})
+        self.assertTrue(stars_updated.stars)
+        self.assertEqual(stars_updated.stars_density, 0.02)
         with self.assertRaisesRegex(ValueError, "unknown or unqualified"):
             config.with_settings({"spawn_rate": 30})
         with self.assertRaisesRegex(ValueError, "startup-only"):
             config.with_settings({"runtime.interactive": "block"})
         with self.assertRaisesRegex(ValueError, "startup-only"):
             config.with_settings({"visual.art_path": "./other.json"})
+        with self.assertRaisesRegex(ValueError, "startup-only"):
+            config.with_settings({"visual.stars_regenerate_on_reset": False})
 
     def test_cli_uses_canonical_options_and_modes(self):
         args = build_parser().parse_args([
             "--spawn-rate", "12", "--info", "detailed",
             "--interactive", "screensaver", "--visual-mode", "fade",
+            "--stars", "on", "--stars-color", "cyan", "--stars-density", "0.02",
         ])
         self.assertEqual(args.spawn_rate, 12)
         self.assertEqual(args.info, "detailed")
         self.assertEqual(args.interactive, "screensaver")
         self.assertEqual(args.visual_mode, "fade")
+        self.assertEqual(args.stars, "on")
+        self.assertEqual(args.stars_color, "cyan")
+        self.assertEqual(args.stars_density, 0.02)
 
     def test_replaced_cli_options_are_rejected(self):
         for option in ("--spawnrate", "--depth", "--block", "--screensaver", "--ships-file", "--art-file"):

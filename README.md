@@ -12,7 +12,8 @@ shiptext fills your terminal with small ships that drift across the screen. Tune
 - ANSI, RGB, hexadecimal, and randomized colors.
 - Depth-aware opacity and configurable edge fading.
 - Six render modes, switchable at runtime.
-- Custom ship shapes loaded from JSON.
+- Custom ship shapes and weighted star symbols loaded from JSON.
+- Optional static background stars with configurable density and color.
 - TOML startup configuration and an optional JSON control socket.
 
 ## Requirements
@@ -69,7 +70,7 @@ Start with the defaults, then try a preset that changes the animation's characte
 A small number of ships, longer lifetimes, and a cool color:
 
 ```bash
-shiptext --spawn-rate 3 --lifetime-min 4 --lifetime-max 8 --direction 0.5 --color brightcyan
+shiptext --spawn-rate 3 --lifetime-min 4 --lifetime-max 8 --direction 0.5 --color brightcyan --stars on
 ```
 
 ### 2. A busier scene
@@ -145,6 +146,10 @@ fade_type = "distance"
 alpha_type = "distance"
 alpha_min = 0.2
 alpha_max = 1.0
+stars = true
+stars_color = "#ffeeee"
+stars_density = 0.01
+stars_regenerate_on_reset = false
 
 [render]
 fps = 60
@@ -184,7 +189,12 @@ You can provide your own ship shapes in an art JSON file:
   "ships": {
     "left": ["<==", "<==\\n<==/"],
     "right": ["==>", "\\\\==>\\n/==>"]
-  }
+  },
+  "stars": [
+    {"symbol": ".", "weight": 45},
+    {"symbol": "·", "weight": 40},
+    {"symbol": "*", "weight": 15}
+  ]
 }
 ```
 
@@ -194,7 +204,9 @@ Load the file with:
 shiptext --art art.json
 ```
 
-Each direction has its own list of shapes. A shape can contain multiple lines; shiptext moves it as one object. At least one of the two arrays must contain a shape. If no file is supplied, the built-in shapes are used.
+Each direction has its own list of shapes. A shape can contain multiple lines; shiptext moves it as one object. At least one of the two arrays must contain a shape. The optional `stars` array defines the available static star symbols and their relative weights. If omitted, the built-in symbols are used. If no file is supplied, the built-in ship shapes and star symbols are used.
+
+Enable stars with `--stars on`; set their color and density with `--stars-color` and `--stars-density`. Density is the fraction of viewport cells occupied by stars: `0.01` means 1% (about 72 stars in a 160 × 45 viewport). Stars are static and retain their positions when the terminal is resized; newly exposed space is populated at the configured star density. Pressing `R` preserves the star field by default. Set `stars_regenerate_on_reset = true` in `[visual]` to generate a new field on restart.
 
 ## Terminal resizing
 

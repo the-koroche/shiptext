@@ -55,6 +55,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("-c", "--config", metavar="PATH", help="load settings from a TOML file")
     parser.add_argument("--art", metavar="PATH", help="load custom visual elements from a JSON file")
+    add_argument("--stars", nargs="?", const="on", choices=("off", "on"), help="show static background stars (optionally on/off)", display_default="off")
+    add_argument("--stars-color", help="star color: ANSI names, #RGB/#RRGGBB, rgb(R,G,B), ansi256(N)", display_default=defaults.stars_color)
+    add_argument("--stars-density", type=float, help="fraction of terminal cells occupied by stars (0–1)", display_default=f"{defaults.stars_density:g}")
     add_argument("-x", help="left edge of the rendering area; supports arithmetic expressions", display_default="0")
     add_argument("-y", help="top edge of the rendering area; supports arithmetic expressions", display_default="0")
     add_argument("-W", "--width", help="rendering area width; supports viewport variables and arithmetic expressions", display_default="width")
@@ -111,7 +114,9 @@ def main() -> int:
     try:
         config = load_config(args.config) if args.config else Config()
         art_path = Path(args.art).expanduser() if args.art else config.art_path
-        ship_shapes = load_art(art_path) if art_path is not None else None
+        art = load_art(art_path) if art_path is not None else None
+        ship_shapes = art[:2] if art is not None else None
+        star_types = art[2] if art is not None else None
         if args.lifetime is not None and (args.lifetime_min is not None or args.lifetime_max is not None):
             parser.error("--lifetime cannot be combined with --lifetime-min or --lifetime-max")
         if args.lifetime is not None:
@@ -128,13 +133,16 @@ def main() -> int:
             "color": "color", "background_color": "background_color", "easing": "easing",
             "easing_type": "easing_type", "fade_in": "fade_in", "fade_out": "fade_out",
             "fade_type": "fade_type", "alpha_type": "alpha_type", "alpha_min": "alpha_min",
-            "alpha_max": "alpha_max", "socket": "socket", "x": "x", "y": "y",
+            "alpha_max": "alpha_max", "stars_color": "stars_color", "stars_density": "stars_density",
+            "socket": "socket", "x": "x", "y": "y",
             "width": "width", "height": "height",
         }
         for arg_name, config_name in mapping.items():
             value = getattr(args, arg_name)
             if value is not None:
                 setattr(config, config_name, value)
+        if args.stars is not None:
+            config.stars = args.stars == "on"
         if args.info is not None:
             config.info = args.info
         if args.interactive is not None:
@@ -150,7 +158,7 @@ def main() -> int:
         parser.error(str(error))
 
     try:
-        run(config, ship_shapes=ship_shapes, prefill=args.prefill,
+        run(config, ship_shapes=ship_shapes, star_types=star_types, prefill=args.prefill,
             ignore_runtime_exceptions=args.ignore_runtime_exceptions == "on"
             if args.ignore_runtime_exceptions is not None else False)
     except (OSError, ValueError) as error:
