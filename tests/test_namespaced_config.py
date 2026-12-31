@@ -54,6 +54,9 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(config.interactive, "block")
         self.assertEqual(config.socket, "/tmp/shiptext.sock")
 
+    def test_star_regeneration_is_disabled_by_default(self):
+        self.assertFalse(Config().stars_regenerate_on_reset)
+
     def test_star_settings_are_validated(self):
         for values, expected in (
             ({"stars": "on"}, "stars must be a boolean"),
