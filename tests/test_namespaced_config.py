@@ -75,6 +75,9 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(updated.color, "red")
         self.assertEqual(updated.visual_mode, "depth")
         self.assertEqual(updated.info, "detailed")
+        stars_updated = config.with_settings({"visual.stars": True, "visual.stars_density": 0.02})
+        self.assertTrue(stars_updated.stars)
+        self.assertEqual(stars_updated.stars_density, 0.02)
         with self.assertRaisesRegex(ValueError, "unknown or unqualified"):
             config.with_settings({"spawn_rate": 30})
         with self.assertRaisesRegex(ValueError, "startup-only"):
