@@ -66,7 +66,7 @@ and is mutually exclusive with explicit lifetime bounds.
 | `alpha_min` | `--alpha-min` | `0.2` | Minimum ship opacity; range 0–1. |
 | `alpha_max` | `--alpha-max` | `1.0` | Maximum ship opacity; range 0–1. |
 | `alpha_type` | `--alpha-type` | `distance` | Opacity behavior: derive opacity from lifetime/depth (`distance`) or randomize it (`random`). |
-| `art_path` | — | built-in shapes | Optional JSON file containing custom left/right ship shapes. Relative paths are resolved from the TOML file directory. Startup-only; `--art-file` overrides it. |
+| `art_path` | — | built-in shapes | Optional JSON file containing custom left/right ship shapes. Relative paths are resolved from the TOML file directory. Startup-only; `--art` overrides it. |
 
 Color-valued settings accept ANSI names (including bright variants), `#RGB`,
 `#RRGGBB`, `rgb(R,G,B)`, `ansi256(N)`, or `color256(N)`. N ranges from
@@ -138,7 +138,7 @@ belonging to one of the four persistent configuration namespaces.
 | Option | Value | Default | Description |
 | --- | --- | --- | --- |
 | `-c, --config` | PATH | — | Load startup settings from TOML. |
-| `-af, --art-file` | PATH | built-in shapes | Load custom left/right ship shapes from JSON. |
+| `--art` | PATH | built-in shapes | Load custom left/right ship shapes from JSON. |
 | `--prefill` | — | `false` | Fill the viewport with ships immediately at startup. |
 | `--ignore-runtime-exceptions` | optional `on\|off` | `false` | Continue after recoverable runtime rendering errors; omitting the value means on. |
 | `--help` | — | — | Show CLI help. |
