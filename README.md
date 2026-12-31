@@ -4,6 +4,10 @@
 
 # shiptext
 
+<p align="center">
+  <img src="docs/images/under-development.svg" alt="Under development" width="300">
+</p>
+
 **Animated ASCII ships for your terminal.**
 
 shiptext fills your terminal with small ships that drift across the screen. Tune their speed, lifetime, direction, colors, opacity, and fading—or switch between six render modes while the animation is running.
