@@ -459,16 +459,24 @@ class Animation:
             self._stars_viewport_size = (width, height)
             return
 
+        previous_size = self._stars_viewport_size
         self.stars = [(x, y, symbol) for x, y, symbol in self.stars
                       if 0 <= x < width and 0 <= y < height]
 
-        total = width * height
-        target_count = min(total, round(total * self.config.stars_density))
-        missing_count = max(0, target_count - len(self.stars))
-        if missing_count:
-            occupied = {y * width + x for x, y, _ in self.stars}
-            available = [position for position in range(total) if position not in occupied]
-            positions = random.sample(available, min(missing_count, len(available)))
+        if previous_size is None:
+            new_positions = list(range(width * height))
+        else:
+            previous_width, previous_height = previous_size
+            new_positions = [
+                y * width + x
+                for y in range(height)
+                for x in range(width)
+                if x >= previous_width or y >= previous_height
+            ]
+
+        new_count = min(len(new_positions), round(len(new_positions) * self.config.stars_density))
+        if new_count:
+            positions = random.sample(new_positions, new_count)
             symbols, weights = zip(*self.star_types)
             self.stars.extend(
                 (position % width, position // width,
