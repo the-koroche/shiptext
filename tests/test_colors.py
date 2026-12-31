@@ -87,14 +87,14 @@ def test_config_rejects_invalid_expanded_colors(field, value):
 def test_toml_and_runtime_color_settings(tmp_path):
     path = tmp_path / "colors.toml"
     path.write_text(
-        '[visual]\ncolor = "#7B2CFF"\nbackground_color = "ansi256(232)"\n',
+        '[visual.ships]\ncolor = "#7B2CFF"\n[visual.background]\ncolor = "ansi256(232)"\n',
         encoding="utf-8",
     )
     config = load_config(path)
     assert config.color == "#7b2cff"
     assert config.background_color == "ansi256(232)"
 
-    updated = config.with_settings({"visual.color": "rgb(1,2,3)", "visual.background_color": "brightblue"})
+    updated = config.with_settings({"visual.ships.color": "rgb(1,2,3)", "visual.background.color": "brightblue"})
     assert updated.color == "rgb(1,2,3)"
     assert updated.background_color == "brightblue"
 
