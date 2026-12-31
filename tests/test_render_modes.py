@@ -63,6 +63,16 @@ class RenderModeTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertIsNone(_visual_mode_for_key(key))
 
+    def test_static_stars_are_rendered_with_configured_color(self):
+        config = Config(stars=True, stars_color="#ffeeee")
+        animation = Animation(config)
+        animation.update(0.0, 20, 10)
+        self.assertEqual(len(animation.stars), 2)
+        output = io.StringIO()
+        with patch.object(sys, "stdout", output):
+            _draw(FakeTerminal(), animation, config, 60.0, 20, 10)
+        self.assertIn("<FG:255,238,238>", output.getvalue())
+
     def test_color_mode_renders_ship_cells_as_color_blocks(self):
         config = Config(color="#FF0000", visual_mode="color", fade_in=0.0, fade_out=0.0, alpha_min=1.0, alpha_max=1.0)
         animation = Animation(config)
