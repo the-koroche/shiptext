@@ -18,7 +18,7 @@ class AlphaTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.toml"
             path.write_text(
-                '[visual]\nalpha_type = "distance"\nalpha_min = 0.3\nalpha_max = 0.9\n',
+                '[visual.alpha]\nalpha_type = "distance"\nalpha_min = 0.3\nalpha_max = 0.9\n',
                 encoding="utf-8",
             )
             loaded = load_config(path)
@@ -33,11 +33,11 @@ class AlphaTests(unittest.TestCase):
 
     def test_runtime_settings_use_namespaced_keys(self):
         config = Config()
-        changed = config.with_settings({"visual.alpha_min": 0.3, "visual.alpha_max": 0.7, "visual.alpha_type": "random"})
+        changed = config.with_settings({"visual.alpha.alpha_min": 0.3, "visual.alpha.alpha_max": 0.7, "visual.alpha.alpha_type": "random"})
         self.assertEqual((changed.alpha_min, changed.alpha_max, changed.alpha_type), (0.3, 0.7, "random"))
-        self.assertTrue(config.apply_setting("visual.alpha_min", "0.4"))
+        self.assertTrue(config.apply_setting("visual.alpha.alpha_min", "0.4"))
         self.assertEqual(config.alpha_min, 0.4)
-        self.assertTrue(config.apply_setting("visual.alpha_type", "random"))
+        self.assertTrue(config.apply_setting("visual.alpha.alpha_type", "random"))
         self.assertEqual(config.alpha_type, "random")
         self.assertFalse(config.apply_setting("bm", "0.4"))
 
