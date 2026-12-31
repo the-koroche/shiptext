@@ -66,7 +66,7 @@ and is mutually exclusive with explicit lifetime bounds.
 | `alpha_min` | `--alpha-min` | `0.2` | Minimum ship opacity; range 0–1. |
 | `alpha_max` | `--alpha-max` | `1.0` | Maximum ship opacity; range 0–1. |
 | `alpha_type` | `--alpha-type` | `distance` | Opacity behavior: derive opacity from lifetime/depth (`distance`) or randomize it (`random`). |
-| `ships_path` | — | built-in shapes | Optional JSON file containing custom left/right ship shapes. Relative paths are resolved from the TOML file directory. Startup-only; `--ships-file` overrides it. |
+| `art_path` | — | built-in shapes | Optional JSON file containing custom left/right ship shapes. Relative paths are resolved from the TOML file directory. Startup-only; `--art` overrides it. |
 
 Color-valued settings accept ANSI names (including bright variants), `#RGB`,
 `#RRGGBB`, `rgb(R,G,B)`, `ansi256(N)`, or `color256(N)`. N ranges from
@@ -138,7 +138,7 @@ belonging to one of the four persistent configuration namespaces.
 | Option | Value | Default | Description |
 | --- | --- | --- | --- |
 | `-c, --config` | PATH | — | Load startup settings from TOML. |
-| `-sf, --ships-file` | PATH | built-in shapes | Load custom left/right ship shapes from JSON. |
+| `--art` | PATH | built-in shapes | Load custom left/right ship shapes from JSON. |
 | `--prefill` | — | `false` | Fill the viewport with ships immediately at startup. |
 | `--ignore-runtime-exceptions` | optional `on\|off` | `false` | Continue after recoverable runtime rendering errors; omitting the value means on. |
 | `--help` | — | — | Show CLI help. |
@@ -181,7 +181,7 @@ fade_type = "default"
 alpha_min = 0.2
 alpha_max = 1.0
 alpha_type = "distance"
-ships_path = "./ships.json"
+art_path = "./art.json"
 
 [render]
 x = 0
@@ -355,18 +355,20 @@ are retained. Changing lifetime recalculates per-ship fade factors.
 }
 ```
 
-## Custom ship-shape JSON
+## Custom art JSON
 
-The file selected by `visual.ships_path` or `--ships-file` is JSON, not TOML.
-It must contain exactly two arrays, `left` and `right`. At least one array must
-be non-empty. Each shape may be written either as a string (where literal `\\n`
-sequences represent line breaks) or as an array of strings, one per line.
-`--ships-file` takes precedence over `visual.ships_path`.
+The file selected by `visual.art_path` or `--art` is JSON, not TOML.
+It must contain a `ships` object with `left` and `right` arrays. At least one
+array must be non-empty. Each shape may be written either as a string (where
+literal `\\n` sequences represent line breaks) or as an array of strings, one
+per line. `--art` takes precedence over `visual.art_path`.
 
 ```json
 {
-  "left": ["<==", "<==\\n<==/"],
-  "right": ["==>", "\\\\==>\\n/==>"]
+  "ships": {
+    "left": ["<==", "<==\\n<==/"],
+    "right": ["==>", "\\\\==>\\n/==>"]
+  }
 }
 ```
 
@@ -374,8 +376,10 @@ The equivalent explicit-line representation is:
 
 ```json
 {
-  "left": ["<==", ["<==\\", "<==/"]],
-  "right": ["==>", ["\\\\==>", "/==>"]]
+  "ships": {
+    "left": ["<==", ["<==\\", "<==/"]],
+    "right": ["==>", ["\\\\==>", "/==>"]]
+  }
 }
 ```
 

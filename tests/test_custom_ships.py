@@ -3,20 +3,22 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from shiptext.animation import Animation, load_ship_shapes, shape_dimensions
+from shiptext.animation import Animation, load_art, shape_dimensions
 from shiptext.config import Config
 
 
 class CustomShipTests(unittest.TestCase):
     def test_loads_single_and_multiline_shapes(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "ships.json"
+            path = Path(directory) / "art.json"
             path.write_text(json.dumps({
-                "left": ["<==", "<==\n<==/"],
-                "right": ["==>", "\\==>\n/==>"],
+                "ships": {
+                    "left": ["<==", "<==\n<==/"],
+                    "right": ["==>", "\\==>\n/==>"],
+                }
             }), encoding="utf-8")
 
-            left, right = load_ship_shapes(path)
+            left, right = load_art(path)
 
         self.assertEqual(left, ("<==", "<==\n<==/"))
         self.assertEqual(right, ("==>", "\\==>\n/==>"))
@@ -24,10 +26,10 @@ class CustomShipTests(unittest.TestCase):
 
     def test_rejects_missing_or_empty_direction(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "ships.json"
-            path.write_text('{"left": [], "right": []}', encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, 'at least one of "left" or "right"'):
-                load_ship_shapes(path)
+            path = Path(directory) / "art.json"
+            path.write_text('{"ships": {"left": [], "right": []}}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, 'at least one of "ships.left" or "ships.right"'):
+                load_art(path)
 
     def test_custom_shapes_are_used_for_automatic_spawns(self):
         animation = Animation(Config(spawn_rate=1), ("<==\n<==/",), ("\\==>\n/==>",))
