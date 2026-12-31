@@ -205,7 +205,7 @@ shiptext --art art.json
 
 Each direction has its own list of shapes. A shape can contain multiple lines; shiptext moves it as one object. At least one of the two arrays must contain a shape. The optional `stars` array defines the available static star symbols and their relative weights. If omitted, the built-in symbols are used. If no file is supplied, the built-in ship shapes and star symbols are used.
 
-Enable stars with `--stars on`; set their color and density with `--stars-color` and `--stars-density`. Density is the fraction of viewport cells occupied by stars: `0.01` means 1% (about 72 stars in a 160 × 45 viewport). Stars are static and are regenerated when the viewport dimensions change.
+Enable stars with `--stars on`; set their color and density with `--stars-color` and `--stars-density`. Density is the fraction of viewport cells occupied by stars: `0.01` means 1% (about 72 stars in a 160 × 45 viewport). Stars are static and retain their positions when the terminal is resized; newly exposed space is populated with additional stars as needed. By default, pressing `R` generates a new star field. Set `stars_regenerate_on_reset = false` in `[visual]` to preserve the field across restarts.
 
 ## Terminal resizing
 
