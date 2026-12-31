@@ -13,8 +13,8 @@ NAMESPACES = {
     "visual.ships": {"color": "color", "art_path": "art_path"},
     "visual.fade": {"fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type"},
     "visual.alpha": {"alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type"},
-    "visual.stars": {"stars": "stars", "stars_color": "stars_color", "stars_density": "stars_density", "stars_regenerate_on_reset": "stars_regenerate_on_reset"},
-    "visual.background": {"background_color": "background_color"},
+    "visual.stars": {"enabled": "stars", "color": "stars_color", "density": "stars_density", "regenerate_on_reset": "stars_regenerate_on_reset"},
+    "visual.background": {"color": "background_color"},
     "render": {"x": "x", "y": "y", "width": "width", "height": "height", "fps": "fps", "clear_on_resize": "clear_on_resize", "visual_mode": "visual_mode"},
     "runtime": {"socket": "socket", "info": "info", "interactive": "interactive"},
 }
