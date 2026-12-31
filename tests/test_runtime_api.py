@@ -43,6 +43,7 @@ class RuntimeApiModelTests(unittest.TestCase):
             spawn_rate=0,
             lifetime_min=2,
             lifetime_max=6,
+            continue_after_resize=True,
         ))
         ship = animation.spawn({
             "x": 0, "y": 2, "shape": ">", "direction": "right", "lifetime": 4,
