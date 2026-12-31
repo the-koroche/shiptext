@@ -66,7 +66,10 @@ and is mutually exclusive with explicit lifetime bounds.
 | `alpha_min` | `--alpha-min` | `0.2` | Minimum ship opacity; range 0–1. |
 | `alpha_max` | `--alpha-max` | `1.0` | Maximum ship opacity; range 0–1. |
 | `alpha_type` | `--alpha-type` | `distance` | Opacity behavior: derive opacity from lifetime/depth (`distance`) or randomize it (`random`). |
-| `art_path` | — | built-in shapes | Optional JSON file containing custom left/right ship shapes. Relative paths are resolved from the TOML file directory. Startup-only; `--art` overrides it. |
+| `art_path` | — | built-in art | Optional JSON file containing custom ship shapes and star symbols. Relative paths are resolved from the TOML file directory. Startup-only; `--art` overrides it. |
+| `stars` | `--stars` | `false` | Show static background stars; CLI values are `on` or `off`, TOML uses a boolean. |
+| `stars_color` | `--stars-color` | `#ffeeee` | Star color. |
+| `stars_density` | `--stars-density` | `0.01` | Fraction of viewport cells occupied by stars; range 0–1. |
 
 Color-valued settings accept ANSI names (including bright variants), `#RGB`,
 `#RRGGBB`, `rgb(R,G,B)`, `ansi256(N)`, or `color256(N)`. N ranges from
@@ -182,6 +185,9 @@ alpha_min = 0.2
 alpha_max = 1.0
 alpha_type = "distance"
 art_path = "./art.json"
+stars = true
+stars_color = "#ffeeee"
+stars_density = 0.01
 
 [render]
 x = 0
@@ -359,7 +365,9 @@ are retained. Changing lifetime recalculates per-ship fade factors.
 
 The file selected by `visual.art_path` or `--art` is JSON, not TOML.
 It must contain a `ships` object with `left` and `right` arrays. At least one
-array must be non-empty. Each shape may be written either as a string (where
+array must be non-empty. An optional `stars` array defines one-character star
+symbols and their relative positive weights; weights do not need to sum to a
+particular value. Each shape may be written either as a string (where
 literal `\\n` sequences represent line breaks) or as an array of strings, one
 per line. `--art` takes precedence over `visual.art_path`.
 
@@ -368,7 +376,12 @@ per line. `--art` takes precedence over `visual.art_path`.
   "ships": {
     "left": ["<==", "<==\\n<==/"],
     "right": ["==>", "\\\\==>\\n/==>"]
-  }
+  },
+  "stars": [
+    {"symbol": ".", "weight": 45},
+    {"symbol": "·", "weight": 40},
+    {"symbol": "*", "weight": 15}
+  ]
 }
 ```
 
