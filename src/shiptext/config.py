@@ -219,7 +219,7 @@ def load_config(path: str | Path) -> Config:
     options = _flatten_namespaced(data)
     if "art_path" in options:
         if not isinstance(options["art_path"], str) or not options["art_path"]:
-            raise ValueError("visual.art_path must be a non-empty path string")
+            raise ValueError("visual.ships.art_path must be a non-empty path string")
         art_path = Path(options["art_path"]).expanduser()
         if not art_path.is_absolute():
             art_path = Path(path).expanduser().resolve().parent / art_path
