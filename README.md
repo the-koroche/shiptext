@@ -191,7 +191,7 @@ You can provide your own ship shapes in an art JSON file:
 Load the file with:
 
 ```bash
-shiptext --art-file art.json
+shiptext --art art.json
 ```
 
 Each direction has its own list of shapes. A shape can contain multiple lines; shiptext moves it as one object. At least one of the two arrays must contain a shape. If no file is supplied, the built-in shapes are used.
