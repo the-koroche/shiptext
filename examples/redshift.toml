@@ -1,0 +1,30 @@
+[simulation]
+spawn_rate = 100.0
+lifetime_min = 1.5
+lifetime_max = 30.0
+easing = "exp"
+easing_type = "in"
+
+[visual.ships]
+color = "brightred"
+
+[visual.fade]
+fade_in = 0.5
+fade_out = 0.0
+fade_type = "invdistance"
+
+[visual.alpha]
+alpha_min = 0.0
+alpha_max = 1.0
+alpha_type = "distance"
+
+[visual.stars]
+enabled = true
+color = "#9d91b7"
+
+[visual.background]
+color = "#040404"
+
+[render]
+fps = 90
+visual_mode = "normal"
