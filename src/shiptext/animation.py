@@ -227,7 +227,7 @@ class Animation:
         self.ships_right = tuple(SHIPS_RIGHT if ships_right is None else ships_right)
         self.star_types = tuple(DEFAULT_STAR_TYPES if star_types is None else star_types)
         self.stars: list[tuple[int, int, str]] = []
-        self._stars_size: tuple[int, int] | None = None
+        self._stars_size: tuple[int, int, bool, float] | None = None
         self.ships: list[Ship] = []
         self.spawn_clock = 0.0
         self.elapsed = 0.0
@@ -441,7 +441,7 @@ class Animation:
         return replacement
 
     def _ensure_stars(self, width: int, height: int) -> None:
-        size = (width, height)
+        size = (width, height, self.config.stars, self.config.stars_density)
         if self._stars_size == size:
             return
         self._stars_size = size
