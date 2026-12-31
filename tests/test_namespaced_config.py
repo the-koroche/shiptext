@@ -97,6 +97,8 @@ socket = "/tmp/shiptext.sock"
             config.with_settings({"runtime.interactive": "block"})
         with self.assertRaisesRegex(ValueError, "startup-only"):
             config.with_settings({"visual.art_path": "./other.json"})
+        with self.assertRaisesRegex(ValueError, "startup-only"):
+            config.with_settings({"visual.stars_regenerate_on_reset": False})
 
     def test_cli_uses_canonical_options_and_modes(self):
         args = build_parser().parse_args([
