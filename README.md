@@ -1,5 +1,9 @@
 # shiptext
 
+<p align="center">
+  <img src="docs/images/readme-banner.png" alt="shiptext terminal simulation banner" width="100%">
+</p>
+
 **Animated ASCII ships for your terminal.**
 
 shiptext fills your terminal with small ships that drift across the screen. Tune their speed, lifetime, direction, colors, opacity, and fading—or switch between six render modes while the animation is running.
@@ -39,7 +43,7 @@ git clone --depth 1 https://github.com/the-koroche/shiptext.git
 cd shiptext
 
 py -3 -m venv .venv
-.venv\Scripts\Activate.ps1
+.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e .
 ```
