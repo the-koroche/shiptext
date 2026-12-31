@@ -87,7 +87,7 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(args.visual_mode, "fade")
 
     def test_replaced_cli_options_are_rejected(self):
-        for option in ("--spawnrate", "--depth", "--block", "--screensaver", "--ships-file"):
+        for option in ("--spawnrate", "--depth", "--block", "--screensaver", "--ships-file", "--art-file"):
             with self.subTest(option=option), self.assertRaises(SystemExit):
                 build_parser().parse_args([option])
 
