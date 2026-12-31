@@ -6,7 +6,7 @@ from shiptext.__main__ import build_parser
 class CliAliasTests(unittest.TestCase):
     def test_art_option_maps_to_expected_argument(self):
         args = build_parser().parse_args([
-            "--art", "art.json",
+            "--art", "art.json", "--stars", "on", "--stars-color", "cyan", "--stars-density", "0.02",
             "-f", "30",
             "-s", "5",
             "-l", "4",
@@ -15,6 +15,9 @@ class CliAliasTests(unittest.TestCase):
             "-bg", "default",
         ])
         self.assertEqual(args.art, "art.json")
+        self.assertEqual(args.stars, "on")
+        self.assertEqual(args.stars_color, "cyan")
+        self.assertEqual(args.stars_density, 0.02)
         self.assertEqual(args.fps, 30)
         self.assertEqual(args.spawn_rate, 5.0)
         self.assertEqual(args.lifetime, 4.0)
