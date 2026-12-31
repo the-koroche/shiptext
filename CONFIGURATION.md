@@ -406,13 +406,13 @@ are retained. Changing lifetime recalculates per-ship fade factors.
 
 ## Custom art JSON
 
-The file selected by `visual.art_path` or `--art` is JSON, not TOML.
+The file selected by `visual.ships.art_path` or `--art` is JSON, not TOML.
 It must contain a `ships` object with `left` and `right` arrays. At least one
 array must be non-empty. An optional `stars` array defines one-character star
 symbols and their relative positive weights; weights do not need to sum to a
 particular value. Each shape may be written either as a string (where
 literal `\\n` sequences represent line breaks) or as an array of strings, one
-per line. `--art` takes precedence over `visual.art_path`.
+per line. `--art` takes precedence over `visual.ships.art_path`.
 
 ```json
 {
