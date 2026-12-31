@@ -206,6 +206,8 @@ def _flatten_namespaced(data: dict) -> dict:
                     raise ValueError(f"[{namespace}] must contain nested TOML tables")
                 visit(values, namespace)
                 continue
+            if prefix:
+                raise ValueError(f"unknown option(s) in [{prefix}]: {name}")
             raise ValueError(f"unknown configuration namespace: {namespace}")
 
     visit(data)
