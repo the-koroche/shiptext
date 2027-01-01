@@ -5,10 +5,10 @@ import shiptext.terminal as terminal_module
 
 from unittest.mock import Mock, call, patch
 
-from shiptext.terminal import (_QuitRequested, _handle_quit_signal, _is_quit_key,
-                               _is_info_key, _is_restart_key, _is_pause_key, _is_resume_key,
-                               _is_pause_toggle_key, _read_key, _signal_policy,
-                               _disable_software_flow_control, _draw)
+from shiptext.terminal import (_QuitRequested, _handle_quit_signal, _key_matches,
+                               _is_help_key, _is_enter_key, _help_lines, _help_click_outside,
+                               _read_key, _signal_policy, _disable_software_flow_control, _draw)
+from shiptext.config import Config
 
 
 class DrawTests(unittest.TestCase):
@@ -67,40 +67,47 @@ class DrawTests(unittest.TestCase):
                 self.assertIn(f"<0,{row}>{label}", output)
 
 
-class QuitKeyTests(unittest.TestCase):
-    def test_english_quit_keys(self):
-        self.assertTrue(_is_quit_key("q"))
-        self.assertTrue(_is_quit_key("Q"))
+class InputKeyTests(unittest.TestCase):
+    def test_configured_keys_are_case_insensitive(self):
+        self.assertTrue(_key_matches("q", "q"))
+        self.assertTrue(_key_matches("Q", "q"))
+        self.assertFalse(_key_matches("й", "q"))
 
-    def test_cyrillic_quit_keys(self):
-        self.assertTrue(_is_quit_key("й"))
-        self.assertTrue(_is_quit_key("Й"))
+    def test_alt_g_opens_help(self):
+        event = Mock()
+        event.is_alt.return_value = True
+        self.assertTrue(_is_help_key(event))
+        event.is_alt.assert_called_once_with("g")
 
-    def test_info_toggle_keys(self):
-        for key in ("i", "I", "ш", "Ш"):
-            self.assertTrue(_is_info_key(key))
+    def test_enter_closes_help(self):
+        event = Mock()
+        event.is_enter.return_value = True
+        self.assertTrue(_is_enter_key(event))
 
-    def test_restart_keys(self):
-        for key in ("r", "R", "к", "К"):
-            self.assertTrue(_is_restart_key(key))
+    def test_help_lists_only_enabled_actions(self):
+        config = Config(allow_visual_mode_switch=False, allow_restart=False,
+                        allow_fill=True, allow_pause=False, spawn_ship_on_click=False)
+        lines = _help_lines(config)
+        self.assertIn("F      Fill viewport", lines)
+        self.assertNotIn("P      Pause / resume", lines)
+        self.assertNotIn("R      Restart", lines)
+        self.assertFalse(any("Normal" in line for line in lines))
+        self.assertFalse(any("Spawn a ship" in line for line in lines))
 
-    def test_pause_and_resume_control_keys(self):
-        self.assertTrue(_is_pause_key("\x11"))
-        self.assertTrue(_is_resume_key("\x13"))
-        self.assertFalse(_is_pause_key("\x13"))
-        self.assertFalse(_is_resume_key("\x11"))
+    def test_click_outside_help_popup_closes_it(self):
+        config = Config()
+        event = Mock()
+        event.is_mouse_left.return_value = True
+        event.mouse_xy = (0, 0)
+        self.assertTrue(_help_click_outside(event, 0, 0, 80, 24, config))
 
-    def test_pause_toggle_keys_include_english_and_russian_layouts(self):
-        for key in ("p", "P", "з", "З"):
-            with self.subTest(key=key):
-                self.assertTrue(_is_pause_toggle_key(key))
-
-    def test_unhandled_keys_are_not_pause_controls(self):
-        for key in ("a", "я", " ", "", "\x04", "\x12"):
-            with self.subTest(key=key):
-                self.assertFalse(_is_pause_key(key))
-                self.assertFalse(_is_resume_key(key))
-                self.assertFalse(_is_pause_toggle_key(key))
+    def test_click_inside_help_popup_does_not_close_it(self):
+        config = Config()
+        event = Mock()
+        event.is_mouse_left.return_value = True
+        left, top, popup_width, popup_height = terminal_module._help_popup_bounds(80, 24, config)
+        event.mouse_xy = (left + 1, top + 1)
+        self.assertFalse(_help_click_outside(event, 0, 0, 80, 24, config))
 
     def test_read_key_disables_escape_delay(self):
         terminal = Mock()
@@ -112,12 +119,6 @@ class QuitKeyTests(unittest.TestCase):
         terminal = Mock()
         self.assertEqual(_read_key(terminal, True), "")
         terminal.inkey.assert_not_called()
-
-    def test_other_keys_do_not_quit(self):
-        for key in ("a", "я", "е", "", " "):
-            with self.subTest(key=key):
-                self.assertFalse(_is_quit_key(key))
-
 
 
 class SignalPolicyTests(unittest.TestCase):
