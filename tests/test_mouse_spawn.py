@@ -34,6 +34,28 @@ class MouseSpawnTests(unittest.TestCase):
         self.assertEqual((ship.x, ship.y), (10, 6))
         self.assertTrue(ship.go_right)
 
+    def test_spawned_ship_easing_starts_at_its_horizontal_position(self):
+        config = Config(direction="right", easing="cubic", easing_type="in")
+        animation = Animation(config, ships_right=("R",))
+        ship = animation.spawn_at(39, 5, 80, 20)
+
+        self.assertAlmostEqual(ship.x, 39)
+        self.assertAlmostEqual(ship.start_x, -1)
+        self.assertAlmostEqual(ship.age / ship.lifetime, (40 / 81) ** (1 / 3))
+
+        previous_x = ship.x
+        animation.update(0.01, 80, 20)
+        self.assertGreater(ship.x, previous_x)
+
+    def test_leftward_spawn_uses_position_along_leftward_path(self):
+        config = Config(direction="left", easing="cubic", easing_type="in")
+        animation = Animation(config, ships_left=("L",))
+        ship = animation.spawn_at(39, 5, 80, 20)
+
+        self.assertAlmostEqual(ship.x, 39)
+        self.assertAlmostEqual(ship.start_x, 80)
+        self.assertAlmostEqual(ship.age / ship.lifetime, (41 / 81) ** (1 / 3))
+
     def test_click_outside_viewport_is_ignored(self):
         animation = Animation(Config())
         event = Mock()
