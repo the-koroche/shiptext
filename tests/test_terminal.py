@@ -6,7 +6,7 @@ import shiptext.terminal as terminal_module
 from unittest.mock import Mock, call, patch
 
 from shiptext.terminal import (_QuitRequested, _handle_quit_signal, _key_matches,
-                               _is_help_key, _is_enter_key, _help_lines, _help_click_outside,
+                               _is_help_key, _is_enter_key, _normalized_key, _help_lines, _help_click_outside,
                                _read_key, _signal_policy, _disable_software_flow_control, _draw)
 from shiptext.config import Config
 
@@ -72,6 +72,11 @@ class InputKeyTests(unittest.TestCase):
         self.assertTrue(_key_matches("q", "q"))
         self.assertTrue(_key_matches("Q", "q"))
         self.assertFalse(_key_matches("й", "q"))
+
+    def test_numpad_keys_map_to_their_digit_bindings(self):
+        event = Mock()
+        event.name = "KEY_KP_3"
+        self.assertEqual(_normalized_key(event), "3")
 
     def test_alt_g_opens_help(self):
         event = Mock()
