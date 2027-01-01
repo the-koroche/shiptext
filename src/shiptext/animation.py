@@ -89,6 +89,22 @@ def load_art(path: str | Path) -> tuple[tuple[str, ...], tuple[str, ...], tuple[
 MAX_COORDINATE = 1_000_000.0
 
 
+def _inverse_ease(progress: float, kind: str, easing_type: str) -> float:
+    """Return the input progress that produces the requested eased progress."""
+    target = min(max(progress, 0.0), 1.0)
+    if target in (0.0, 1.0):
+        return target
+
+    lower, upper = 0.0, 1.0
+    for _ in range(60):
+        middle = (lower + upper) / 2.0
+        if ease(middle, kind, easing_type) < target:
+            lower = middle
+        else:
+            upper = middle
+    return (lower + upper) / 2.0
+
+
 def ease(progress: float, kind: str, easing_type: str) -> float:
     t = min(max(progress, 0.0), 1.0)
     if kind == "linear":
@@ -344,13 +360,20 @@ class Animation:
         else:
             alpha = random.uniform(self.config.alpha_min, self.config.alpha_max)
 
-        return self.spawn({
+        ship = self.spawn({
             "x": x,
             "y": y,
             "direction": "right" if go_right else "left",
             "lifetime": lifetime,
             "alpha": alpha,
         }, width, height)
+
+        shape_width, _ = shape_dimensions(ship.shape)
+        ship.start_x = float(-shape_width if go_right else width)
+        distance = ship.target_x - ship.start_x
+        position_progress = (ship.x - ship.start_x) / distance if distance else 0.0
+        ship.age = _inverse_ease(position_progress, ship.easing, ship.easing_type) * ship.lifetime
+        return ship
 
     def spawn_many(self, definitions: list, width: int, height: int) -> list[Ship]:
         if not isinstance(definitions, list) or not definitions:
