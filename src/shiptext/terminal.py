@@ -224,7 +224,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
           background_rgb: tuple[int, int, int] | None = None,
           blend_background_rgb: tuple[int, int, int] | None = None,
           origin_x: int = 0, origin_y: int = 0,
-          clear_screen: bool = False, diagnostics: dict | None = None) -> None:
+          clear_screen: bool = False, diagnostics: dict | None = None,
+          help_visible: bool = False) -> None:
     if width <= 0 or height <= 0:
         return
     mode = config.visual_mode
