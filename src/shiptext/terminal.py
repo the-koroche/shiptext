@@ -331,9 +331,19 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     sys.stdout.flush()
 
 
+def _normalized_key(event) -> str:
+    """Normalize character keys and numpad digits to their configured values."""
+    keypad = {
+        "KEY_KP_1": "1", "KP_1": "1", "KEY_KP_2": "2", "KP_2": "2",
+        "KEY_KP_3": "3", "KP_3": "3", "KEY_KP_4": "4", "KP_4": "4",
+        "KEY_KP_5": "5", "KP_5": "5", "KEY_KP_6": "6", "KP_6": "6",
+    }
+    return keypad.get(getattr(event, "name", None), str(event)).lower()
+
+
 def _key_matches(event, configured: str) -> bool:
     """Match a configured Latin key without depending on letter case."""
-    return bool(event) and str(event).lower() == configured.lower()
+    return bool(event) and _normalized_key(event) == configured.lower()
 
 
 def _is_help_key(event) -> bool:
@@ -356,6 +366,8 @@ def _help_lines(config: Config) -> list[str]:
              f"{config.key_quit.upper()}      Quit"]
     if config.allow_pause:
         lines.append(f"{config.key_pause.upper()}      Pause / resume")
+        lines.append("Ctrl+S    Pause")
+        lines.append("Ctrl+Q    Resume")
     if config.allow_visual_mode_switch:
         labels = (
             ("normal", "Normal"), ("noshape", "No Shape"), ("depth", "Depth"),
@@ -468,6 +480,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
             event = _read_input(term, block)
             key = "" if event is None else str(event)
             is_mouse_event = (getattr(event, "name", "") or "").startswith("MOUSE_")
+            help_dismissed = False
             if screensaver and (key or is_mouse_event):
                 break
             if not block and not screensaver:
@@ -475,6 +488,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     if _is_enter_key(event) or _help_click_outside(
                             event, *last_viewport, config):
                         state["help"] = False
+                        help_dismissed = True
                         state["paused"] = state["help_previous_paused"]
                         redraw_requested = True
                 elif _is_help_key(event):
@@ -493,7 +507,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     else:
                         state["paused"] = not state["paused"]
                     redraw_requested = True
-                elif config.allow_visual_mode_switch and key.lower() in {
+                elif config.allow_visual_mode_switch and _normalized_key(event) in {
                         config.key_visual_mode_normal, config.key_visual_mode_noshape,
                         config.key_visual_mode_depth, config.key_visual_mode_nodepth,
                         config.key_visual_mode_color, config.key_visual_mode_fade}:
@@ -505,7 +519,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                         config.key_visual_mode_color: "color",
                         config.key_visual_mode_fade: "fade",
                     }
-                    config.visual_mode = mode_keys[key.lower()]
+                    config.visual_mode = mode_keys[_normalized_key(event)]
                     redraw_requested = True
                 elif _key_matches(event, config.key_info):
                     config.info = {"off": "simple", "simple": "detailed", "detailed": "off"}[config.info]
@@ -533,7 +547,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     raise
                 viewport = _clip_viewport(last_viewport, terminal_width, terminal_height)
             origin_x, origin_y, width, height = viewport
-            if (not block and not screensaver and not state["help"] and config.spawn_ship_on_click
+            if (not block and not screensaver and not state["help"] and not help_dismissed and config.spawn_ship_on_click
                     and _spawn_from_click(event, animation, origin_x, origin_y, width, height)):
                 redraw_requested = True
             for request in control.poll():
