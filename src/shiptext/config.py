@@ -9,7 +9,7 @@ from shiptext.colors import parse_color
 from shiptext.expressions import validate_expression
 
 NAMESPACES = {
-    "simulation": {"spawn_rate": "spawn_rate", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type", "continue_after_resize": "continue_after_resize", "spawn_on_click": "spawn_on_click"},
+    "simulation": {"spawn_rate": "spawn_rate", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type", "continue_after_resize": "continue_after_resize"},
     "visual.ships": {"color": "color", "art_path": "art_path"},
     "visual.fade": {"fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type"},
     "visual.alpha": {"alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type"},
@@ -17,6 +17,7 @@ NAMESPACES = {
     "visual.background": {"color": "background_color"},
     "render": {"x": "x", "y": "y", "width": "width", "height": "height", "fps": "fps", "clear_on_resize": "clear_on_resize", "visual_mode": "visual_mode"},
     "runtime": {"socket": "socket", "info": "info", "interactive": "interactive"},
+    "input": {"allow_visual_mode_switch": "allow_visual_mode_switch", "allow_restart": "allow_restart", "allow_fill": "allow_fill", "allow_pause": "allow_pause", "spawn_ship_on_click": "spawn_ship_on_click", "key_visual_mode_normal": "key_visual_mode_normal", "key_visual_mode_noshape": "key_visual_mode_noshape", "key_visual_mode_depth": "key_visual_mode_depth", "key_visual_mode_nodepth": "key_visual_mode_nodepth", "key_visual_mode_color": "key_visual_mode_color", "key_visual_mode_fade": "key_visual_mode_fade", "key_pause": "key_pause", "key_quit": "key_quit", "key_restart": "key_restart", "key_fill": "key_fill", "key_info": "key_info"},
 }
 PUBLIC_TO_INTERNAL = {f"{ns}.{name}": field for ns, values in NAMESPACES.items() for name, field in values.items()}
 
@@ -38,7 +39,22 @@ class Config:
     easing: str = "cubic"
     easing_type: str = "inout"
     continue_after_resize: bool = False
-    spawn_on_click: bool = True
+    allow_visual_mode_switch: bool = True
+    allow_restart: bool = True
+    allow_fill: bool = True
+    allow_pause: bool = True
+    spawn_ship_on_click: bool = True
+    key_visual_mode_normal: str = "1"
+    key_visual_mode_noshape: str = "2"
+    key_visual_mode_depth: str = "3"
+    key_visual_mode_nodepth: str = "4"
+    key_visual_mode_color: str = "5"
+    key_visual_mode_fade: str = "6"
+    key_pause: str = "p"
+    key_quit: str = "q"
+    key_restart: str = "r"
+    key_fill: str = "f"
+    key_info: str = "i"
     fade_in: float = 0.15
     fade_out: float = 0.15
     fade_type: str = "default"
@@ -93,8 +109,22 @@ class Config:
             raise ValueError("clear_on_resize must be a boolean")
         if not isinstance(self.continue_after_resize, bool):
             raise ValueError("continue_after_resize must be a boolean")
-        if not isinstance(self.spawn_on_click, bool):
-            raise ValueError("spawn_on_click must be a boolean")
+        for name in ("allow_visual_mode_switch", "allow_restart", "allow_fill", "allow_pause", "spawn_ship_on_click"):
+            if not isinstance(getattr(self, name), bool):
+                raise ValueError(f"{name} must be a boolean")
+        key_names = ("key_visual_mode_normal", "key_visual_mode_noshape", "key_visual_mode_depth",
+                     "key_visual_mode_nodepth", "key_visual_mode_color", "key_visual_mode_fade",
+                     "key_pause", "key_quit", "key_restart", "key_fill", "key_info")
+        keys = []
+        for name in key_names:
+            value = getattr(self, name)
+            if not isinstance(value, str) or len(value) != 1 or not value.isascii() or not value.isalnum():
+                raise ValueError(f"{name} must be a single ASCII letter or digit")
+            value = value.lower()
+            setattr(self, name, value)
+            if value in keys:
+                raise ValueError("input key bindings must be unique")
+            keys.append(value)
         if not isinstance(self.socket, str):
             raise ValueError("socket must be a path string")
         if self.art_path is not None and not isinstance(self.art_path, Path):
@@ -154,7 +184,7 @@ class Config:
             field = PUBLIC_TO_INTERNAL.get(key)
             if field is None:
                 raise ValueError(f"unknown or unqualified setting: {key}")
-            if field in {"socket", "interactive", "art_path", "continue_after_resize", "stars_regenerate_on_reset", "spawn_on_click"}:
+            if field in {"socket", "interactive", "art_path", "continue_after_resize", "stars_regenerate_on_reset", "spawn_ship_on_click"}:
                 raise ValueError(f"{key} is a startup-only setting")
             normalized[field] = value
         if "lifetime_min" in normalized and "lifetime_max" not in normalized:
