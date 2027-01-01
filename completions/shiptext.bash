@@ -5,7 +5,7 @@
 
 _shiptext_complete_paths() {
     local prefix="$1"
-    COMPREPLY=( $(compgen -f -- "$prefix") )
+    mapfile -t COMPREPLY < <(compgen -f -- "$prefix")
     compopt -o filenames 2>/dev/null
 }
 
