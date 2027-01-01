@@ -148,7 +148,6 @@ lifetime_max = 7.0
 direction = 0.5
 easing = "cubic"
 easing_type = "inout"
-spawn_ship_on_click = true
 
 [input]
 allow_visual_mode_switch = true
