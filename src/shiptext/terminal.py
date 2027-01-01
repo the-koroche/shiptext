@@ -500,9 +500,9 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     break
                 elif config.allow_pause and (_key_matches(event, config.key_pause)
                                              or key == "\x11" or key == "\x13"):
-                    if key == "\x11":
+                    if key == "\x13":
                         state["paused"] = True
-                    elif key == "\x13":
+                    elif key == "\x11":
                         state["paused"] = False
                     else:
                         state["paused"] = not state["paused"]
