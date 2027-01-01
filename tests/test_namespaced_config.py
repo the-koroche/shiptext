@@ -48,6 +48,19 @@ width = "width-10"
 info = "detailed"
 interactive = "block"
 socket = "/tmp/shiptext.sock"
+
+[input]
+allow_visual_mode_switch = false
+allow_restart = false
+allow_fill = true
+allow_pause = true
+spawn_ship_on_click = false
+key_visual_mode_normal = "a"
+key_pause = "p"
+key_quit = "q"
+key_restart = "r"
+key_fill = "f"
+key_info = "i"
 """
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.toml"
@@ -68,6 +81,12 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(config.info, "detailed")
         self.assertEqual(config.interactive, "block")
         self.assertEqual(config.socket, "/tmp/shiptext.sock")
+        self.assertFalse(config.allow_visual_mode_switch)
+        self.assertFalse(config.allow_restart)
+        self.assertTrue(config.allow_fill)
+        self.assertTrue(config.allow_pause)
+        self.assertFalse(config.spawn_ship_on_click)
+        self.assertEqual(config.key_visual_mode_normal, "a")
 
     def test_star_regeneration_is_disabled_by_default(self):
         self.assertFalse(Config().stars_regenerate_on_reset)
@@ -79,6 +98,16 @@ socket = "/tmp/shiptext.sock"
             ({"stars_density": -0.1}, "stars_density must be between 0 and 1"),
             ({"stars_density": 1.1}, "stars_density must be between 0 and 1"),
             ({"stars_color": "not-a-color"}, "stars_color"),
+        ):
+            with self.subTest(values=values), self.assertRaisesRegex(ValueError, expected):
+                Config(**values).validate()
+
+    def test_input_key_bindings_are_validated(self):
+        for values, expected in (
+            ({"allow_fill": "yes"}, "allow_fill must be a boolean"),
+            ({"key_pause": "й"}, "single ASCII letter or digit"),
+            ({"key_pause": "pp"}, "single ASCII letter or digit"),
+            ({"key_pause": "q"}, "input key bindings must be unique"),
         ):
             with self.subTest(values=values), self.assertRaisesRegex(ValueError, expected):
                 Config(**values).validate()
@@ -104,6 +133,8 @@ socket = "/tmp/shiptext.sock"
             "visual.background.color": "#101018",
             "render.visual_mode": "depth",
             "runtime.info": "detailed",
+            "input.allow_pause": False,
+            "input.key_pause": "z",
         })
         self.assertEqual(updated.spawn_rate, 30)
         self.assertEqual(updated.color, "red")
@@ -112,6 +143,8 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(updated.background_color, "#101018")
         self.assertEqual(updated.visual_mode, "depth")
         self.assertEqual(updated.info, "detailed")
+        self.assertFalse(updated.allow_pause)
+        self.assertEqual(updated.key_pause, "z")
         stars_updated = config.with_settings({"visual.stars.enabled": True, "visual.stars.density": 0.02})
         self.assertTrue(stars_updated.stars)
         self.assertEqual(stars_updated.stars_density, 0.02)
