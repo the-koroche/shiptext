@@ -9,7 +9,7 @@ from shiptext.colors import parse_color
 from shiptext.expressions import validate_expression
 
 NAMESPACES = {
-    "simulation": {"spawn_rate": "spawn_rate", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type", "continue_after_resize": "continue_after_resize"},
+    "simulation": {"spawn_rate": "spawn_rate", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type", "continue_after_resize": "continue_after_resize", "spawn_on_click": "spawn_on_click"},
     "visual.ships": {"color": "color", "art_path": "art_path"},
     "visual.fade": {"fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type"},
     "visual.alpha": {"alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type"},
@@ -38,6 +38,7 @@ class Config:
     easing: str = "cubic"
     easing_type: str = "inout"
     continue_after_resize: bool = False
+    spawn_on_click: bool = True
     fade_in: float = 0.15
     fade_out: float = 0.15
     fade_type: str = "default"
@@ -92,6 +93,8 @@ class Config:
             raise ValueError("clear_on_resize must be a boolean")
         if not isinstance(self.continue_after_resize, bool):
             raise ValueError("continue_after_resize must be a boolean")
+        if not isinstance(self.spawn_on_click, bool):
+            raise ValueError("spawn_on_click must be a boolean")
         if not isinstance(self.socket, str):
             raise ValueError("socket must be a path string")
         if self.art_path is not None and not isinstance(self.art_path, Path):
@@ -151,7 +154,7 @@ class Config:
             field = PUBLIC_TO_INTERNAL.get(key)
             if field is None:
                 raise ValueError(f"unknown or unqualified setting: {key}")
-            if field in {"socket", "interactive", "art_path", "continue_after_resize", "stars_regenerate_on_reset"}:
+            if field in {"socket", "interactive", "art_path", "continue_after_resize", "stars_regenerate_on_reset", "spawn_on_click"}:
                 raise ValueError(f"{key} is a startup-only setting")
             normalized[field] = value
         if "lifetime_min" in normalized and "lifetime_max" not in normalized:
@@ -167,7 +170,7 @@ class Config:
             field = PUBLIC_TO_INTERNAL.get(key)
             if field is None:
                 return False
-            if field in {"socket", "interactive", "art_path", "continue_after_resize", "stars_regenerate_on_reset"}:
+            if field in {"socket", "interactive", "art_path", "continue_after_resize", "stars_regenerate_on_reset", "spawn_on_click"}:
                 return False
             current = getattr(self, field)
             if isinstance(current, bool):

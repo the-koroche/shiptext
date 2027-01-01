@@ -5,7 +5,7 @@ import sys
 import time
 from functools import lru_cache
 from collections import deque
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 try:
     import termios
@@ -370,8 +370,29 @@ def _is_pause_toggle_key(key: str) -> bool:
     return key in ("p", "P", "з", "З")
 
 
+def _read_input(term: Terminal, block: bool):
+    return None if block else term.inkey(timeout=0, esc_delay=0)
+
+
 def _read_key(term: Terminal, block: bool) -> str:
-    return "" if block else str(term.inkey(timeout=0, esc_delay=0))
+    event = _read_input(term, block)
+    return "" if event is None else str(event)
+
+
+def _is_mouse_left(event) -> bool:
+    predicate = getattr(event, "is_mouse_left", None)
+    return bool(predicate()) if callable(predicate) else getattr(event, "name", None) == "MOUSE_LEFT"
+
+
+def _spawn_from_click(event, animation: Animation, origin_x: int, origin_y: int,
+                      width: int, height: int) -> bool:
+    if not _is_mouse_left(event):
+        return False
+    mouse_x, mouse_y = event.mouse_xy
+    x, y = mouse_x - origin_x, mouse_y - origin_y
+    if not (0 <= x < width and 0 <= y < height):
+        return False
+    return animation.spawn_at(x, y, width, height) is not None
 
 
 def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
@@ -397,8 +418,10 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
 
     with ControlServer(config.socket) as control:
         while not state["stop"]:
-            key = _read_key(term, block)
-            if screensaver and key:
+            event = _read_input(term, block)
+            key = "" if event is None else str(event)
+            is_mouse_event = getattr(event, "name", "").startswith("MOUSE_")
+            if screensaver and (key or is_mouse_event):
                 break
             if not block and not screensaver:
                 if _is_quit_key(key):
@@ -435,6 +458,9 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     raise
                 viewport = _clip_viewport(last_viewport, terminal_width, terminal_height)
             origin_x, origin_y, width, height = viewport
+            if (not block and not screensaver and config.spawn_on_click
+                    and _spawn_from_click(event, animation, origin_x, origin_y, width, height)):
+                redraw_requested = True
             for request in control.poll():
                 _dispatch(request, config, control, animation, state, width, height, terminal_width, terminal_height)
                 if state["stop"]:
@@ -518,7 +544,11 @@ def run(config: Config, ship_shapes=None, star_types=None, ignore_runtime_except
     try:
         with _signal_policy(config.interactive == "block"):
             with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
-                with _disable_software_flow_control(sys.stdin.fileno()):
-                    _run_loop(term, config, ship_shapes, star_types, ignore_runtime_exceptions, prefill)
+                mouse_supported = (config.spawn_on_click and config.interactive == "default"
+                                   and term.does_mouse(timeout=0.1))
+                mouse_context = term.mouse_enabled() if mouse_supported else nullcontext()
+                with mouse_context:
+                    with _disable_software_flow_control(sys.stdin.fileno()):
+                        _run_loop(term, config, ship_shapes, star_types, ignore_runtime_exceptions, prefill)
     except _QuitRequested:
         pass

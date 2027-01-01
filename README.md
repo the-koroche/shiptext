@@ -140,6 +140,7 @@ lifetime_max = 7.0
 direction = 0.5
 easing = "cubic"
 easing_type = "inout"
+spawn_on_click = true
 
 [visual.ships]
 color = "brightcyan"
@@ -179,7 +180,7 @@ shiptext --config config.toml
 
 You can still pass CLI options alongside a config file; explicitly supplied command-line values override the corresponding TOML values.
 
-The [configuration reference](CONFIGURATION.md) documents all CLI options, TOML settings, render modes, viewport expressions, resize behavior, and the JSON control socket.
+The [configuration reference](CONFIGURATION.md) documents all CLI options, TOML settings, render modes, viewport expressions, resize behavior, and the JSON control socket. Left-click inside the viewport to spawn a ship; set `spawn_on_click = false` in `[simulation]` to disable it.
 
 ## Colors and direction
 

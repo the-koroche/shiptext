@@ -319,6 +319,39 @@ class Animation:
         self.ships.append(ship)
         return ship
 
+    def spawn_at(self, x: int, y: int, width: int, height: int) -> Ship | None:
+        """Spawn a normally configured ship at a viewport-relative position."""
+        direction = self.config.direction
+        if direction == "left":
+            go_right = False
+        elif direction == "right":
+            go_right = True
+        else:
+            go_right = random.random() < direction
+
+        if go_right and not self.ships_right:
+            go_right = False
+        elif not go_right and not self.ships_left:
+            go_right = True
+        if not (self.ships_right if go_right else self.ships_left):
+            return None
+
+        lifetime = random.uniform(self.config.lifetime_min, self.config.lifetime_max)
+        if self.config.alpha_type == "distance":
+            span = max(0.001, self.config.lifetime_max - self.config.lifetime_min)
+            progress = min(max((self.config.lifetime_max - lifetime) / span, 0.0), 1.0)
+            alpha = self.config.alpha_min + progress * (self.config.alpha_max - self.config.alpha_min)
+        else:
+            alpha = random.uniform(self.config.alpha_min, self.config.alpha_max)
+
+        return self.spawn({
+            "x": x,
+            "y": y,
+            "direction": "right" if go_right else "left",
+            "lifetime": lifetime,
+            "alpha": alpha,
+        }, width, height)
+
     def spawn_many(self, definitions: list, width: int, height: int) -> list[Ship]:
         if not isinstance(definitions, list) or not definitions:
             raise ValueError("ships must be a non-empty array")

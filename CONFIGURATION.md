@@ -53,6 +53,7 @@ Each table below is the reference for its namespace, including the default value
 | `easing` | `--easing` | `cubic` | Movement curve: `linear`, `quad`, `cubic`, `exponential` (or `exp`), or `sine` (or `sin`). |
 | `easing_type` | `--easing-type` | `inout` | Curve direction: `in`, `out`, or `inout` (also `in-out`). |
 | `continue_after_resize` | — | `false` | Continue existing right-moving ships to the new edge at their current speed and scale all existing ships' depth proportionally when the viewport width increases. TOML-only and read at startup. When disabled, existing ships keep their target coordinates and depth values after a viewport width increase. |
+| `spawn_on_click` | — | `true` | Spawn a ship at the position of a left mouse click inside the render viewport. TOML-only and read at startup; set to `false` to disable mouse spawning. Requires terminal mouse support. |
 
 Lifetime values must be positive and cannot exceed 86400 seconds. If the
 minimum exceeds the maximum, it is clamped to the maximum. The CLI convenience
@@ -205,6 +206,7 @@ direction = 1.0
 easing = "cubic"
 easing_type = "inout"
 continue_after_resize = false
+spawn_on_click = true
 
 [visual.ships]
 color = "white"
