@@ -352,7 +352,7 @@ def _is_enter_key(event) -> bool:
 
 
 def _help_lines(config: Config) -> list[str]:
-    lines = ["Keyboard controls", "Alt+G  Toggle this help", "Enter  Close this help",
+    lines = ["Keyboard controls", "Alt+G  Open this help", "Enter  Close this help",
              f"{config.key_quit.upper()}      Quit"]
     if config.allow_pause:
         lines.append(f"{config.key_pause.upper()}      Pause / resume")
@@ -390,6 +390,7 @@ def _draw_help_popup(frame: list, config: Config) -> None:
     left, top, popup_width, popup_height = _help_popup_bounds(width, height, config)
     right, bottom = left + popup_width - 1, top + popup_height - 1
     white = (255, 255, 255)
+    panel = (24, 24, 24)
     for y in range(top, bottom + 1):
         for x in range(left, right + 1):
             if y in (top, bottom) and x in (left, right):
@@ -402,7 +403,7 @@ def _draw_help_popup(frame: list, config: Config) -> None:
                 line_index = y - top - 1
                 text = lines[line_index] if line_index < len(lines) else ""
                 char = text[x - left - 2] if 0 <= x - left - 2 < len(text) else " "
-            frame[y][x] = (char, white, True, None)
+            frame[y][x] = (char, white, True, panel)
 
 
 def _help_click_outside(event, origin_x: int, origin_y: int,
