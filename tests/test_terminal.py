@@ -73,10 +73,18 @@ class InputKeyTests(unittest.TestCase):
         self.assertTrue(_key_matches("Q", "q"))
         self.assertFalse(_key_matches("й", "q"))
 
+    def test_non_ascii_keys_are_ignored(self):
+        for key in ("й", "ض", "K"):
+            with self.subTest(key=key):
+                self.assertEqual(_normalized_key(key), "")
+
     def test_numpad_keys_map_to_their_digit_bindings(self):
-        event = Mock()
-        event.name = "KEY_KP_3"
-        self.assertEqual(_normalized_key(event), "3")
+        for digit in "123456":
+            with self.subTest(digit=digit):
+                event = Mock()
+                event.name = f"KEY_KP_{digit}"
+                self.assertEqual(_normalized_key(event), digit)
+                self.assertEqual(_normalized_key(digit), digit)
 
     def test_alt_g_opens_help(self):
         event = Mock()
