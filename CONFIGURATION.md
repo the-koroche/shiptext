@@ -234,7 +234,6 @@ direction = 1.0
 easing = "cubic"
 easing_type = "inout"
 continue_after_resize = false
-spawn_ship_on_click = true
 
 [visual.ships]
 color = "white"
@@ -296,7 +295,7 @@ shiptext --config config.toml
 CLI options override matching TOML values. Unspecified values retain defaults.
 Unknown keys and invalid values should be reported as configuration errors.
 The socket path is restart-only. Configuration files use the namespaces documented in this reference:
-`[simulation]`, the `[visual.*]` subsections, `[render]`, and `[runtime]`.
+`[simulation]`, the `[visual.*]` subsections, `[render]`, `[runtime]`, and `[input]`.
 
 ## JSON control socket
 
