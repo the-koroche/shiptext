@@ -200,7 +200,7 @@ class Config:
             field = PUBLIC_TO_INTERNAL.get(key)
             if field is None:
                 return False
-            if field in {"socket", "interactive", "art_path", "continue_after_resize", "stars_regenerate_on_reset", "spawn_on_click"}:
+            if field in {"socket", "interactive", "art_path", "continue_after_resize", "stars_regenerate_on_reset", "spawn_ship_on_click"}:
                 return False
             current = getattr(self, field)
             if isinstance(current, bool):
