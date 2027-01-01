@@ -12,6 +12,23 @@ from shiptext.config import Config
 
 
 class DrawTests(unittest.TestCase):
+    def test_help_popup_is_rendered_when_visible(self):
+        term = Mock()
+        term.clear = ""
+        term.normal = ""
+        term.does_styling = False
+        animation = Mock()
+        animation.visible_ships.return_value = []
+        animation.stars = []
+        config = Config(stars=False, info="off")
+
+        with patch("shiptext.terminal._draw_help_popup") as draw_popup, \
+             patch("shiptext.terminal.sys.stdout.write"), \
+             patch("shiptext.terminal.sys.stdout.flush"):
+            _draw(term, animation, config, 0.0, 20, 10, help_visible=True)
+
+        draw_popup.assert_called_once()
+
     def test_resize_clear_is_written_together_with_the_new_frame(self):
         term = Mock()
         term.clear = "<clear>"
