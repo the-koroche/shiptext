@@ -101,17 +101,25 @@ Presets are starting points: combine or change individual options to get the res
 
 ## Keyboard controls
 
-Controls are available in the default interaction mode.
+Controls are available in the default interaction mode. Press `Alt+G` to
+open the in-terminal keyboard help. The simulation pauses while the help is
+open; press `Enter` or click outside the popup to close it.
+
+Default bindings:
 
 | Key | Action |
 | --- | --- |
-| `1`–`6` | Select a render mode (number row or numpad with Num Lock enabled) |
+| `1`–`6` | Select a render mode |
 | `Q` | Quit |
 | `P` | Pause or resume |
 | `Ctrl+S` / `Ctrl+Q` | Pause / resume |
-| `I` | Cycle the info overlay: off, simple, detailed |
+| `I` | Cycle the info overlay |
 | `R` | Restart with an empty scene |
 | `F` | Fill the viewport with ships immediately |
+| `Alt+G` | Show keyboard help |
+
+All single-key bindings and action permissions can be customized in the
+`[input]` TOML table. See the [configuration reference](CONFIGURATION.md).
 
 ### Render modes
 
@@ -140,7 +148,26 @@ lifetime_max = 7.0
 direction = 0.5
 easing = "cubic"
 easing_type = "inout"
-spawn_on_click = true
+spawn_ship_on_click = true
+
+[input]
+allow_visual_mode_switch = true
+allow_restart = true
+allow_fill = true
+allow_pause = true
+spawn_ship_on_click = true
+
+# key_visual_mode_normal = "1"
+# key_visual_mode_noshape = "2"
+# key_visual_mode_depth = "3"
+# key_visual_mode_nodepth = "4"
+# key_visual_mode_color = "5"
+# key_visual_mode_fade = "6"
+# key_pause = "p"
+# key_quit = "q"
+# key_restart = "r"
+# key_fill = "f"
+# key_info = "i"
 
 [visual.ships]
 color = "brightcyan"
@@ -180,7 +207,7 @@ shiptext --config config.toml
 
 You can still pass CLI options alongside a config file; explicitly supplied command-line values override the corresponding TOML values.
 
-The [configuration reference](CONFIGURATION.md) documents all CLI options, TOML settings, render modes, viewport expressions, resize behavior, and the JSON control socket. Left-click inside the viewport to spawn a ship; set `spawn_on_click = false` in `[simulation]` to disable it.
+The [configuration reference](CONFIGURATION.md) documents all CLI options, TOML settings, render modes, viewport expressions, resize behavior, and the JSON control socket. Left-click inside the viewport to spawn a ship; set `spawn_ship_on_click = false` in `[input]` to disable it.
 
 ## Colors and direction
 
