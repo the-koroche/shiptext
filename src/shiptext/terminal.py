@@ -633,7 +633,7 @@ def run(config: Config, ship_shapes=None, star_types=None, ignore_runtime_except
     try:
         with _signal_policy(config.interactive == "block"):
             with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.no_line_wrap():
-                mouse_supported = (config.spawn_on_click and config.interactive == "default"
+                mouse_supported = (config.interactive == "default"
                                    and term.does_mouse(timeout=0.1))
                 mouse_context = term.mouse_enabled() if mouse_supported else nullcontext()
                 with mouse_context:
