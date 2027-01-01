@@ -420,7 +420,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
         while not state["stop"]:
             event = _read_input(term, block)
             key = "" if event is None else str(event)
-            is_mouse_event = getattr(event, "name", "").startswith("MOUSE_")
+            is_mouse_event = (getattr(event, "name", "") or "").startswith("MOUSE_")
             if screensaver and (key or is_mouse_event):
                 break
             if not block and not screensaver:
