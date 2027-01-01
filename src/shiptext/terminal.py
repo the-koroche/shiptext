@@ -332,13 +332,14 @@ def _draw(term: Terminal, animation: Animation, config: Config,
 
 
 def _normalized_key(event) -> str:
-    """Normalize character keys and numpad digits to their configured values."""
+    """Return a lowercase ASCII key, treating numpad digits like number-row digits."""
     keypad = {
         "KEY_KP_1": "1", "KP_1": "1", "KEY_KP_2": "2", "KP_2": "2",
         "KEY_KP_3": "3", "KP_3": "3", "KEY_KP_4": "4", "KP_4": "4",
         "KEY_KP_5": "5", "KP_5": "5", "KEY_KP_6": "6", "KP_6": "6",
     }
-    return keypad.get(getattr(event, "name", None), str(event)).lower()
+    key = keypad.get(getattr(event, "name", None), str(event))
+    return key.lower() if len(key) == 1 and key.isascii() else ""
 
 
 def _key_matches(event, configured: str) -> bool:
