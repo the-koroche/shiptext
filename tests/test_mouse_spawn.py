@@ -10,17 +10,17 @@ from shiptext.terminal import _spawn_from_click
 
 class MouseSpawnTests(unittest.TestCase):
     def test_mouse_spawning_is_enabled_by_default(self):
-        self.assertTrue(Config().spawn_on_click)
+        self.assertTrue(Config().spawn_ship_on_click)
 
     def test_mouse_spawning_can_be_disabled_in_toml(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config.toml"
-            path.write_text("[simulation]\nspawn_on_click = false\n", encoding="utf-8")
-            self.assertFalse(load_config(path).spawn_on_click)
+            path.write_text("[input]\nspawn_ship_on_click = false\n", encoding="utf-8")
+            self.assertFalse(load_config(path).spawn_ship_on_click)
 
     def test_mouse_spawning_setting_requires_boolean(self):
-        with self.assertRaisesRegex(ValueError, "spawn_on_click must be a boolean"):
-            Config(spawn_on_click="false").validate()
+        with self.assertRaisesRegex(ValueError, "spawn_ship_on_click must be a boolean"):
+            Config(spawn_ship_on_click="false").validate()
 
     def test_left_click_spawns_at_viewport_relative_coordinates(self):
         config = Config(direction="right")
