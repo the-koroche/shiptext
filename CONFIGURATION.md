@@ -24,8 +24,8 @@ Rules:
 - The same value type, validation rules, and semantics apply to CLI, TOML, and
   socket configuration.
 
-The top-level namespaces are `simulation`, `visual`, `render`, and
-`runtime`. The `visual` namespace is divided into focused subsections:
+The top-level namespaces are `simulation`, `visual`, `render`, `runtime`,
+and `input`. The `visual` namespace is divided into focused subsections:
 
 | Namespace | Responsibility |
 | --- | --- |
@@ -37,6 +37,7 @@ The top-level namespaces are `simulation`, `visual`, `render`, and
 | `visual.background` | Terminal background color |
 | `render` | Render viewport, frame rate, and rendering mode |
 | `runtime` | Diagnostics, socket control, and application interaction mode |
+| `input` | Keyboard bindings, action permissions, and mouse interaction |
 
 ## Configuration reference
 
@@ -53,12 +54,39 @@ Each table below is the reference for its namespace, including the default value
 | `easing` | `--easing` | `cubic` | Movement curve: `linear`, `quad`, `cubic`, `exponential` (or `exp`), or `sine` (or `sin`). |
 | `easing_type` | `--easing-type` | `inout` | Curve direction: `in`, `out`, or `inout` (also `in-out`). |
 | `continue_after_resize` | — | `false` | Continue existing right-moving ships to the new edge at their current speed and scale all existing ships' depth proportionally when the viewport width increases. TOML-only and read at startup. When disabled, existing ships keep their target coordinates and depth values after a viewport width increase. |
-| `spawn_on_click` | — | `true` | Spawn a ship at the position of a left mouse click inside the render viewport. TOML-only and read at startup; set to `false` to disable mouse spawning. Requires terminal mouse support. |
+
 
 Lifetime values must be positive and cannot exceed 86400 seconds. If the
 minimum exceeds the maximum, it is clamped to the maximum. The CLI convenience
 option `--lifetime VALUE` sets a range from VALUE−2 through VALUE+2 seconds
 and is mutually exclusive with explicit lifetime bounds.
+
+### `[input]`
+
+| Name | Default | Description |
+| --- | --- | --- |
+| `allow_visual_mode_switch` | `true` | Allow keyboard shortcuts to switch between the six render modes. |
+| `allow_restart` | `true` | Allow the restart shortcut to reset the scene. |
+| `allow_fill` | `true` | Allow the fill shortcut to reset and immediately fill the viewport. Independent of `allow_restart`; fill remains available when restart is disabled. |
+| `allow_pause` | `true` | Allow pause/resume keyboard shortcuts, including Ctrl+S and Ctrl+Q. |
+| `spawn_ship_on_click` | `true` | Spawn a ship at a left click inside the render viewport. Requires terminal mouse support. |
+| `key_visual_mode_normal` | `"1"` | Key for Normal mode. |
+| `key_visual_mode_noshape` | `"2"` | Key for No Shape mode. |
+| `key_visual_mode_depth` | `"3"` | Key for Depth mode. |
+| `key_visual_mode_nodepth` | `"4"` | Key for No Depth mode. |
+| `key_visual_mode_color` | `"5"` | Key for Color mode. |
+| `key_visual_mode_fade` | `"6"` | Key for Fade mode. |
+| `key_pause` | `"p"` | Pause/resume toggle key. |
+| `key_quit` | `"q"` | Quit key. |
+| `key_restart` | `"r"` | Restart key. |
+| `key_fill` | `"f"` | Fill key. |
+| `key_info` | `"i"` | Cycle diagnostic overlay levels. |
+
+Every configurable key must be one unique ASCII letter or digit. Matching is
+case-insensitive. Press `Alt+G` to open the keyboard-help popup; the
+simulation pauses until `Enter` or a click outside the popup closes it.
+The popup lists only actions currently enabled by their `allow_*` settings.
+The popup itself is available in the default interaction mode.
 
 ### `[visual.ships]`
 
@@ -151,7 +179,7 @@ Interaction modes:
 - `block`: disable keyboard controls; use the control socket instead. If no
   socket path is supplied, select a default per-user socket path.
 
-Normal keyboard shortcuts in `default` mode:
+Default keyboard shortcuts in `default` mode (single-key bindings can be changed in `[input]`):
 
 - Q: quit.
 - P: toggle pause; Ctrl+S pauses and Ctrl+Q resumes.
@@ -206,7 +234,7 @@ direction = 1.0
 easing = "cubic"
 easing_type = "inout"
 continue_after_resize = false
-spawn_on_click = true
+spawn_ship_on_click = true
 
 [visual.ships]
 color = "white"
@@ -243,6 +271,13 @@ visual_mode = "normal"
 [runtime]
 info = "off"
 interactive = "default"
+
+[input]
+allow_visual_mode_switch = true
+allow_restart = true
+allow_fill = true
+allow_pause = true
+spawn_ship_on_click = true
 # socket = "/tmp/shiptext.sock"
 ```
 
@@ -260,7 +295,7 @@ shiptext --config config.toml
 
 CLI options override matching TOML values. Unspecified values retain defaults.
 Unknown keys and invalid values should be reported as configuration errors.
-The socket path is restart-only. Configuration files use the four namespaces documented in this reference:
+The socket path is restart-only. Configuration files use the namespaces documented in this reference:
 `[simulation]`, the `[visual.*]` subsections, `[render]`, and `[runtime]`.
 
 ## JSON control socket
