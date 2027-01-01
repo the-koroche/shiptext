@@ -348,7 +348,7 @@ def _is_help_key(event) -> bool:
 
 def _is_enter_key(event) -> bool:
     predicate = getattr(event, "is_enter", None)
-    return bool(predicate()) if callable(predicate) else str(event) in ("\\r", "\\n")
+    return bool(predicate()) if callable(predicate) else str(event) in ("\r", "\n")
 
 
 def _help_lines(config: Config) -> list[str]:
@@ -441,22 +441,6 @@ def _read_key(term: Terminal, block: bool) -> str:
     return "" if event is None else str(event)
 
 
-def _is_mouse_left(event) -> bool:
-    predicate = getattr(event, "is_mouse_left", None)
-    return bool(predicate()) if callable(predicate) else getattr(event, "name", None) == "MOUSE_LEFT"
-
-
-def _spawn_from_click(event, animation: Animation, origin_x: int, origin_y: int,
-                      width: int, height: int) -> bool:
-    if not _is_mouse_left(event):
-        return False
-    mouse_x, mouse_y = event.mouse_xy
-    x, y = mouse_x - origin_x, mouse_y - origin_y
-    if not (0 <= x < width and 0 <= y < height):
-        return False
-    return animation.spawn_at(x, y, width, height) is not None
-
-
 def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
               ignore_runtime_exceptions: bool = False, prefill: bool = False) -> None:
     block = config.interactive == "block"
@@ -500,15 +484,18 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                 elif _key_matches(event, config.key_quit):
                     break
                 elif config.allow_pause and (_key_matches(event, config.key_pause)
-                                             or key == "\\x11" or key == "\\x13"):
-                    if key == "\\x11":
+                                             or key == "\x11" or key == "\x13"):
+                    if key == "\x11":
                         state["paused"] = True
-                    elif key == "\\x13":
+                    elif key == "\x13":
                         state["paused"] = False
                     else:
                         state["paused"] = not state["paused"]
                     redraw_requested = True
-                elif config.allow_visual_mode_switch:
+                elif config.allow_visual_mode_switch and key.lower() in {
+                        config.key_visual_mode_normal, config.key_visual_mode_noshape,
+                        config.key_visual_mode_depth, config.key_visual_mode_nodepth,
+                        config.key_visual_mode_color, config.key_visual_mode_fade}:
                     mode_keys = {
                         config.key_visual_mode_normal: "normal",
                         config.key_visual_mode_noshape: "no-shape",
@@ -517,10 +504,9 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                         config.key_visual_mode_color: "color",
                         config.key_visual_mode_fade: "fade",
                     }
-                    if key.lower() in mode_keys:
-                        config.visual_mode = mode_keys[key.lower()]
-                        redraw_requested = True
-                if _key_matches(event, config.key_info):
+                    config.visual_mode = mode_keys[key.lower()]
+                    redraw_requested = True
+                elif _key_matches(event, config.key_info):
                     config.info = {"off": "simple", "simple": "detailed", "detailed": "off"}[config.info]
                     redraw_requested = True
                 elif config.allow_restart and _key_matches(event, config.key_restart):
@@ -546,7 +532,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     raise
                 viewport = _clip_viewport(last_viewport, terminal_width, terminal_height)
             origin_x, origin_y, width, height = viewport
-            if (not block and not screensaver and config.spawn_ship_on_click
+            if (not block and not screensaver and not state["help"] and config.spawn_ship_on_click
                     and _spawn_from_click(event, animation, origin_x, origin_y, width, height)):
                 redraw_requested = True
             for request in control.poll():
