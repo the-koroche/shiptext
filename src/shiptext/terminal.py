@@ -304,6 +304,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 overlay_background = frame[row_index][column][3] if mode == "fade" else frame_background_rgb
                 frame[row_index][column] = (char, None if depth else (255, 255, 255), True, overlay_background)
 
+    if help_visible:
+        _draw_help_popup(frame, config)
+
     output = [term.clear] if clear_screen else []
     for row_index, row in enumerate(frame):
         output.append(term.move_xy(origin_x, origin_y + row_index))
@@ -328,46 +331,105 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     sys.stdout.flush()
 
 
-def _is_quit_key(key: str) -> bool:
-    return key in ("q", "Q", "й", "Й")
+def _key_matches(event, configured: str) -> bool:
+    """Match a configured Latin key without depending on letter case."""
+    return bool(event) and str(event).lower() == configured.lower()
 
 
-
-def _visual_mode_for_key(key: str) -> str | None:
-    """Return a render mode for number-row and common keypad key names."""
-    modes = {
-        "1": "normal", "KEY_KP_1": "normal", "KP_1": "normal",
-        "2": "no-shape", "KEY_KP_2": "no-shape", "KP_2": "no-shape",
-        "3": "depth", "KEY_KP_3": "depth", "KP_3": "depth",
-        "4": "no-depth", "KEY_KP_4": "no-depth", "KP_4": "no-depth",
-        "5": "color", "KEY_KP_5": "color", "KP_5": "color",
-        "6": "fade", "KEY_KP_6": "fade", "KP_6": "fade",
-    }
-    return modes.get(key)
+def _is_help_key(event) -> bool:
+    predicate = getattr(event, "is_alt", None)
+    if callable(predicate):
+        try:
+            return bool(predicate("g"))
+        except TypeError:
+            pass
+    return getattr(event, "name", None) == "KEY_ALT_G"
 
 
-def _is_info_key(key: str) -> bool:
-    return key in ("i", "I", "ш", "Ш")
+def _is_enter_key(event) -> bool:
+    predicate = getattr(event, "is_enter", None)
+    return bool(predicate()) if callable(predicate) else str(event) in ("\\r", "\\n")
 
 
-def _is_restart_key(key: str) -> bool:
-    return key in ("r", "R", "к", "К")
+def _help_lines(config: Config) -> list[str]:
+    lines = ["Keyboard controls", "Alt+G  Toggle this help", "Enter  Close this help",
+             f"{config.key_quit.upper()}      Quit"]
+    if config.allow_pause:
+        lines.append(f"{config.key_pause.upper()}      Pause / resume")
+    if config.allow_visual_mode_switch:
+        labels = (
+            ("normal", "Normal"), ("noshape", "No Shape"), ("depth", "Depth"),
+            ("nodepth", "No Depth"), ("color", "Color"), ("fade", "Fade"),
+        )
+        for suffix, label in labels:
+            lines.append(f"{getattr(config, 'key_visual_mode_' + suffix).upper()}      {label}")
+    lines.append(f"{config.key_info.upper()}      Cycle info overlay")
+    if config.allow_restart:
+        lines.append(f"{config.key_restart.upper()}      Restart")
+    if config.allow_fill:
+        lines.append(f"{config.key_fill.upper()}      Fill viewport")
+    if config.spawn_ship_on_click:
+        lines.append("Left click  Spawn a ship")
+    return lines
 
 
-def _is_fill_key(key: str) -> bool:
-    return key in ("f", "F", "а", "А")
+def _help_popup_bounds(width: int, height: int, config: Config) -> tuple[int, int, int, int]:
+    lines = _help_lines(config)
+    popup_width = min(width, max(len(line) for line in lines) + 4)
+    popup_height = min(height, len(lines) + 2)
+    return ((width - popup_width) // 2, (height - popup_height) // 2,
+            popup_width, popup_height)
 
 
-def _is_pause_key(key: str) -> bool:
-    return key == "\x11"
+def _draw_help_popup(frame: list, config: Config) -> None:
+    height = len(frame)
+    width = len(frame[0]) if height else 0
+    if not width or not height:
+        return
+    lines = _help_lines(config)
+    left, top, popup_width, popup_height = _help_popup_bounds(width, height, config)
+    right, bottom = left + popup_width - 1, top + popup_height - 1
+    white = (255, 255, 255)
+    for y in range(top, bottom + 1):
+        for x in range(left, right + 1):
+            if y in (top, bottom) and x in (left, right):
+                char = "+"
+            elif y in (top, bottom):
+                char = "-"
+            elif x in (left, right):
+                char = "|"
+            else:
+                line_index = y - top - 1
+                text = lines[line_index] if line_index < len(lines) else ""
+                char = text[x - left - 2] if 0 <= x - left - 2 < len(text) else " "
+            frame[y][x] = (char, white, True, None)
 
 
-def _is_resume_key(key: str) -> bool:
-    return key == "\x13"
+def _help_click_outside(event, origin_x: int, origin_y: int,
+                        width: int, height: int, config: Config) -> bool:
+    if not _is_mouse_left(event):
+        return False
+    mouse_x, mouse_y = event.mouse_xy
+    left, top, popup_width, popup_height = _help_popup_bounds(width, height, config)
+    inside = (origin_x + left <= mouse_x < origin_x + left + popup_width
+              and origin_y + top <= mouse_y < origin_y + top + popup_height)
+    return not inside
 
 
-def _is_pause_toggle_key(key: str) -> bool:
-    return key in ("p", "P", "з", "З")
+def _is_mouse_left(event) -> bool:
+    predicate = getattr(event, "is_mouse_left", None)
+    return bool(predicate()) if callable(predicate) else getattr(event, "name", None) == "MOUSE_LEFT"
+
+
+def _spawn_from_click(event, animation: Animation, origin_x: int, origin_y: int,
+                      width: int, height: int) -> bool:
+    if not _is_mouse_left(event):
+        return False
+    mouse_x, mouse_y = event.mouse_xy
+    x, y = mouse_x - origin_x, mouse_y - origin_y
+    if not (0 <= x < width and 0 <= y < height):
+        return False
+    return animation.spawn_at(x, y, width, height) is not None
 
 
 def _read_input(term: Terminal, block: bool):
@@ -408,7 +470,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
     fps = float(config.fps)
     frame_times = deque(maxlen=600)
     destroyed_times = deque()
-    state = {"paused": False, "stop": False}
+    state = {"paused": False, "stop": False, "help": False, "help_previous_paused": False}
     background_name = None
     background_rgb = None
     blend_background_rgb = (0, 0, 0)
@@ -424,24 +486,50 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
             if screensaver and (key or is_mouse_event):
                 break
             if not block and not screensaver:
-                if _is_quit_key(key):
-                    break
-                if _is_pause_key(key):
+                if state["help"]:
+                    if _is_enter_key(event) or _help_click_outside(
+                            event, *last_viewport, config):
+                        state["help"] = False
+                        state["paused"] = state["help_previous_paused"]
+                        redraw_requested = True
+                elif _is_help_key(event):
+                    state["help_previous_paused"] = state["paused"]
+                    state["help"] = True
                     state["paused"] = True
-                elif _is_resume_key(key):
-                    state["paused"] = False
-                elif _is_pause_toggle_key(key):
-                    state["paused"] = not state["paused"]
-                elif _visual_mode_for_key(key) is not None:
-                    config.visual_mode = _visual_mode_for_key(key)
-                elif _is_info_key(key):
+                    redraw_requested = True
+                elif _key_matches(event, config.key_quit):
+                    break
+                elif config.allow_pause and (_key_matches(event, config.key_pause)
+                                             or key == "\\x11" or key == "\\x13"):
+                    if key == "\\x11":
+                        state["paused"] = True
+                    elif key == "\\x13":
+                        state["paused"] = False
+                    else:
+                        state["paused"] = not state["paused"]
+                    redraw_requested = True
+                elif config.allow_visual_mode_switch:
+                    mode_keys = {
+                        config.key_visual_mode_normal: "normal",
+                        config.key_visual_mode_noshape: "no-shape",
+                        config.key_visual_mode_depth: "depth",
+                        config.key_visual_mode_nodepth: "no-depth",
+                        config.key_visual_mode_color: "color",
+                        config.key_visual_mode_fade: "fade",
+                    }
+                    if key.lower() in mode_keys:
+                        config.visual_mode = mode_keys[key.lower()]
+                        redraw_requested = True
+                if _key_matches(event, config.key_info):
                     config.info = {"off": "simple", "simple": "detailed", "detailed": "off"}[config.info]
-                elif _is_restart_key(key):
+                    redraw_requested = True
+                elif config.allow_restart and _key_matches(event, config.key_restart):
                     previous_animation = animation
                     animation = Animation(config, *(ship_shapes or (None, None)), star_types=star_types)
                     if not config.stars_regenerate_on_reset:
                         animation.inherit_stars(previous_animation)
-                elif _is_fill_key(key):
+                    redraw_requested = True
+                elif config.allow_fill and _key_matches(event, config.key_fill):
                     previous_animation = animation
                     animation = Animation(config, *(ship_shapes or (None, None)), star_types=star_types)
                     if not config.stars_regenerate_on_reset:
@@ -458,7 +546,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     raise
                 viewport = _clip_viewport(last_viewport, terminal_width, terminal_height)
             origin_x, origin_y, width, height = viewport
-            if (not block and not screensaver and config.spawn_on_click
+            if (not block and not screensaver and config.spawn_ship_on_click
                     and _spawn_from_click(event, animation, origin_x, origin_y, width, height)):
                 redraw_requested = True
             for request in control.poll():
@@ -523,7 +611,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     }
                     animation._ensure_stars(width, height)
                     _draw(term, animation, config, fps, width, height, background_rgb,
-                          blend_background_rgb, origin_x, origin_y, clear_screen, diagnostics)
+                          blend_background_rgb, origin_x, origin_y, clear_screen, diagnostics, state["help"])
                     redraw_requested = False
                 except Exception:
                     if not ignore_runtime_exceptions:
