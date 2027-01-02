@@ -553,8 +553,6 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                                getattr(animation, "last_visible_profile", [])]
                               if isinstance(animation, Animation) else [])
             render_children = [("Stars", stars_ms, [])]
-            if overlay_mask_ms > 0:
-                render_children.append(("Overlay masking", overlay_mask_ms, []))
             if section_times["Ships"] > 0:
                 render_children.append(("Ships", section_times["Ships"] * 1000.0, []))
             if show_depth and section_times["Depth"] > 0:
@@ -733,6 +731,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             **{name: value * 1000.0 for name, value in section_times.items()},
             "Render":render_ms,"Draw":output_compose_ms + output_join_ms + output_ms,
             "Draw composition":output_compose_ms + output_join_ms,"Terminal output":output_ms,
+            "Overlay masking":overlay_mask_ms,
             "debug_text":debug_text if config.info == "detailed" else ""}
 
 
@@ -925,7 +924,8 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                                     frame_buffer)
                     last_draw_ms = timings.get("Draw", last_draw_ms)
                     last_draw_profile = [("Compose terminal output", timings.get("Draw composition", 0.0)),
-                                         ("Write and flush", timings.get("Terminal output", 0.0))]
+                                         ("Write and flush", timings.get("Terminal output", 0.0)),
+                                         ("Overlay masking", timings.get("Overlay masking", 0.0))]
                     last_debug_text = timings.get("debug_text", last_debug_text)
                     redraw_requested = False
                 except Exception:
