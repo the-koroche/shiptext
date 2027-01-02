@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import base64
 import signal
 import sys
+from datetime import datetime
 from functools import lru_cache
 import time
 from collections import deque
@@ -236,13 +236,6 @@ def _timing_tree_lines(frame_ms: float, target_fps: float,
 
     append_nodes(sections)
     return lines
-
-
-def _copy_to_clipboard(value: str) -> None:
-    """Copy text through OSC 52, supported by modern terminal emulators."""
-    encoded = base64.b64encode(value.encode("utf-8")).decode("ascii")
-    sys.stdout.write(f"\x1b]52;c;{encoded}\x07")
-    sys.stdout.flush()
 
 
 def _is_copy_info_key(key: str) -> bool:
@@ -538,6 +531,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 "# Debug statistics info",
                 "",
                 f"Version: shiptext ({__version__})",
+                f"Timestamp: {int(datetime.now().astimezone().timestamp())}",
+                f"Date/time: {datetime.now().astimezone().isoformat(timespec='seconds')}",
                 "",
                 f"Resolution: {width}x{height} ({width * height})",
                 "",
@@ -597,13 +592,6 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                     color = graph_colors[index][col] if col < len(graph_colors[index]) else None
                     frame[row][col] = (char, color or (255,255,255), True, frame_background_rgb)
 
-            if stats.get("clipboard_toast", False) and height > 0:
-                toast = "Copied info to clipboard"
-                toast = toast[:width]
-                start_col = max(0, width - len(toast))
-                toast_row = height - 1
-                for offset, char in enumerate(toast):
-                    frame[toast_row][start_col + offset] = (char, (6, 182, 212), True, (15, 23, 42))
         else:
             label=f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
             for col,char in enumerate(label[:width]):
@@ -704,7 +692,6 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
     last_draw_ms = 0.0
     last_draw_profile = []
     last_debug_text = ""
-    clipboard_toast_until = 0.0
     background_name = None
     background_rgb = None
     blend_background_rgb = (0, 0, 0)
@@ -734,8 +721,9 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     config.info = {"off": "simple", "simple": "detailed", "detailed": "off"}[config.info]
                 elif _is_copy_info_key(key) and config.info == "detailed":
                     if last_debug_text:
-                        _copy_to_clipboard(last_debug_text)
-                        clipboard_toast_until = time.monotonic() + 3.0
+                        sys.stderr.write(last_debug_text + "\n")
+                        sys.stderr.flush()
+                        redraw_requested = True
                 elif _is_restart_key(key):
                     previous_animation = animation
                     animation = Animation(config, *(ship_shapes or (None, None)), star_types=star_types)
@@ -820,7 +808,6 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                         "simulation_profile": list(animation.last_update_profile) if not state["paused"] else [],
                         "draw_ms": last_draw_ms,
                         "draw_profile": last_draw_profile,
-                        "clipboard_toast": config.info == "detailed" and time.monotonic() < clipboard_toast_until,
                         "low_fps": low_fps,
                         "frametime_ms": frame_elapsed * 1000.0,
                         "frame_times_ms": [sample * 1000.0 for sample in frame_times],
