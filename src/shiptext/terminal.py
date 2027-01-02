@@ -203,7 +203,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         return value if isinstance(value, bool) else default
 
     show_shapes = flag("show_shapes", True)
-    show_depth = flag("show_depth", False)
+    show_depth = flag("show_depth", True)
     show_fade = flag("show_fade", True)
     show_trails = flag("show_trails", True)
     show_color = flag("show_color", True)
@@ -237,7 +237,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 else:
                     foreground = particle.rendered_color if show_color else (255, 255, 255)
                     char = particle.char
-                alpha = particle.alpha
+                alpha = particle.alpha * (particle.fade_alpha if show_fade else 1.0)
                 if alpha > 0.01:
                     base = old_rgb or old_bg or blend_rgb
                     mixed = tuple(round(bg * (1.0-alpha) + fg*alpha)
@@ -307,6 +307,26 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 for offset,char in enumerate(label):
                     col=width-len(label)+offset
                     frame[row][col]=(char,(255,255,255),True,frame_background_rgb)
+
+            render_flags = (
+                ("Shapes", show_shapes),
+                ("Depth", show_depth),
+                ("Fade", show_fade),
+                ("Trails", show_trails),
+                ("Color", show_color),
+            )
+            flag_lines = ["Render"] + [
+                ("\\-" if index == len(render_flags) - 1 else "|-")
+                + f" {name}: {'ON' if enabled else 'OFF'}"
+                for index, (name, enabled) in enumerate(render_flags)
+            ]
+            for row, line in enumerate(flag_lines, start=len(visible)):
+                if row >= height:
+                    break
+                label = line[-width:]
+                for offset, char in enumerate(label):
+                    col = width - len(label) + offset
+                    frame[row][col] = (char, (255, 255, 255), True, frame_background_rgb)
         else:
             label=f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
             for col,char in enumerate(label[:width]):
