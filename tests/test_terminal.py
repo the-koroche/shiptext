@@ -1,4 +1,5 @@
 import signal
+import sys
 import unittest
 
 import shiptext.terminal as terminal_module
@@ -8,7 +9,49 @@ from unittest.mock import Mock, call, patch
 from shiptext.terminal import (_FrameBuffer, _blend_rgb_batch, _QuitRequested, _handle_quit_signal, _is_quit_key,
                                _is_info_key, _is_restart_key, _is_pause_key, _is_resume_key,
                                _is_pause_toggle_key, _is_copy_info_key, _read_key, _signal_policy,
-                               _disable_software_flow_control, _draw)
+                               _disable_software_flow_control, _draw, _write_debug_report)
+
+
+
+class DebugReportTests(unittest.TestCase):
+    def test_report_is_written_on_normal_screen_and_fullscreen_is_restored(self):
+        events = []
+        stdout = Mock()
+        stderr = Mock()
+        stdout.isatty.return_value = True
+        stderr.isatty.return_value = True
+        stdout.write.side_effect = lambda value: events.append(("stdout", value))
+        stderr.write.side_effect = lambda value: events.append(("stderr", value))
+        term = Mock()
+        term.exit_fullscreen = "<exit-fullscreen>"
+        term.enter_fullscreen = "<enter-fullscreen>"
+
+        with patch("shiptext.terminal.sys.stdout", stdout), \\
+             patch("shiptext.terminal.sys.stderr", stderr):
+            _write_debug_report(term, "debug report")
+
+        self.assertEqual(events, [
+            ("stdout", "<exit-fullscreen>"),
+            ("stderr", "debug report\\n"),
+            ("stdout", "<enter-fullscreen>"),
+        ])
+        self.assertEqual(stdout.flush.call_count, 2)
+        stderr.flush.assert_called_once_with()
+
+    def test_redirected_stderr_does_not_leave_fullscreen(self):
+        stdout = Mock()
+        stderr = Mock()
+        stdout.isatty.return_value = True
+        stderr.isatty.return_value = False
+        term = Mock()
+
+        with patch("shiptext.terminal.sys.stdout", stdout), \\
+             patch("shiptext.terminal.sys.stderr", stderr):
+            _write_debug_report(term, "debug report")
+
+        stdout.write.assert_not_called()
+        stderr.write.assert_called_once_with("debug report\\n")
+        stderr.flush.assert_called_once_with()
 
 
 class DrawTests(unittest.TestCase):
