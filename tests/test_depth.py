@@ -37,7 +37,7 @@ class DepthModeTests(unittest.TestCase):
 
     def test_depth_render_uses_only_background_color_and_ship_shape_size(self):
         config = Config(lifetime_min=2.0, lifetime_max=5.0, fade_in=1.0, fade_out=1.0,
-                        alpha_min=0.0, alpha_max=0.0, alpha_type="random", info="simple", visual_mode="depth")
+                        alpha_min=0.0, alpha_max=0.0, alpha_type="random", info="simple", show_depth=True, show_fade=False)
         animation = Animation(config)
         animation.spawn({"shape": "###\n##", "x": 1, "y": 0, "lifetime": 3.5}, 20, 3)
         output = io.StringIO()
@@ -51,11 +51,11 @@ class DepthModeTests(unittest.TestCase):
         self.assertIn("FPS", rendered)
         self.assertIn("Ships", rendered)
 
-    def test_depth_cli_flag_starts_in_depth_mode(self):
-        with patch.object(sys, "argv", ["shiptext", "--visual-mode", "depth"]):
+    def test_show_depth_cli_flag_enables_depth_rendering(self):
+        with patch.object(sys, "argv", ["shiptext", "--show-depth"]):
             with patch("shiptext.__main__.run") as run:
                 self.assertEqual(main(), 0)
-                self.assertEqual(run.call_args.args[0].visual_mode, "depth")
+                self.assertTrue(run.call_args.args[0].show_depth)
 
 
 if __name__ == "__main__":
