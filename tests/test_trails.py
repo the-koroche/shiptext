@@ -132,6 +132,25 @@ class TrailTests(unittest.TestCase):
         particle.age = 4.0
         self.assertEqual(particle.alpha, 0.0)
 
+    def test_trail_particles_inherit_ship_edge_fade(self):
+        config = Config(trail="trail", spawn_rate=0.0, fade_in=0.5, fade_out=0.5)
+        animation = Animation(config)
+        ship = animation.spawn({
+            "shape": "X", "x": 0, "y": 0, "target_x": 10,
+            "lifetime": 2.0, "easing": "linear"
+        }, 10, 2)
+
+        ship.x = 2
+        animation._emit_trail_particles(ship, 0, 10)
+        fade_in_values = [particle.fade_alpha for particle in animation.trails]
+        self.assertEqual(fade_in_values, [0.2, 0.4])
+
+        animation.trails.clear()
+        ship.x = 9
+        animation._emit_trail_particles(ship, 7, 10)
+        fade_out_values = [particle.fade_alpha for particle in animation.trails]
+        self.assertEqual(fade_out_values, [0.2, 0.0])
+
     def test_trail_brightness_tracks_ship_depth(self):
         from shiptext.animation import TrailParticle
         near = TrailParticle(0, 0, "x", (255, 255, 255), 0.0, 2.0)
