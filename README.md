@@ -123,9 +123,10 @@ Controls are available in the default interaction mode.
 | `4` | Show trails | Toggle trail/fire visibility without stopping their simulation. |
 | `5` | Show color | Toggle configured colors; when off, the background is black and ships are white. |
 
-The flags are independent and can be combined freely. Each has a matching
-`--show-*` / `--no-show-*` CLI option and a boolean setting in the
-`[render]` TOML table. Defaults reproduce the regular colored ship view.
+The flags are independent and can be combined freely. Each has a matching `--show-* [on|off]` CLI option and a boolean setting in
+the `[render]` TOML table. Omitting the CLI value means `on`; for example,
+`--show-depth` and `--show-depth on` are equivalent. Defaults enable shapes,
+depth, fade, trails, and color.
 
 ## Configuration
 
@@ -167,7 +168,7 @@ regenerate_on_reset = false
 [render]
 fps = 60
 show_shapes = true
-show_depth = false
+show_depth = true
 show_fade = true
 show_trails = true
 show_color = true
