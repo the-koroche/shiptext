@@ -45,6 +45,7 @@ class DrawTests(unittest.TestCase):
         config = Mock()
         config.info = "detailed"
         config.show_shapes = True
+        config.fps = 60
 
         with patch("shiptext.terminal.sys.stdout.write") as write, \
              patch("shiptext.terminal.sys.stdout.flush"):
