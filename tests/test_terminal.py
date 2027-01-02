@@ -81,6 +81,7 @@ class DrawTests(unittest.TestCase):
         term = Mock()
         term.move_xy.side_effect = lambda x, y: f"<{x},{y}>"
         term.normal = ""
+        term.bold = ""
         term.does_styling = True
         term.on_color_rgb.side_effect = lambda r, g, b: f"<bg:{r},{g},{b}>"
         animation = Mock()
