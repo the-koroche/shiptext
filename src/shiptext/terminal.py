@@ -614,10 +614,12 @@ def _draw(term: Terminal, animation: Animation, config: Config,
 
     draw_started=time.perf_counter()
     output=[term.clear] if clear_screen else []
+    output_runs = 0
     for row_index,row in enumerate(frame):
         output.append(term.move_xy(origin_x,origin_y+row_index))
         column=0
         while column<width:
+            output_runs += 1
             char,rgb,bold,bg_rgb=row[column]
             italic = (row_index, column) in italic_cells
             end=column+1
@@ -633,10 +635,18 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             if rgb is not None or bold or bg_rgb is not None: output.append(term.normal)
             column=end
     output_build_ms = (time.perf_counter() - draw_started) * 1000.0
+    output_text = "".join(output)
+    output_characters = len(output_text)
+    output_fragments = len(output)
     output_started = time.perf_counter()
-    sys.stdout.write("".join(output))
+    sys.stdout.write(output_text)
     sys.stdout.flush()
     output_ms = (time.perf_counter() - output_started) * 1000.0
+    if debug_text:
+        debug_text += ("\\n\\nTerminal output:\\n"
+                       f"Output fragments: {output_fragments}\\n"
+                       f"Style runs: {output_runs}\\n"
+                       f"Output characters: {output_characters}")
     return {"Simulation":float(stats.get("simulation_ms",0.0)),
             **{name: value * 1000.0 for name, value in section_times.items()},
             "Render":render_ms,"Draw":output_build_ms + output_ms,
