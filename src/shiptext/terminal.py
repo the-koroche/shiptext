@@ -643,9 +643,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     sys.stdout.flush()
     output_ms = (time.perf_counter() - output_started) * 1000.0
     if debug_text:
-        debug_text += ("\\n\\nTerminal output:\\n"
-                       f"Output fragments: {output_fragments}\\n"
-                       f"Style runs: {output_runs}\\n"
+        debug_text += ("\n\nTerminal output:\n"
+                       f"Output fragments: {output_fragments}\n"
+                       f"Style runs: {output_runs}\n"
                        f"Output characters: {output_characters}")
     return {"Simulation":float(stats.get("simulation_ms",0.0)),
             **{name: value * 1000.0 for name, value in section_times.items()},
