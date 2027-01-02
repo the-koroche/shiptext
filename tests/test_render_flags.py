@@ -70,6 +70,19 @@ class RenderFlagTests(unittest.TestCase):
         self.assertIn("<FG:128,0,0>",output)
         self.assertNotIn("<BG:128,128,128>",output)
 
+    def test_depth_toggle_does_not_apply_distance_alpha_twice(self):
+        config = Config(show_depth=True, show_fade=False, alpha_type="distance")
+        animation = Animation(config)
+        ship = animation.spawn({"shape":"X","x":1,"y":0,"lifetime":3.0},20,5)
+        ship.depth = 0.5
+        ship.alpha = 0.5  # distance-derived opacity from the spawn path
+        enabled = self.render(config, animation)
+        self.assertIn("<FG:128,0,0>", enabled)
+
+        config.show_depth = False
+        disabled = self.render(config, animation)
+        self.assertIn("<FG:255,0,0>", disabled)
+
     def test_depth_off_keeps_full_ship_brightness(self):
         config=Config(show_depth=False,show_fade=False,color="#ff0000")
         animation=Animation(config)
