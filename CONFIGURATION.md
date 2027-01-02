@@ -98,7 +98,7 @@ the configured range. Changes to the alpha range or mode affect newly created sh
 
 | Name | CLI name | Default | Description |
 | --- | --- | --- | --- |
-| `enabled` | `--stars` | `false` | Show static background stars; `--stars` is equivalent to `--stars on`, and `--stars off` disables them. TOML uses a boolean. |
+| `enabled` | `--stars` | `false` | Enable static background star generation; `--stars` is equivalent to `--stars on`, and `--stars off` disables them. TOML uses a boolean. |
 | `color` | `--stars-color` | `#ffeeee` | Star color. |
 | `density` | `--stars-density` | `0.01` | Fraction of viewport cells occupied by stars; range 0–1. |
 | `regenerate_on_reset` | — | `false` | Regenerate the star field when `R` restarts the animation. When `false`, retain existing stars. TOML-only. |
@@ -128,8 +128,9 @@ are supported where applicable. The background setting also accepts
 | `show_shapes` | `--show-shapes [on\|off]` | `true` | Show ship characters instead of solid blocks; omitting the CLI value means `on`. |
 | `show_alpha` | `--show-alpha [on\|off]` | `true` | Apply individual alpha shading to ships and trails; disabled means individual opacity is treated as 1.0, without changing fade, trail attenuation or depth ordering. Enabled by default; omitting the CLI value means `on`. |
 | `show_fade` | `--show-fade [on\|off]` | `true` | Apply spatial edge fading to ships and emitted trail particles; omitting the CLI value means `on`. |
-| `show_trails` | `--show-trails [on\|off]` | `true` | Render trail particles; disabling display does not stop simulation. Omitting the CLI value means `on`. |
+| `show_trails` | `--show-trails [on\|off]` | `true` | Render enabled trail particles; `visual.trails.mode` must also be `trail`. Disabling display does not stop simulation. Omitting the CLI value means `on`. |
 | `show_color` | `--show-color [on\|off]` | `true` | Use configured ship and background colors; when disabled, the background is black and ships are white. Omitting the CLI value means `on`. |
+| `show_stars` | `--show-stars [on\|off]` | `true` | Render enabled stars; `visual.stars.enabled` must also be true. Hiding stars does not regenerate or disable the star field. |
 
 Viewport values may be numeric or expressions. Expressions support `+`,
 `-`, `*`, `/`, `//`, `%`, parentheses, and unary signs. Variables:
@@ -149,14 +150,13 @@ Coordinates cannot be negative and resolved dimensions must be positive.
 Info levels:
 
 - `off`: no diagnostic overlay.
-- `simple`: an overlay showing FPS and active ship count.
+- `simple`: an overlay showing FPS and active ship count as `FPS: 27, Ships: 527`.
 - `detailed`: all simple information plus 1% low FPS, the count of ships
   destroyed in the last 10 seconds, render resolution in terminal cells and
   its cell-count product, the shiptext version, and a bottom-left performance
-  breakdown with a rolling frametime graph. The breakdown reports Simulation, Ships, Alpha (when enabled),
-  Fade (when enabled), Trails (when visible), Render, and Draw in descending
-  time order. Draw is displayed from the preceding frame because its duration
-  is only known after terminal output has completed. The frametime graph appears below the timing breakdown, followed by the current Shapes, Alpha, Fade, Trails, Color, and Stars states. Each frame contributes exactly one column, with no grouping or smoothing; unchanged history reuses the cached graph. Vertical half-blocks (▀ and ▄) provide twelve sub-rows across the six-row plot. The graph uses integer millisecond labels and scales dynamically to the visible history. Its color reflects performance relative to the configured target FPS: green at or above 100%, a smooth green-to-yellow transition from 100% to 75%, yellow-to-red from 75% to 40%, and red below 40%. The Shapes, Alpha, Fade, Trails, Color, and Stars indicators appear on one line above the graph: enabled indicators use bold white text on green, while disabled indicators use italic gray text on black.
+  breakdown with a rolling frametime graph. The breakdown reports Simulation, Render, and Draw. Render includes UI composition with a nested Masking overlay measurement; Stars and Trails are only listed when their effects and render flags are enabled. The on-screen tree uses the preceding frame's UI measurement (included in Render) and Draw measurement because the current frame cannot display its own completed timings. The copied report contains the current Render, UI, and Masking overlay measurements. The frametime graph appears below the timing breakdown, followed by the current Shapes, Alpha, Fade, Trails, Color, and Stars states. Each frame contributes exactly one column, with no grouping or smoothing; unchanged history reuses the cached graph. Vertical half-blocks (▀ and ▄) provide twelve sub-rows across the six-row plot. The graph uses integer millisecond labels and scales dynamically to the visible history. Its color reflects performance relative to the configured target FPS: green at or above 100%, a smooth green-to-yellow transition from 100% to 75%, yellow-to-red from 75% to 40%, and red below 40%. The Shapes, Alpha, Fade, Trails, Color, and Stars indicators appear on one line above the graph: enabled indicators use bold white text on green, while disabled indicators use italic gray text on black.
+
+The top info panel (simple or detailed) uses the effective scene background; the lower profiler and graph retain a black background within their overlay footprint.
 
 The 1% low FPS value is calculated from frame-time samples in a rolling
 window. The destruction count covers a rolling 10-second window. Render
@@ -175,7 +175,7 @@ Normal keyboard shortcuts in `default` mode:
 - Q: quit.
 - P: toggle pause; Ctrl+S pauses and Ctrl+Q resumes.
 - 1–5 (number row or numpad with Num Lock enabled): independently toggle Show shapes, Show alpha, Show fade, Show trails, and Show color.
-- 6 (number row or numpad with Num Lock enabled): toggle the static background stars.
+- 6 (number row or numpad with Num Lock enabled): toggle Show stars (visibility, not generation).
 - I: cycle diagnostic overlay levels.
 - R: restart with an empty scene.
 - F: reset and prefill the scene.
@@ -196,12 +196,12 @@ belonging to one of the four persistent configuration namespaces.
 
 ### Visual flag combinations
 
-The five render flags are independent, and the static star field has its own runtime toggle on key `6`. Each CLI option accepts an optional `on` or `off` value (for example, `--show-alpha off`); omitting the value means `on`. There are no `--no-show-*` aliases. `show_shapes = false` replaces ship
+All six render flags default to true and only control rendering, not whether an underlying effect is enabled. Each CLI option accepts an optional `on` or `off` value (for example, `--show-alpha off`); omitting the value means `on`. There are no `--no-show-*` aliases. `show_shapes = false` replaces ship
 characters with blocks. `show_alpha = true` applies the individual opacity of each ship and its trail; when false, this factor is 1.0. Depth still determines drawing order. Trail-specific brightness, attenuation and edge fade are independent.
 Edge fading is evaluated independently for each occupied terminal cell, including
 trail particles. `show_fade = false` disables edge fading for both ships and trails.
 `show_trails = false` hides trail
-particles while their simulation continues. `show_color = false` forces a
+particles while their simulation continues. Trails are only rendered when their mode is `trail` and `show_trails = true`. Stars are only rendered when `visual.stars.enabled = true` and `show_stars = true`; toggling visibility preserves star positions. The indicators show the render flags, even when the underlying effect is disabled. `show_color = false` forces a
 black background and white ships; alpha and edge fading still apply.
 
 ## TOML configuration
@@ -263,6 +263,7 @@ show_alpha = true
 show_fade = true
 show_trails = true
 show_color = true
+show_stars = true
 
 [runtime]
 info = "off"
@@ -362,6 +363,7 @@ Socket setting names are fully qualified TOML paths:
     "visual.stars.enabled": true,
     "visual.stars.density": 0.02,
     "render.show_alpha": true,
+    "render.show_stars": true,
     "runtime.info": "detailed"
   }
 }

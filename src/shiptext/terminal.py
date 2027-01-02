@@ -394,6 +394,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     show_fade = flag("show_fade", True)
     show_trails = flag("show_trails", True)
     show_color = flag("show_color", True)
+    show_stars = flag("show_stars", True)
+    stars_visible = show_stars and getattr(config, "stars", False) is True
+    trails_visible = show_trails and getattr(config, "trail", "off") == "trail"
     frame_started = time.perf_counter()
     frame_background_rgb = background_rgb if show_color else (0, 0, 0)
     blend_rgb = (blend_background_rgb or background_rgb or (0, 0, 0)) if show_color else (0, 0, 0)
@@ -409,7 +412,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         )
     overlay_mask_ms = 0.0
 
-    def clear_overlay_row(row: int, overlay_width: int) -> None:
+    def clear_overlay_row(row: int, overlay_width: int,
+                          background: tuple[int, int, int] | None = (0, 0, 0)) -> None:
         nonlocal overlay_mask_ms
         mask_started = time.perf_counter()
         overlay_width = min(width, max(0, overlay_width))
@@ -418,29 +422,30 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             foregrounds[row][:overlay_width] = [None] * overlay_width
             bolds[row][:overlay_width] = [False] * overlay_width
             # Mask only the actual overlay footprint; preserve the scene to its right.
-            backgrounds[row][:overlay_width] = [(0, 0, 0)] * overlay_width
+            backgrounds[row][:overlay_width] = [background] * overlay_width
             italic_cells.difference_update(
                 (row, col) for col in range(overlay_width)
             )
         overlay_mask_ms += (time.perf_counter() - mask_started) * 1000.0
 
     section_times = {"Ships": 0.0, "Alpha": 0.0, "Fade": 0.0, "Trails": 0.0}
-    stars_started = time.perf_counter()
-    if getattr(config, "stars", False) is True:
+    stars_ms = None
+    if stars_visible:
+        stars_started = time.perf_counter()
         star_rgb = parse_color(config.stars_color) if show_color else (255, 255, 255)
         for star_x, star_y, symbol in animation.stars:
             if 0 <= star_x < width and 0 <= star_y < height:
                 chars[star_y][star_x] = symbol
                 foregrounds[star_y][star_x] = star_rgb
                 bolds[star_y][star_x] = False
-    stars_ms = (time.perf_counter() - stars_started) * 1000.0
+        stars_ms = (time.perf_counter() - stars_started) * 1000.0
 
     # Most particles emitted by one ship share the same color/alpha settings.
     # Cache their alpha-adjusted foreground RGB instead of rebuilding it
     # for every particle on every frame.
     trail_foreground_cache = {}
     fade_context = (width, config.fade_in, config.fade_out) if show_fade else None
-    visible_objects = (animation.visible_objects() if isinstance(animation, Animation)
+    visible_objects = (animation.visible_objects(include_trails=trails_visible) if isinstance(animation, Animation)
                        else (("ship", ship) for ship, _ in animation.visible_ships()))
     current_kind = None
     segment_started = time.perf_counter()
@@ -453,7 +458,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             current_kind = kind
             segment_started = time.perf_counter()
         if kind == "trail":
-            if not show_trails:
+            if not trails_visible:
                 continue
             particle = item
             py = round(particle.y)
@@ -539,10 +544,13 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     elif current_kind == "ship":
         section_times["Alpha" if show_alpha else "Ships"] += time.perf_counter() - segment_started
 
-    render_ms = (time.perf_counter() - frame_started) * 1000.0
+    scene_ms = (time.perf_counter() - frame_started) * 1000.0
     stats = diagnostics or {}
     debug_text = ""
-    if config.info != "off" and width >= 12 and height:
+    ui_ms = 0.0
+    ui_visible = config.info != "off" and width >= 12 and height > 0
+    if ui_visible:
+        ui_started = time.perf_counter()
         if config.info == "detailed":
             labels = [f"shiptext ({__version__})", f"{width}x{height} ({width*height})",
                       f"FPS: {fps:.0f}", f"FPS 1% low: {stats.get('low_fps',fps):.0f}",
@@ -551,7 +559,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                       f"Trails count: {len(animation.trails)}",
                       f"Ships destroyed: {stats.get('destroyed_10s',0)}/10s"]
             for row, label in enumerate(labels[:height]):
-                clear_overlay_row(row, len(label[:width]))
+                clear_overlay_row(row, len(label[:width]), frame_background_rgb)
                 for col, char in enumerate(label[:width]):
                     chars[row][col] = char
                     foregrounds[row][col] = (255,255,255)
@@ -562,19 +570,27 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             depth_children = ([(name, value, []) for name, value in
                                getattr(animation, "last_visible_profile", [])]
                               if isinstance(animation, Animation) else [])
-            render_children = [("Stars", stars_ms, [])]
+            # UI timing is self-referential on screen. Show the previous
+            # completed UI render (like Draw); the copied report uses current times.
+            previous_ui_ms = stats.get("ui_ms", 0.0)
+            previous_mask_ms = stats.get("overlay_mask_ms", 0.0)
+            render_children = [("UI", previous_ui_ms, [
+                ("Masking overlay", previous_mask_ms, []),
+            ])]
+            if stars_ms is not None:
+                render_children.append(("Stars", stars_ms, []))
             if section_times["Ships"] > 0:
                 render_children.append(("Ships", section_times["Ships"] * 1000.0, []))
             if show_alpha and section_times["Alpha"] > 0:
                 render_children.append(("Alpha shading / ships", section_times["Alpha"] * 1000.0, []))
-            if show_trails and (section_times["Trails"] > 0 or depth_children):
+            if trails_visible and (section_times["Trails"] > 0 or depth_children):
                 trails_children = [(name, value, []) for name, value, _ in depth_children]
                 trails_children.append(("Particle compositing", section_times["Trails"] * 1000.0, []))
                 trails_ms = sum(value for _, value, _ in trails_children)
                 render_children.append(("Trails pipeline", trails_ms, trails_children))
             tree = [
                 ("Simulation", stats.get("simulation_ms", 0.0), simulation_children),
-                ("Render", render_ms, render_children),
+                ("Render", scene_ms + previous_ui_ms, render_children),
                 ("Draw", stats.get("draw_ms", 0.0),
                  [(name, value, []) for name, value in stats.get("draw_profile", [])]),
             ]
@@ -586,37 +602,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 ("Fade", show_fade),
                 ("Trails", show_trails),
                 ("Color", show_color),
-                ("Stars", getattr(config, "stars", False) is True),
+                ("Stars", show_stars),
             ]
-            enabled_flags = [name for name, enabled in flag_segments if enabled]
-            disabled_flags = [name for name, enabled in flag_segments if not enabled]
-            frame_ms = stats.get("frametime_ms", 0.0)
-            generated_at = datetime.now().astimezone()
-            debug_lines = [
-                "# Debug statistics info",
-                "",
-                f"Version: shiptext ({__version__})",
-                f"Timestamp: {int(generated_at.timestamp())}",
-                f"Date/time: {generated_at.isoformat(timespec='seconds')}",
-                "",
-                f"Resolution: {width}x{height} ({width * height})",
-                "",
-                f"FPS: {fps:.0f}",
-                f"FPS 1% low: {stats.get('low_fps', fps):.0f}",
-                f"Frame time: {frame_ms:.2f} ms",
-                "",
-                f"Ships count: {len(animation.ships)}",
-                f"Trails count: {len(animation.trails)}",
-                f"Ships destroyed: {stats.get('destroyed_10s', 0)}/10s",
-                "",
-                "Profiling:",
-                *(line for line, _ in timing_lines),
-                "",
-                f"Enabled: {', '.join(enabled_flags) if enabled_flags else '<none>'}",
-                f"Disabled: {', '.join(disabled_flags) if disabled_flags else '<none>'}",
-            ]
-            debug_text = "\n".join(debug_lines)
-
             # Keep the graph at the bottom, with the compact flag legend directly
             # above it and timing details above the legend.
             fixed_lines = len(graph_lines) + 1
@@ -672,12 +659,48 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                     bolds[row][col] = True
 
         else:
-            label=f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
-            clear_overlay_row(0, len(label[:width]))
+            label = f"FPS: {fps:.0f}, Ships: {len(animation.ships)}"
+            clear_overlay_row(0, len(label[:width]), frame_background_rgb)
             for col,char in enumerate(label[:width]):
                 chars[0][col] = char
                 foregrounds[0][col] = (255,255,255)
                 bolds[0][col] = True
+
+        ui_ms = (time.perf_counter() - ui_started) * 1000.0
+    render_ms = (time.perf_counter() - frame_started) * 1000.0
+
+    if ui_visible and config.info == "detailed":
+        render_children[0] = ("UI", ui_ms, [("Masking overlay", overlay_mask_ms, [])])
+        tree[1] = ("Render", render_ms, render_children)
+        timing_lines = _timing_tree_lines(stats.get("frametime_ms", 0.0), config.fps, tree)
+        enabled_flags = [name for name, enabled in flag_segments if enabled]
+        disabled_flags = [name for name, enabled in flag_segments if not enabled]
+        frame_ms = stats.get("frametime_ms", 0.0)
+        generated_at = datetime.now().astimezone()
+        debug_lines = [
+            "# Debug statistics info",
+            "",
+            f"Version: shiptext ({__version__})",
+            f"Timestamp: {int(generated_at.timestamp())}",
+            f"Date/time: {generated_at.isoformat(timespec='seconds')}",
+            "",
+            f"Resolution: {width}x{height} ({width * height})",
+            "",
+            f"FPS: {fps:.0f}",
+            f"FPS 1% low: {stats.get('low_fps', fps):.0f}",
+            f"Frame time: {frame_ms:.2f} ms",
+            "",
+            f"Ships count: {len(animation.ships)}",
+            f"Trails count: {len(animation.trails)}",
+            f"Ships destroyed: {stats.get('destroyed_10s', 0)}/10s",
+            "",
+            "Profiling:",
+            *(line for line, _ in timing_lines),
+            "",
+            f"Enabled: {', '.join(enabled_flags) if enabled_flags else '<none>'}",
+            f"Disabled: {', '.join(disabled_flags) if disabled_flags else '<none>'}",
+        ]
+        debug_text = "\n".join(debug_lines)
 
     draw_started=time.perf_counter()
     output=[term.clear] if clear_screen else []
@@ -741,7 +764,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             **{name: value * 1000.0 for name, value in section_times.items()},
             "Render":render_ms,"Draw":output_compose_ms + output_join_ms + output_ms,
             "Draw composition":output_compose_ms + output_join_ms,"Terminal output":output_ms,
-            "Overlay masking":overlay_mask_ms,
+            **({"Stars": stars_ms} if stars_ms is not None else {}),
+            "UI": ui_ms, "Masking overlay": overlay_mask_ms,
             "debug_text":debug_text if config.info == "detailed" else ""}
 
 
@@ -758,7 +782,7 @@ def _visual_flag_for_key(key: str) -> str | None:
         "3": "show_fade", "KEY_KP_3": "show_fade", "KP_3": "show_fade",
         "4": "show_trails", "KEY_KP_4": "show_trails", "KP_4": "show_trails",
         "5": "show_color", "KEY_KP_5": "show_color", "KP_5": "show_color",
-        "6": "stars", "KEY_KP_6": "stars", "KP_6": "stars",
+        "6": "show_stars", "KEY_KP_6": "show_stars", "KP_6": "show_stars",
     }
     return flags.get(key)
 
@@ -807,6 +831,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
     state = {"paused": False, "stop": False}
     last_draw_ms = 0.0
     last_draw_profile = []
+    last_ui_ms = last_overlay_mask_ms = 0.0
     last_debug_text = ""
     background_name = None
     background_rgb = None
@@ -833,8 +858,10 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     state["paused"] = not state["paused"]
                 elif (visual_flag := _visual_flag_for_key(key)) is not None:
                     setattr(config, visual_flag, not getattr(config, visual_flag))
+                    redraw_requested = True
                 elif _is_info_key(key):
                     config.info = {"off": "simple", "simple": "detailed", "detailed": "off"}[config.info]
+                    redraw_requested = True
                 elif _is_copy_info_key(key) and config.info == "detailed":
                     if last_debug_text:
                         _write_debug_report(term, last_debug_text)
@@ -923,6 +950,8 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                         "simulation_profile": list(animation.last_update_profile) if not state["paused"] else [],
                         "draw_ms": last_draw_ms,
                         "draw_profile": last_draw_profile,
+                        "ui_ms": last_ui_ms,
+                        "overlay_mask_ms": last_overlay_mask_ms,
                         "low_fps": low_fps,
                         "frametime_ms": frame_elapsed * 1000.0,
                         "frame_times_ms": [sample * 1000.0 for sample in frame_times],
@@ -934,8 +963,9 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                                     frame_buffer)
                     last_draw_ms = timings.get("Draw", last_draw_ms)
                     last_draw_profile = [("Compose terminal output", timings.get("Draw composition", 0.0)),
-                                         ("Write and flush", timings.get("Terminal output", 0.0)),
-                                         ("Overlay masking", timings.get("Overlay masking", 0.0))]
+                                         ("Write and flush", timings.get("Terminal output", 0.0))]
+                    last_ui_ms = timings.get("UI", 0.0)
+                    last_overlay_mask_ms = timings.get("Masking overlay", 0.0)
                     last_debug_text = timings.get("debug_text", last_debug_text)
                     redraw_requested = False
                 except Exception:

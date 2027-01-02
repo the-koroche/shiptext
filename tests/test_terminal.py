@@ -108,17 +108,69 @@ class DrawTests(unittest.TestCase):
             patch("shiptext.terminal.sys.stdout.write") as write,
             patch("shiptext.terminal.sys.stdout.flush"),
         ):
-            timings = _draw(term, animation, config, 60.0, 100, 30, diagnostics={
+            timings = _draw(term, animation, config, 60.0, 100, 30,
+                            background_rgb=(12, 34, 56), diagnostics={
                 "low_fps": 60.0, "frametime_ms": 16.67, "destroyed_10s": 0,
-                "draw_profile": [("Overlay masking", 0.02)],
+                "ui_ms": 0.631, "overlay_mask_ms": 0.093,
             })
 
         background_calls = term.on_color_rgb.call_args_list
         self.assertIn(call(0, 0, 0), background_calls)
         self.assertIn(call(255, 0, 0), background_calls)
         output = write.call_args.args[0]
-        self.assertIn("<bg:0,0,0>shiptext", output)
-        self.assertIn("Overlay masking", timings["debug_text"])
+        self.assertIn("<bg:12,34,56>shiptext", output)
+        self.assertIn("UI:", timings["debug_text"])
+        self.assertIn("Masking overlay:", timings["debug_text"])
+        self.assertIn("UI:   0.631 ms", output)
+        self.assertIn("Masking overlay:   0.093 ms", output)
+        self.assertGreater(timings["UI"], 0)
+        self.assertGreater(timings["Masking overlay"], 0)
+        self.assertGreaterEqual(timings["Render"], timings["UI"])
+        self.assertGreaterEqual(timings["UI"], timings["Masking overlay"])
+
+    def test_info_panels_use_separate_backgrounds_and_preserve_scene(self):
+        from shiptext.animation import Animation
+        from shiptext.config import Config
+
+        term = Mock()
+        term.normal = ""
+        term.move_xy.return_value = ""
+        term.does_styling = False
+        config = Config(info="simple", show_shapes=False, show_alpha=False, show_fade=False)
+        animation = Animation(config)
+        animation.spawn({"shape": "X", "x": 1, "y": 0, "color": "#ff0000"}, 100, 30)
+        animation.spawn({"shape": "X", "x": 80, "y": 0, "color": "#ff0000"}, 100, 30)
+        animation.spawn({"shape": "X", "x": 1, "y": 29, "color": "#ff0000"}, 100, 30)
+        animation.spawn({"shape": "X", "x": 80, "y": 29, "color": "#ff0000"}, 100, 30)
+        buffer = _FrameBuffer()
+        bg = (12, 34, 56)
+
+        def render(background):
+            with patch("shiptext.terminal.sys.stdout.write"), patch("shiptext.terminal.sys.stdout.flush"):
+                return _draw(term, animation, config, 27, 100, 30,
+                             background_rgb=background, frame_buffer=buffer)
+
+        timings = render(bg)
+        label = "FPS: 27, Ships: 4"
+        self.assertEqual("".join(buffer.chars[0][:len(label)]), label)
+        self.assertEqual(buffer.backgrounds[0][:len(label)], [bg] * len(label))
+        self.assertEqual(buffer.backgrounds[0][80], (255, 0, 0))
+        self.assertGreater(timings["UI"], 0)
+        self.assertGreater(timings["Masking overlay"], 0)
+        config.info = "detailed"
+        render(bg)
+        self.assertEqual(buffer.backgrounds[0][1], bg)
+        self.assertEqual(buffer.backgrounds[0][80], (255, 0, 0))
+        self.assertEqual(buffer.backgrounds[29][1], (0, 0, 0))
+        self.assertEqual(buffer.backgrounds[29][80], (255, 0, 0))
+        render(None)
+        self.assertIsNone(buffer.backgrounds[0][1])
+        self.assertEqual(buffer.backgrounds[29][1], (0, 0, 0))
+        config.info = "off"
+        timings = render(bg)
+        self.assertEqual(timings["UI"], 0)
+        self.assertEqual(timings["Masking overlay"], 0)
+        self.assertEqual(buffer.backgrounds[0][1], (255, 0, 0))
 
     def test_detailed_info_is_rendered_with_particle_count(self):
         term = Mock()

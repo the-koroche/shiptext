@@ -106,7 +106,7 @@ Controls are available in the default interaction mode.
 
 | Key | Action |
 | --- | --- |
-| `1`–`6` | Toggle render flags and stars independently (number row or numpad with Num Lock enabled) |
+| `1`–`6` | Toggle render flags independently (number row or numpad with Num Lock enabled) |
 | `Q` | Quit |
 | `P` | Pause or resume |
 | `Ctrl+S` / `Ctrl+Q` | Pause / resume |
@@ -123,12 +123,12 @@ Controls are available in the default interaction mode.
 | `3` | Show fade | Toggle edge fading. |
 | `4` | Show trails | Toggle trail visibility without stopping its simulation. |
 | `5` | Show color | Toggle configured colors; when off, the background is black and ships are white. |
-| `6` | Stars | Toggle the static background star field. |
+| `6` | Show stars | Toggle star visibility without changing star generation. |
 
 The flags are independent and can be combined freely. Each has a matching `--show-* [on|off]` CLI option and a boolean setting in
 the `[render]` TOML table. Omitting the CLI value means `on`; for example,
 `--show-alpha` and `--show-alpha on` are equivalent. Defaults enable shapes,
-alpha, fade, trails, and color.
+alpha, fade, trails, color, and stars. A render flag does not enable its underlying effect: stars require `--stars on` **and** `--show-stars on`; trails require `--trail trail` **and** `--show-trails on`.
 
 ## Configuration
 
@@ -174,6 +174,7 @@ show_alpha = true
 show_fade = true
 show_trails = true
 show_color = true
+show_stars = true
 
 [runtime]
 info = "simple"
@@ -228,7 +229,7 @@ shiptext --art art.json
 
 Each direction has its own list of shapes. A shape can contain multiple lines; shiptext moves it as one object. At least one of the two arrays must contain a shape. The optional `stars` array defines the available static star symbols and their relative weights. If omitted, the built-in symbols are used. If no file is supplied, the built-in ship shapes and star symbols are used.
 
-Enable stars with `--stars on`; set their color and density with `--stars-color` and `--stars-density`. Density is the fraction of viewport cells occupied by stars: `0.01` means 1% (about 72 stars in a 160 × 45 viewport). Stars are static and retain their positions when the terminal is resized; newly exposed space is populated at the configured star density. Pressing `R` preserves the star field by default. Set `regenerate_on_reset = true` in `[visual.stars]` to generate a new field on restart.
+Enable stars with `--stars on`; hide or reveal the same field with `--show-stars off/on` or key `6`; set their color and density with `--stars-color` and `--stars-density`. Density is the fraction of viewport cells occupied by stars: `0.01` means 1% (about 72 stars in a 160 × 45 viewport). Stars are static and retain their positions when the terminal is resized; newly exposed space is populated at the configured star density. Pressing `R` preserves the star field by default. Set `regenerate_on_reset = true` in `[visual.stars]` to generate a new field on restart.
 
 ## Terminal resizing
 

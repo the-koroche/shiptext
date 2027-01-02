@@ -55,7 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("-c", "--config", metavar="PATH", help="load settings from a TOML file")
     parser.add_argument("--art", metavar="PATH", help="load custom visual elements from a JSON file")
-    add_argument("--stars", nargs="?", const="on", choices=("off", "on"), help="show static background stars (optionally on/off)", display_default="off")
+    add_argument("--stars", nargs="?", const="on", choices=("off", "on"), help="enable static background star generation (optionally on/off)", display_default="off")
     add_argument("--stars-color", help="star color: ANSI names, #RGB/#RRGGBB, rgb(R,G,B), ansi256(N)", display_default=defaults.stars_color)
     add_argument("--stars-density", type=float, help="fraction of terminal cells occupied by stars (0–1)", display_default=f"{defaults.stars_density:g}")
     add_argument("--trail", choices=("off", "trail"), help="trail effect: off or ship-shaped trail", display_default=defaults.trail)
@@ -106,6 +106,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("show-fade", "apply edge fading"),
         ("show-trails", "render trail particles"),
         ("show-color", "use configured ship and background colors"),
+        ("show-stars", "render enabled static background stars"),
     ):
         field = name.replace("-", "_")
         add_argument(f"--{name}", nargs="?", const="on", choices=("on", "off"), default=None,
@@ -151,6 +152,7 @@ def main() -> int:
             "width": "width", "height": "height",
             "show_shapes": "show_shapes", "show_alpha": "show_alpha",
             "show_fade": "show_fade", "show_trails": "show_trails", "show_color": "show_color",
+            "show_stars": "show_stars",
         }
         for arg_name, config_name in mapping.items():
             value = getattr(args, arg_name)

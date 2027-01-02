@@ -701,7 +701,7 @@ class Animation:
         for ship in sorted(self.ships, key=lambda item: item.depth, reverse=True):
             yield ship, round(ship.x)
 
-    def visible_objects(self):
+    def visible_objects(self, include_trails: bool = True):
         """Yield ships and trail particles by depth without sorting every particle."""
         started = time.perf_counter()
         ships_by_depth = {}
@@ -709,8 +709,9 @@ class Animation:
             ships_by_depth.setdefault(ship.depth, []).append(ship)
 
         trails_by_depth = {}
-        for particle in self.trails:
-            trails_by_depth.setdefault(particle.depth, []).append(particle)
+        if include_trails:
+            for particle in self.trails:
+                trails_by_depth.setdefault(particle.depth, []).append(particle)
         grouping_ms = (time.perf_counter() - started) * 1000.0
 
         started = time.perf_counter()

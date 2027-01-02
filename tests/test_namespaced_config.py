@@ -42,6 +42,7 @@ color = "#101018"
 [render]
 fps = 75
 show_alpha = true
+show_stars = false
 show_shapes = false
 width = "width-10"
 
@@ -66,6 +67,7 @@ socket = "/tmp/shiptext.sock"
         self.assertFalse(config.stars_regenerate_on_reset)
         self.assertEqual(config.fps, 75)
         self.assertTrue(config.show_alpha)
+        self.assertFalse(config.show_stars)
         self.assertFalse(config.show_shapes)
         self.assertEqual(config.info, "detailed")
         self.assertEqual(config.interactive, "block")
@@ -77,6 +79,7 @@ socket = "/tmp/shiptext.sock"
     def test_star_settings_are_validated(self):
         for values, expected in (
             ({"stars": "on"}, "stars must be a boolean"),
+            ({"show_stars": "on"}, "show_stars must be a boolean"),
             ({"stars_regenerate_on_reset": "off"}, "stars_regenerate_on_reset must be a boolean"),
             ({"stars_density": -0.1}, "stars_density must be between 0 and 1"),
             ({"stars_density": 1.1}, "stars_density must be between 0 and 1"),
@@ -104,7 +107,7 @@ socket = "/tmp/shiptext.sock"
             "visual.alpha.alpha_type": "random",
             "visual.fade.fade_in": 0.2,
             "visual.background.color": "#101018",
-            "render.show_alpha": True, "render.show_shapes": False,
+            "render.show_alpha": True, "render.show_shapes": False, "render.show_stars": False,
             "runtime.info": "detailed",
         })
         self.assertEqual(updated.spawn_rate, 30)
@@ -113,6 +116,7 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(updated.fade_in, 0.2)
         self.assertEqual(updated.background_color, "#101018")
         self.assertTrue(updated.show_alpha)
+        self.assertFalse(updated.show_stars)
         self.assertFalse(updated.show_shapes)
         self.assertEqual(updated.info, "detailed")
         stars_updated = config.with_settings({"visual.stars.enabled": True, "visual.stars.density": 0.02})
@@ -131,7 +135,7 @@ socket = "/tmp/shiptext.sock"
         args = build_parser().parse_args([
             "--spawn-rate", "12", "--info", "detailed",
             "--interactive", "screensaver", "--show-fade", "off", "--show-alpha",
-            "--stars", "on", "--stars-color", "cyan", "--stars-density", "0.02",
+            "--stars", "on", "--show-stars", "off", "--stars-color", "cyan", "--stars-density", "0.02",
         ])
         self.assertEqual(args.spawn_rate, 12)
         self.assertEqual(args.info, "detailed")
@@ -139,6 +143,7 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(args.show_fade, "off")
         self.assertEqual(args.show_alpha, "on")
         self.assertEqual(args.stars, "on")
+        self.assertEqual(args.show_stars, "off")
         self.assertEqual(args.stars_color, "cyan")
         self.assertEqual(args.stars_density, 0.02)
 
