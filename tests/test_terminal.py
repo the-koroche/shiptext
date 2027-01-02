@@ -5,7 +5,7 @@ import shiptext.terminal as terminal_module
 
 from unittest.mock import Mock, call, patch
 
-from shiptext.terminal import (_QuitRequested, _handle_quit_signal, _is_quit_key,
+from shiptext.terminal import (_FrameBuffer, _QuitRequested, _handle_quit_signal, _is_quit_key,
                                _is_info_key, _is_restart_key, _is_pause_key, _is_resume_key,
                                _is_pause_toggle_key, _read_key, _signal_policy,
                                _disable_software_flow_control, _draw)
@@ -66,6 +66,43 @@ class DrawTests(unittest.TestCase):
         for row, label in enumerate(expected):
             with self.subTest(row=row):
                 self.assertIn(f"<0,{row}>{label}", output)
+
+
+
+class FrameBufferTests(unittest.TestCase):
+    def test_prepare_reuses_rows_and_resets_previous_frame(self):
+        buffer = _FrameBuffer()
+        rows, italic = buffer.prepare(3, 2, (0, 0, 0))
+        first_row = rows[0]
+        rows[0][0] = ("X", (255, 0, 0), True, (0, 0, 0))
+        italic.add((0, 0))
+
+        next_rows, next_italic = buffer.prepare(3, 2, (0, 0, 0))
+
+        self.assertIs(next_rows[0], first_row)
+        self.assertEqual(next_rows[0], [(" ", None, False, (0, 0, 0))] * 3)
+        self.assertIs(next_italic, italic)
+        self.assertEqual(next_italic, set())
+
+    def test_prepare_rebuilds_storage_when_dimensions_change(self):
+        buffer = _FrameBuffer()
+        rows, _ = buffer.prepare(2, 2, None)
+        previous_row = rows[0]
+
+        resized_rows, _ = buffer.prepare(4, 1, None)
+
+        self.assertEqual((len(resized_rows), len(resized_rows[0])), (1, 4))
+        self.assertIsNot(resized_rows[0], previous_row)
+
+    def test_prepare_updates_background_for_reused_storage(self):
+        buffer = _FrameBuffer()
+        rows, _ = buffer.prepare(2, 1, (0, 0, 0))
+        previous_row = rows[0]
+
+        next_rows, _ = buffer.prepare(2, 1, (12, 34, 56))
+
+        self.assertIs(next_rows[0], previous_row)
+        self.assertEqual(next_rows[0], [(" ", None, False, (12, 34, 56))] * 2)
 
 
 class QuitKeyTests(unittest.TestCase):
