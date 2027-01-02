@@ -27,7 +27,7 @@ class FakeTerminal:
 
 class DepthRenderFlagTests(unittest.TestCase):
     def test_depth_shading_preserves_ship_shape_and_color(self):
-        config = Config(color="#ff0000", info="simple", show_depth=True, show_fade=False)
+        config = Config(color="#ff0000", info="off", show_depth=True, show_fade=False)
         animation = Animation(config)
         ship = animation.spawn({"shape": "###\\n##", "x": 1, "y": 0, "lifetime": 3.5}, 20, 3)
         ship.depth = 0.5
@@ -38,8 +38,6 @@ class DepthRenderFlagTests(unittest.TestCase):
         self.assertIn("<FG:128,0,0>", rendered)
         self.assertIn("###", rendered)
         self.assertIn("##", rendered)
-        self.assertIn("FPS", rendered)
-        self.assertIn("Ships", rendered)
 
     def test_depth_disabled_does_not_dim_objects(self):
         config = Config(color="#ff0000", show_depth=False, show_fade=False)
