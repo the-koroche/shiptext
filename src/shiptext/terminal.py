@@ -242,7 +242,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                     base = old_rgb or old_bg or blend_rgb
                     mixed = tuple(round(bg * (1.0-alpha) + fg*alpha)
                                   for bg, fg in zip(base, foreground))
-                    if alpha >= 0.5 or old_rgb is None:
+                    if show_depth:
+                        frame[py][particle.x] = (" ", None, False, mixed)
+                    elif alpha >= 0.5 or old_rgb is None:
                         frame[py][particle.x] = (char, mixed, bool(sum(mixed)>128), old_bg)
                     else:
                         frame[py][particle.x] = (old_char, mixed, old_bold, old_bg)

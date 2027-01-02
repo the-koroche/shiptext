@@ -2,7 +2,7 @@ import io
 import sys
 import unittest
 from unittest.mock import patch
-from shiptext.animation import Animation
+from shiptext.animation import Animation, TrailParticle
 from shiptext.config import Config
 from shiptext.terminal import _draw, _visual_flag_for_key
 
@@ -61,6 +61,14 @@ class RenderFlagTests(unittest.TestCase):
         self.assertNotIn("<BG:18,52,86>",output)
         self.assertIn("<FG:255,255,255>",output)
         self.assertIn("<BG:0,0,0>",output)
+
+    def test_depth_trails_render_as_grayscale_blocks(self):
+        config=Config(show_depth=True,show_fade=False)
+        animation=Animation(config)
+        animation.trails.append(TrailParticle(2,1,"*", (255,0,0), 0.5, 2.0))
+        output=self.render(config,animation)
+        self.assertIn("<BG:128,128,128>",output)
+        self.assertNotIn("<FG:255,0,0>",output)
 
     def test_depth_and_fade_remain_effective_without_color(self):
         config=Config(show_color=False,show_depth=True,show_fade=True,fade_in=0.5,fade_out=0.0)
