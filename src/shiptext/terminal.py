@@ -254,7 +254,29 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 frame[star_y][star_x] = (symbol, star_rgb, False, star_background)
 
     if mode != "fade":
-        for ship, x in animation.visible_ships():
+        for kind, item in animation.visible_objects():
+            if kind == "trail":
+                particle = item
+                if not (0 <= particle.x < width and 0 <= particle.y < height):
+                    continue
+                if depth:
+                    frame[particle.y][particle.x] = (" ", None, False, _depth_rgb(particle.depth))
+                    continue
+                alpha = particle.alpha
+                if alpha <= 0.01:
+                    continue
+                old_char, old_rgb, old_bold, old_bg = frame[particle.y][particle.x]
+                base_rgb = old_rgb or old_bg or blend_rgb
+                mixed = tuple(round(base * (1.0 - alpha) + foreground * alpha)
+                              for base, foreground in zip(base_rgb, particle.color))
+                if alpha >= 0.5 or old_rgb is None:
+                    frame[particle.y][particle.x] = (particle.char, mixed, bool(sum(mixed) > 128), old_bg)
+                else:
+                    frame[particle.y][particle.x] = (old_char, mixed, old_bold, old_bg)
+                continue
+
+            ship = item
+            x = round(ship.x)
             if depth:
                 depth_rgb = _depth_rgb(ship.depth)
                 for row_offset, line in enumerate(ship.shape.split("\n")):
