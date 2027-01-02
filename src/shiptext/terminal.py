@@ -185,10 +185,6 @@ def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
     return tuple(rgb)
 
 
-def _depth_rgb(depth: float) -> tuple[int, int, int]:
-    value = round((1.0 - min(max(depth, 0.0), 1.0)) * 255)
-    return (value, value, value)
-
 def _draw(term: Terminal, animation: Animation, config: Config,
           fps: float, width: int, height: int,
           background_rgb: tuple[int, int, int] | None = None,
@@ -215,7 +211,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     ]
     section_times = {"Ships": 0.0, "Depth": 0.0, "Fade": 0.0, "Trails": 0.0}
 
-    if getattr(config, "stars", False) is True and not show_depth:
+    if getattr(config, "stars", False) is True:
         star_rgb = parse_color(config.stars_color) if show_color else (255, 255, 255)
         for star_x, star_y, symbol in animation.stars:
             if 0 <= star_x < width and 0 <= star_y < height:
@@ -232,19 +228,16 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             py = round(particle.y)
             if 0 <= particle.x < width and 0 <= py < height:
                 old_char, old_rgb, old_bold, old_bg = frame[py][particle.x]
+                foreground = particle.rendered_color if show_color else (255, 255, 255)
                 if show_depth:
-                    foreground, char = _depth_rgb(particle.depth), " "
-                else:
-                    foreground = particle.rendered_color if show_color else (255, 255, 255)
-                    char = particle.char
+                    foreground = tuple(round(channel * particle.brightness) for channel in foreground)
+                char = particle.char
                 alpha = particle.alpha * (particle.fade_alpha if show_fade else 1.0)
                 if alpha > 0.01:
                     base = old_rgb or old_bg or blend_rgb
                     mixed = tuple(round(bg * (1.0-alpha) + fg*alpha)
                                   for bg, fg in zip(base, foreground))
-                    if show_depth:
-                        frame[py][particle.x] = (" ", None, False, mixed)
-                    elif alpha >= 0.5 or old_rgb is None:
+                    if alpha >= 0.5 or old_rgb is None:
                         frame[py][particle.x] = (char, mixed, bool(sum(mixed)>128), old_bg)
                     else:
                         frame[py][particle.x] = (old_char, mixed, old_bold, old_bg)
@@ -268,12 +261,12 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 col = x + col_offset
                 if not 0 <= col < width or char == " ":
                     continue
+                foreground = ship.color if show_color else (255, 255, 255)
                 if show_depth:
-                    foreground, alpha, output_char = _depth_rgb(ship.depth), edge_alpha, " "
-                else:
-                    foreground = ship.color if show_color else (255, 255, 255)
-                    alpha = ship.alpha * edge_alpha
-                    output_char = char if show_shapes else " "
+                    brightness = 1.0 - min(max(ship.depth, 0.0), 1.0)
+                    foreground = tuple(round(channel * brightness) for channel in foreground)
+                alpha = ship.alpha * edge_alpha
+                output_char = char if show_shapes else " "
                 mixed = tuple(round(bg*(1.0-alpha)+fg*alpha) for bg,fg in zip(blend_rgb,foreground))
                 frame[row][col] = (output_char,
                     mixed if output_char != " " else None,
@@ -332,7 +325,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         else:
             label=f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
             for col,char in enumerate(label[:width]):
-                frame[0][col]=(char,None if show_depth else (255,255,255),True,frame_background_rgb)
+                frame[0][col]=(char,(255,255,255),True,frame_background_rgb)
 
     draw_started=time.perf_counter()
     output=[term.clear] if clear_screen else []
