@@ -34,7 +34,7 @@ class DrawTests(unittest.TestCase):
 
 
 
-    def test_detailed_info_is_rendered_as_seven_rows(self):
+    def test_detailed_info_is_rendered_with_particle_count(self):
         term = Mock()
         term.move_xy.side_effect = lambda x, y: f"<{x},{y}>"
         term.normal = ""
@@ -42,6 +42,7 @@ class DrawTests(unittest.TestCase):
         animation = Mock()
         animation.visible_ships.return_value = []
         animation.ships = [object(), object()]
+        animation.trails = [object(), object(), object()]
         config = Mock()
         config.info = "detailed"
         config.show_shapes = True
@@ -61,6 +62,7 @@ class DrawTests(unittest.TestCase):
             "FPS 1% low: 42",
             "Frame time: 16.67 ms",
             "Ships count: 2",
+            "Trails count: 3",
             "Ships destroyed: 7/10s",
         ]
         for row, label in enumerate(expected):
