@@ -291,7 +291,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                       f"Ships destroyed: {stats.get('destroyed_10s',0)}/10s"]
             for row, label in enumerate(labels[:height]):
                 for col, char in enumerate(label[:width]):
-                    frame[row][col] = (char,(255,255,255),True,frame_background_rgb)
+                    frame[row][col] = (char,None if show_depth else (255,255,255),True,frame_background_rgb)
             timings = {"Simulation":stats.get("simulation_ms",0.0),
                        "Ships":section_times["Ships"], "Depth":section_times["Depth"],
                        "Fade":section_times["Fade"], "Trails":section_times["Trails"],
@@ -308,7 +308,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         else:
             label=f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
             for col,char in enumerate(label[:width]):
-                frame[0][col]=(char,(255,255,255),True,frame_background_rgb)
+                frame[0][col]=(char,None if show_depth else (255,255,255),True,frame_background_rgb)
 
     draw_started=time.perf_counter()
     output=[term.clear] if clear_screen else []
