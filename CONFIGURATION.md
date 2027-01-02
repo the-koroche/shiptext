@@ -194,7 +194,9 @@ belonging to one of the four persistent configuration namespaces.
 
 The five render flags are independent, and the static star field has its own runtime toggle on key `6`. Each CLI option accepts an optional `on` or `off` value (for example, `--show-depth off`); omitting the value means `on`. There are no `--no-show-*` aliases. `show_shapes = false` replaces ship
 characters with blocks. `show_depth = true` applies depth-based brightness shading to objects; when false, objects retain their full brightness regardless of depth.
-`show_fade = false` disables edge fading for both ships and trails. `show_trails = false` hides trail
+Edge fading is evaluated independently for each occupied terminal cell, including
+trail particles. `show_fade = false` disables edge fading for both ships and trails.
+`show_trails = false` hides trail
 particles while their simulation continues. `show_color = false` forces a
 black background and white ships; depth and edge fading still apply.
 

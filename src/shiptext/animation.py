@@ -148,6 +148,25 @@ def _row(value, name: str) -> int:
 
 
 
+def edge_fade_distances(width: int, go_right: bool, fade_in: float,
+                        fade_out: float) -> tuple[float, float]:
+    """Return left and right fade widths in terminal cells."""
+    return ((fade_in * width, fade_out * width) if go_right
+            else (fade_out * width, fade_in * width))
+
+
+def cell_edge_alpha(width: int, x: float, left: float, right: float,
+                    span: int = 1) -> float:
+    """Spatial opacity of a cell (or legacy whole-ship span)."""
+    alpha = 1.0
+    if left > 0.0 and x < left:
+        alpha = max(0.0, x / left)
+    distance = width - x - span
+    if right > 0.0 and distance < right:
+        alpha = min(alpha, max(0.0, distance / right))
+    return alpha
+
+
 @dataclass
 class TrailParticle:
     x: int
@@ -160,6 +179,20 @@ class TrailParticle:
     attenuation: float = 0.5
     trail_alpha: float = 1.0
     fade_alpha: float = 1.0
+    # Keep the originating direction and per-ship factors, not the ship itself.
+    # Cache the spatial fade until viewport width or fade settings change.
+    fade_profile: tuple[bool, float, float] | None = None
+    fade_context: tuple[int, float, float] | None = None
+
+    def refresh_edge_alpha(self, context: tuple[int, float, float]) -> None:
+        if self.fade_profile is None or self.fade_context == context:
+            return
+        width, fade_in, fade_out = context
+        go_right, in_factor, out_factor = self.fade_profile
+        left, right = edge_fade_distances(
+            width, go_right, fade_in * in_factor, fade_out * out_factor)
+        self.fade_alpha = cell_edge_alpha(width, self.x, left, right)
+        self.fade_context = context
 
     @property
     def alpha(self) -> float:
@@ -200,27 +233,10 @@ class Ship:
 
     def edge_alpha(self, width: int, fade_in: float, fade_out: float,
                    position_x: float | None = None, object_width: int | None = None) -> float:
-        alpha = 1.0
-        fade_in_px = fade_in * width
-        fade_out_px = fade_out * width
         x = self.x if position_x is None else position_x
         shape_width = shape_dimensions(self.shape)[0] if object_width is None else object_width
-        right_edge = x + shape_width
-        if fade_in_px > 0.0:
-            if self.go_right and x < fade_in_px:
-                alpha = min(alpha, max(0.0, x / fade_in_px))
-            elif not self.go_right:
-                distance = width - right_edge
-                if distance < fade_in_px:
-                    alpha = min(alpha, max(0.0, distance / fade_in_px))
-        if fade_out_px > 0.0:
-            if self.go_right:
-                distance = width - right_edge
-                if distance < fade_out_px:
-                    alpha = min(alpha, max(0.0, distance / fade_out_px))
-            elif x < fade_out_px:
-                alpha = min(alpha, max(0.0, x / fade_out_px))
-        return alpha
+        left, right = edge_fade_distances(width, self.go_right, fade_in, fade_out)
+        return cell_edge_alpha(width, x, left, right, shape_width)
 
     def rendered_color(self, width: int, config: Config,
                        background_rgb: tuple[int, int, int] = (0, 0, 0),
@@ -524,26 +540,19 @@ class Animation:
         step = 1 if current_cell > previous_cell else -1
         samples = range(previous_cell + step, current_cell + step, step)
 
-        def fade_alpha(position_x: int) -> float:
-            return ship.edge_alpha(
-                width,
-                self.config.fade_in * ship.fade_in_factor,
-                self.config.fade_out * ship.fade_out_factor,
-                position_x=position_x,
-                object_width=1,
-            )
-
-        occupied = [(row, column, char)
-                    for row, line in enumerate(ship.shape.split("\n"))
-                    for column, char in enumerate(line) if char != " "]
-        if not occupied:
-            return
+        fade_context = (width, self.config.fade_in, self.config.fade_out)
+        fade_profile = (ship.go_right, ship.fade_in_factor, ship.fade_out_factor)
+        left, right = edge_fade_distances(
+            width, ship.go_right, self.config.fade_in * ship.fade_in_factor,
+            self.config.fade_out * ship.fade_out_factor)
         tail_cells = []
         for row, line in enumerate(ship.shape.split("\n")):
             columns = [column for column, char in enumerate(line) if char != " "]
             if columns:
                 column = min(columns) if ship.go_right else max(columns)
                 tail_cells.append((row, column, line[column]))
+        if not tail_cells:
+            return
         lifetime = max(0.25, self.config.lifetime_max)
         for sample_x in samples:
             for row, column, char in tail_cells:
@@ -552,7 +561,9 @@ class Animation:
                     ship.depth, lifetime,
                     attenuation=self.config.trail_attenuation,
                     trail_alpha=self.config.trail_alpha,
-                    fade_alpha=fade_alpha(sample_x + column),
+                    fade_alpha=cell_edge_alpha(width, sample_x + column, left, right),
+                    fade_profile=fade_profile,
+                    fade_context=fade_context,
                 ))
 
     def update(self, dt: float, width: int, height: int) -> list[Ship]:

@@ -18,7 +18,7 @@ except ImportError:  # pragma: no cover - termios is unavailable on Windows
 from blessed import Terminal
 
 from shiptext import __version__
-from shiptext.animation import Animation, parse_color
+from shiptext.animation import Animation, cell_edge_alpha, edge_fade_distances, parse_color
 from shiptext.config import Config, NAMESPACES
 from shiptext.control import ControlServer
 from shiptext.expressions import evaluate_expression
@@ -179,10 +179,12 @@ _NUMPY_BLEND_THRESHOLD = 16
 
 def _blend_rgb_batch(base_rgb: tuple[int, int, int],
                      foreground_rgb: tuple[int, int, int],
-                     alpha: float, count: int) -> np.ndarray:
-    """Blend one RGB color over many cells using NumPy's vectorized ufuncs."""
+                     alpha: float | np.ndarray, count: int) -> np.ndarray:
+    """Blend one RGB color over many cells with uniform or per-cell opacity."""
     base = np.asarray(base_rgb, dtype=np.float64)
-    foreground = np.asarray(foreground_rgb, dtype=np.float32)
+    foreground = np.asarray(foreground_rgb, dtype=np.float64)
+    if isinstance(alpha, np.ndarray):
+        alpha = alpha[:, None]
     mixed = base * (1.0 - alpha) + foreground * alpha
     return np.broadcast_to(np.rint(mixed).astype(np.uint8), (count, 3))
 
@@ -437,6 +439,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     # Cache their depth/alpha-adjusted foreground RGB instead of rebuilding it
     # for every particle on every frame.
     trail_foreground_cache = {}
+    fade_context = (width, config.fade_in, config.fade_out) if show_fade else None
     visible_objects = (animation.visible_objects() if isinstance(animation, Animation)
                        else (("ship", ship) for ship, _ in animation.visible_ships()))
     current_kind = None
@@ -467,6 +470,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                         foreground = tuple(round(channel * brightness) for channel in foreground)
                     trail_foreground_cache[color_key] = foreground
                 char = particle.char
+                if show_fade and particle.fade_profile is not None and particle.fade_context != fade_context:
+                    particle.refresh_edge_alpha(fade_context)
                 alpha = particle.alpha * (particle.fade_alpha if show_fade else 1.0)
                 if alpha > 0.01:
                     base = old_rgb or old_bg or blend_rgb
@@ -482,21 +487,21 @@ def _draw(term: Terminal, animation: Animation, config: Config,
 
         ship = item
         x = round(ship.x)
-        edge_alpha = 1.0
-        if show_fade:
-            edge_alpha = ship.edge_alpha(width, config.fade_in * ship.fade_in_factor,
-                                          config.fade_out * ship.fade_out_factor)
+        left, right = (edge_fade_distances(
+            width, ship.go_right, config.fade_in * ship.fade_in_factor,
+            config.fade_out * ship.fade_out_factor) if show_fade else (0.0, 0.0))
+        foreground = ship.color if show_color else (255, 255, 255)
+        if show_depth:
+            brightness = 1.0 - min(max(ship.depth, 0.0), 1.0)
+            foreground = tuple(round(channel * brightness) for channel in foreground)
+        # Distance alpha is already represented by RGB depth shading.
+        alpha = 1.0 if config.alpha_type == "distance" else ship.alpha
+        uniform_rgb = tuple(round(bg * (1.0 - alpha) + fg * alpha)
+                            for bg, fg in zip(blend_rgb, foreground))
         for row_offset, line in enumerate(ship.shape.split("\n")):
             row = ship.y + row_offset
             if not 0 <= row < height:
                 continue
-            foreground = ship.color if show_color else (255, 255, 255)
-            if show_depth:
-                brightness = 1.0 - min(max(ship.depth, 0.0), 1.0)
-                foreground = tuple(round(channel * brightness) for channel in foreground)
-            # distance alpha is itself derived from lifetime/depth. Depth
-            # is shaded through RGB below, so using both cues double-applies it.
-            alpha = (1.0 if config.alpha_type == "distance" else ship.alpha) * edge_alpha
             output_characters = []
             columns = []
             for col_offset, char in enumerate(line):
@@ -508,22 +513,28 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             if not columns:
                 continue
 
-            if len(columns) >= _NUMPY_BLEND_THRESHOLD:
-                mixed_colors = _blend_rgb_batch(blend_rgb, foreground, alpha, len(columns))
-                for col, output_char, mixed_array in zip(columns, output_characters, mixed_colors):
-                    mixed = tuple(int(channel) for channel in mixed_array)
-                    chars[row][col] = output_char
-                    foregrounds[row][col] = mixed if output_char != " " else None
-                    bolds[row][col] = bool(sum(mixed)>128) if output_char != " " else False
-                    backgrounds[row][col] = mixed if output_char == " " else frame_background_rgb
+            # Interior cells all reuse the same RGB; only rows reaching a fade
+            # zone need individual alpha values, regardless of the ship's width.
+            if columns[0] >= left and width - columns[-1] - 1 >= right:
+                mixed_colors = (uniform_rgb for _ in columns)
             else:
-                for col, output_char in zip(columns, output_characters):
-                    mixed = tuple(round(bg*(1.0-alpha)+fg*alpha)
-                                  for bg, fg in zip(blend_rgb, foreground))
-                    chars[row][col] = output_char
-                    foregrounds[row][col] = mixed if output_char != " " else None
-                    bolds[row][col] = bool(sum(mixed)>128) if output_char != " " else False
-                    backgrounds[row][col] = mixed if output_char == " " else frame_background_rgb
+                alphas = [alpha * cell_edge_alpha(width, col, left, right)
+                          for col in columns]
+                if len(columns) >= _NUMPY_BLEND_THRESHOLD:
+                    batch = _blend_rgb_batch(blend_rgb, foreground,
+                                             np.asarray(alphas), len(columns))
+                    mixed_colors = (tuple(map(int, rgb)) for rgb in batch)
+                else:
+                    mixed_colors = (
+                        tuple(round(bg * (1.0 - opacity) + fg * opacity)
+                              for bg, fg in zip(blend_rgb, foreground))
+                        for opacity in alphas
+                    )
+            for col, output_char, mixed in zip(columns, output_characters, mixed_colors):
+                chars[row][col] = output_char
+                foregrounds[row][col] = mixed if output_char != " " else None
+                bolds[row][col] = bool(sum(mixed) > 128) if output_char != " " else False
+                backgrounds[row][col] = mixed if output_char == " " else frame_background_rgb
     if current_kind == "trail":
         section_times["Trails"] += time.perf_counter() - segment_started
     elif current_kind == "ship":
