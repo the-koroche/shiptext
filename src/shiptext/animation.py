@@ -159,6 +159,7 @@ class TrailParticle:
     fire: bool = False
     fall_speed: float = 0.0
     attenuation: float = 0.5
+    fade_alpha: float = 1.0
 
     @property
     def alpha(self) -> float:
@@ -209,15 +210,17 @@ class Ship:
         if self.target_x is None:
             self.target_x = self.x
 
-    def edge_alpha(self, width: int, fade_in: float, fade_out: float) -> float:
+    def edge_alpha(self, width: int, fade_in: float, fade_out: float,
+                   position_x: float | None = None, object_width: int | None = None) -> float:
         alpha = 1.0
         fade_in_px = fade_in * width
         fade_out_px = fade_out * width
-        shape_width, _ = shape_dimensions(self.shape)
-        right_edge = self.x + shape_width
+        x = self.x if position_x is None else position_x
+        shape_width = shape_dimensions(self.shape)[0] if object_width is None else object_width
+        right_edge = x + shape_width
         if fade_in_px > 0.0:
-            if self.go_right and self.x < fade_in_px:
-                alpha = min(alpha, max(0.0, self.x / fade_in_px))
+            if self.go_right and x < fade_in_px:
+                alpha = min(alpha, max(0.0, x / fade_in_px))
             elif not self.go_right:
                 distance = width - right_edge
                 if distance < fade_in_px:
@@ -227,8 +230,8 @@ class Ship:
                 distance = width - right_edge
                 if distance < fade_out_px:
                     alpha = min(alpha, max(0.0, distance / fade_out_px))
-            elif self.x < fade_out_px:
-                alpha = min(alpha, max(0.0, self.x / fade_out_px))
+            elif x < fade_out_px:
+                alpha = min(alpha, max(0.0, x / fade_out_px))
         return alpha
 
     def rendered_color(self, width: int, config: Config,
@@ -522,7 +525,7 @@ class Animation:
             )
         self._stars_viewport_size = (width, height)
 
-    def _emit_trail_particles(self, ship: Ship, previous_x: float) -> None:
+    def _emit_trail_particles(self, ship: Ship, previous_x: float, width: int) -> None:
         if self.config.trail == "off":
             return
         previous_cell, current_cell = round(previous_x), round(ship.x)
@@ -530,6 +533,16 @@ class Animation:
             return
         step = 1 if current_cell > previous_cell else -1
         samples = range(previous_cell + step, current_cell + step, step)
+
+        def fade_alpha(position_x: int) -> float:
+            return ship.edge_alpha(
+                width,
+                self.config.fade_in * ship.fade_in_factor,
+                self.config.fade_out * ship.fade_out_factor,
+                position_x=position_x,
+                object_width=1,
+            )
+
         occupied = [(row, column, char)
                     for row, line in enumerate(ship.shape.split("\n"))
                     for column, char in enumerate(line) if char != " "]
@@ -547,7 +560,8 @@ class Animation:
                 for row, column, char in tail_cells:
                     self.trails.append(TrailParticle(sample_x + column, ship.y + row,
                                                      char, ship.color, ship.depth, lifetime,
-                                                     attenuation=self.config.trail_attenuation))
+                                                     attenuation=self.config.trail_attenuation,
+                                                     fade_alpha=fade_alpha(sample_x + column)))
             return
 
         flame_color = self._color(self.config.trail_color)
@@ -561,7 +575,8 @@ class Animation:
                     self.trails.append(TrailParticle(
                         flame_x, ship.y + row, random.choice(("~", "*", "^")),
                         flame_color, ship.depth, 1.8, fire=True, fall_speed=2.0,
-                        attenuation=self.config.trail_attenuation
+                        attenuation=self.config.trail_attenuation,
+                        fade_alpha=fade_alpha(flame_x),
                     ))
 
     def update(self, dt: float, width: int, height: int) -> list[Ship]:
@@ -593,7 +608,7 @@ class Animation:
                     ship.velocity = (ship.x - previous_x) / dt
         if self.config.trail != "off":
             for ship in self.ships:
-                self._emit_trail_particles(ship, previous_positions[ship.id])
+                self._emit_trail_particles(ship, previous_positions[ship.id], width)
         for particle in self.trails:
             particle.age += dt
             if particle.fire and particle.fall_speed:
