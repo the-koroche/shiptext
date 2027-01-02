@@ -59,14 +59,24 @@ class RenderFlagTests(unittest.TestCase):
         self.assertNotIn("AB",output)
         self.assertIn("<BG:255,255,255>",output)
 
-    def test_depth_renders_grayscale_blocks(self):
-        config=Config(show_depth=True,show_fade=False)
+    def test_depth_dims_ship_color_without_replacing_shape(self):
+        config=Config(show_depth=True,show_fade=False,color="#ff0000")
         animation=Animation(config)
         ship=animation.spawn({"shape":"AB","x":1,"y":0,"lifetime":3.0},20,5)
+        ship.depth=0.5
         output=self.render(config,animation)
-        value=round((1-ship.depth)*255)
-        self.assertNotIn("AB",output)
-        self.assertIn(f"<BG:{value},{value},{value}>",output)
+        self.assertIn("AB",output)
+        self.assertIn("<FG:128,0,0>",output)
+        self.assertNotIn("<BG:128,128,128>",output)
+
+    def test_depth_off_keeps_full_ship_brightness(self):
+        config=Config(show_depth=False,show_fade=False,color="#ff0000")
+        animation=Animation(config)
+        ship=animation.spawn({"shape":"AB","x":1,"y":0,"lifetime":3.0},20,5)
+        ship.depth=0.9
+        output=self.render(config,animation)
+        self.assertIn("AB",output)
+        self.assertIn("<FG:255,0,0>",output)
 
     def test_color_off_forces_black_background_and_white_ships(self):
         config=Config(color="#ff0000",background_color="#123456",show_color=False,show_depth=False,show_fade=False)
@@ -77,19 +87,29 @@ class RenderFlagTests(unittest.TestCase):
         self.assertIn("<FG:255,255,255>",output)
         self.assertIn("<BG:0,0,0>",output)
 
-    def test_depth_trails_render_as_grayscale_blocks(self):
+    def test_depth_dims_trails_without_replacing_their_characters(self):
         config=Config(show_depth=True,show_fade=False)
         animation=Animation(config)
         animation.trails.append(TrailParticle(2,1,"*", (255,0,0), 0.5, 2.0))
         output=self.render(config,animation)
-        self.assertIn("<BG:128,128,128>",output)
-        self.assertNotIn("<FG:255,0,0>",output)
+        self.assertIn("*",output)
+        self.assertIn("<FG:128,0,0>",output)
+
+    def test_depth_off_keeps_full_trail_brightness(self):
+        config=Config(show_depth=False,show_fade=False)
+        animation=Animation(config)
+        animation.trails.append(TrailParticle(2,1,"*", (255,0,0), 0.9, 2.0))
+        output=self.render(config,animation)
+        self.assertIn("*",output)
+        self.assertIn("<FG:255,0,0>",output)
 
     def test_depth_and_fade_remain_effective_without_color(self):
         config=Config(show_color=False,show_depth=True,show_fade=True,fade_in=0.5,fade_out=0.0)
         animation=Animation(config)
         animation.spawn({"shape":"X","x":0,"y":0,"lifetime":3.0},20,5)
-        self.assertIn("<BG:0,0,0>",self.render(config,animation))
+        output=self.render(config,animation)
+        self.assertIn("<BG:0,0,0>",output)
+        self.assertIn("<FG:255,255,255>",output)
 
     def test_hidden_trails_still_exist_but_are_not_rendered(self):
         config=Config(trail="trail",show_trails=False,show_shapes=False,spawn_rate=0.0)
