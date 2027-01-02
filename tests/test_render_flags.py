@@ -11,6 +11,7 @@ class FakeTerminal:
     does_styling=True
     normal=""
     bold=""
+    italic=""
     clear=""
     def move_xy(self,x,y): return ""
     def color_rgb(self,r,g,b): return f"<FG:{r},{g},{b}>"
@@ -132,26 +133,29 @@ class RenderFlagTests(unittest.TestCase):
         config.show_fade = False
         self.assertIn("X", self.render(config, animation))
 
-    def test_frametime_graph_groups_five_frames_and_scales_dynamically(self):
-        rows, colors = _frametime_graph(
-            [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], 20
-        )
-        self.assertEqual(len(rows), 5)
+    def test_frametime_graph_scrolls_by_half_cell_with_rolling_five_frame_max(self):
+        samples = [1, 2, 3, 4, 5, 6, 7, 8]
+        rows, colors = _frametime_graph(samples, 20)
+        self.assertEqual(len(rows), 8)
         self.assertTrue(all(len(line) <= 20 for line in rows))
-        # Three bars: max of each five-frame group (5, 10, 15).
-        self.assertEqual(rows[1][:6], " 15.0│")
-        self.assertEqual(rows[3][:6], "  5.0│")
-        plot = rows[1][6:]
-        self.assertEqual(plot.count("█"), 3)
-        visible_colors = [color for row in colors[1:4] for color in row if color]
-        self.assertIn((0, 200, 0), visible_colors)
-        self.assertIn((255, 0, 0), visible_colors)
+        # Rolling maxima: 1, 2, 3, 4, 5, 6, 7, 8. Every sample gets
+        # one half-cell, so the latest four samples occupy the final two cells.
+        self.assertEqual(rows[1][:6], "    8│")
+        self.assertEqual(rows[-2][:6], "    1│")
+        self.assertIn("▌", "".join(rows))
+        self.assertIn("▐", "".join(rows))
+        self.assertIn((0, 200, 0), [color for row in colors[1:7] for color in row if color])
+        self.assertIn((255, 0, 0), [color for row in colors[1:7] for color in row if color])
+
+    def test_frametime_graph_uses_integer_milliseconds(self):
+        rows, _ = _frametime_graph([12.2, 12.8, 13.4], 20)
+        self.assertEqual(rows[1][:6], "   13│")
+        self.assertNotIn(".", "".join(rows))
 
     def test_frametime_graph_constant_range_is_green(self):
         rows, colors = _frametime_graph([12] * 10, 20)
-        self.assertEqual(rows[1][:6], " 12.0│")
+        self.assertEqual(rows[1][:6], "   12│")
         self.assertIn((0, 200, 0), colors[1])
-
 
     def test_detailed_info_includes_performance_sections(self):
         config=Config(info="detailed")
@@ -161,7 +165,7 @@ class RenderFlagTests(unittest.TestCase):
         with patch.object(sys,"stdout",output):
             _draw(FakeTerminal(),animation,config,60.0,100,30,diagnostics={"simulation_ms":3.275,"draw_ms":10.331,"frame_times_ms":list(range(1,16))})
         for label in ("Simulation:","Render:","Draw:","Shapes: on","Depth: on",
-                      "Fade: on","Trails: on","Color: on","Stars: off","ms","15.0│","10.0│","5.0│","→ t"):
+                      "Fade: on","Trails: on","Color: on","Stars: off","ms","15│","10│","5│","Shapes Depth Fade Trails Color Stars","→ t"):
             self.assertIn(label,output.getvalue())
 
 if __name__=="__main__":
