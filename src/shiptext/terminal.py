@@ -206,12 +206,31 @@ def _timing_color(ratio: float) -> tuple[int, int, int]:
     return stops[-1][1]
 
 
+def _performance_color(performance: float) -> tuple[int, int, int]:
+    """Map achieved FPS relative to target FPS to the graph's severity gradient."""
+    if performance >= 1.0:
+        return (0, 200, 0)
+    if performance >= 0.75:
+        amount = (1.0 - performance) / 0.25
+        start, end = (0, 200, 0), (255, 220, 0)
+    elif performance >= 0.40:
+        amount = (0.75 - performance) / 0.35
+        start, end = (255, 220, 0), (255, 0, 0)
+    elif performance >= 0.15:
+        amount = (0.40 - performance) / 0.25
+        start, end = (255, 0, 0), (180, 0, 220)
+    else:
+        amount = min((0.15 - performance) / 0.15, 1.0)
+        start, end = (180, 0, 220), (35, 0, 55)
+    return tuple(round(a + (b - a) * amount) for a, b in zip(start, end))
+
+
 def _timing_tree_lines(frame_ms: float, target_fps: float,
                        sections: list[tuple[str, float, list]]) -> list[tuple[str, tuple[int, int, int]]]:
     """Format ordered, recursively nested timings as a colored branch tree."""
     budget_ms = 1000.0 / target_fps if target_fps > 0 else 0.0
-    lines = [(f"Frame: {frame_ms:7.3f} ms",
-              _timing_color(frame_ms / budget_ms if budget_ms > 0 else 0.0))]
+    performance = (1000.0 / frame_ms / target_fps) if frame_ms > 0 and target_fps > 0 else 1.0
+    lines = [(f"Frame: {frame_ms:7.3f} ms", _performance_color(performance))]
 
     def append_nodes(nodes: list, prefix: str = "") -> None:
         for index, (name, elapsed_ms, children) in enumerate(nodes):
@@ -265,17 +284,7 @@ def _frametime_graph_cached(samples: tuple[float, ...], width: int,
             performance = 1.0
         else:
             performance = 1000.0 / (frame_time_ms * target_fps)
-        if performance >= 1.0:
-            return (0, 200, 0)
-        if performance >= 0.75:
-            amount = (1.0 - performance) / 0.25
-            start, end = (0, 200, 0), (255, 220, 0)
-        elif performance >= 0.40:
-            amount = (0.75 - performance) / 0.35
-            start, end = (255, 220, 0), (255, 0, 0)
-        else:
-            return (255, 0, 0)
-        return tuple(round(a + (b - a) * amount) for a, b in zip(start, end))
+        return _performance_color(performance)
 
     padding = plot_width - len(values)
     colors = [None] * padding + [color_for(value) for value in values]
@@ -493,20 +502,20 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                                getattr(animation, "last_visible_profile", [])]
                               if isinstance(animation, Animation) else [])
             render_children = [("Stars", stars_ms, [])]
-            if depth_children:
-                render_children.append(("Depth ordering", sum(value for _, value, _ in depth_children),
-                                        depth_children))
             if section_times["Ships"] > 0:
                 render_children.append(("Ships", section_times["Ships"] * 1000.0, []))
             if show_depth and section_times["Depth"] > 0:
                 render_children.append(("Depth shading / ships", section_times["Depth"] * 1000.0, []))
-            if show_trails and section_times["Trails"] > 0:
-                render_children.append(("Trails", section_times["Trails"] * 1000.0,
-                                        [("Particle compositing", section_times["Trails"] * 1000.0, [])]))
+            if show_trails and (section_times["Trails"] > 0 or depth_children):
+                trails_children = [(name, value, []) for name, value, _ in depth_children]
+                trails_children.append(("Particle compositing", section_times["Trails"] * 1000.0, []))
+                trails_ms = sum(value for _, value, _ in trails_children)
+                render_children.append(("Trails pipeline", trails_ms, trails_children))
             tree = [
                 ("Simulation", stats.get("simulation_ms", 0.0), simulation_children),
                 ("Render", render_ms, render_children),
-                ("Draw", stats.get("draw_ms", 0.0), []),
+                ("Draw", stats.get("draw_ms", 0.0),
+                 [(name, value, []) for name, value in stats.get("draw_profile", [])]),
             ]
             timing_lines = _timing_tree_lines(stats.get("frametime_ms", 0.0), config.fps, tree)
             graph_lines, graph_colors = _frametime_graph(stats.get("frame_times_ms", []), width, config.fps)
@@ -590,7 +599,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     output_ms = (time.perf_counter() - output_started) * 1000.0
     return {"Simulation":float(stats.get("simulation_ms",0.0)),
             **{name: value * 1000.0 for name, value in section_times.items()},
-            "Render":render_ms,"Draw":output_build_ms + output_ms}
+            "Render":render_ms,"Draw":output_build_ms + output_ms,
+            "Draw composition":output_build_ms,"Terminal output":output_ms}
 
 
 def _is_quit_key(key: str) -> bool:
@@ -654,6 +664,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
     destroyed_times = deque()
     state = {"paused": False, "stop": False}
     last_draw_ms = 0.0
+    last_draw_profile = []
     background_name = None
     background_rgb = None
     blend_background_rgb = (0, 0, 0)
@@ -764,6 +775,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                         "simulation_ms": simulation_ms if not state["paused"] else 0.0,
                         "simulation_profile": list(animation.last_update_profile) if not state["paused"] else [],
                         "draw_ms": last_draw_ms,
+                        "draw_profile": last_draw_profile,
                         "low_fps": low_fps,
                         "frametime_ms": frame_elapsed * 1000.0,
                         "frame_times_ms": [sample * 1000.0 for sample in frame_times],
@@ -774,6 +786,8 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                                     blend_background_rgb, origin_x, origin_y, clear_screen, diagnostics,
                                     frame_buffer)
                     last_draw_ms = timings.get("Draw", last_draw_ms)
+                    last_draw_profile = [("Compose terminal output", timings.get("Draw composition", 0.0)),
+                                         ("Write and flush", timings.get("Terminal output", 0.0))]
                     redraw_requested = False
                 except Exception:
                     if not ignore_runtime_exceptions:
