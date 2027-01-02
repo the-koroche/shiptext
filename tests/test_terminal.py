@@ -100,7 +100,7 @@ class DrawTests(unittest.TestCase):
         config = Mock()
         config.info = "detailed"
         config.show_shapes = False
-        config.show_depth = False
+        config.show_alpha = False
         config.show_fade = False
         config.fps = 60
 

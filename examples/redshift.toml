@@ -33,7 +33,7 @@ color = "#040404"
 [render]
 fps = 60
 show_shapes = true
-show_depth = true
+show_alpha = true
 show_fade = true
 show_trails = true
 show_color = true

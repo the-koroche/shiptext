@@ -14,7 +14,7 @@ shiptext fills your terminal with small ships that drift across the screen. Tune
 
 - Adjustable spawn rate, lifetime range, direction, and movement easing.
 - ANSI, RGB, hexadecimal, and randomized colors.
-- Depth-aware opacity and configurable edge fading.
+- Distance-based or random opacity and configurable edge fading.
 - Five independent render flags, switchable at runtime.
 - Custom ship shapes and weighted star symbols loaded from JSON.
 - Optional static background stars with configurable density and color.
@@ -119,7 +119,7 @@ Controls are available in the default interaction mode.
 | Key | Flag | What it does |
 | --- | --- | --- |
 | `1` | Show shapes | Toggle ship characters versus solid blocks. |
-| `2` | Show depth | Toggle depth-based brightness shading on ships and trails. |
+| `2` | Show alpha | Toggle individual alpha shading on ships and trails. |
 | `3` | Show fade | Toggle edge fading. |
 | `4` | Show trails | Toggle trail visibility without stopping its simulation. |
 | `5` | Show color | Toggle configured colors; when off, the background is black and ships are white. |
@@ -127,8 +127,8 @@ Controls are available in the default interaction mode.
 
 The flags are independent and can be combined freely. Each has a matching `--show-* [on|off]` CLI option and a boolean setting in
 the `[render]` TOML table. Omitting the CLI value means `on`; for example,
-`--show-depth` and `--show-depth on` are equivalent. Defaults enable shapes,
-depth, fade, trails, and color.
+`--show-alpha` and `--show-alpha on` are equivalent. Defaults enable shapes,
+alpha, fade, trails, and color.
 
 ## Configuration
 
@@ -170,7 +170,7 @@ regenerate_on_reset = false
 [render]
 fps = 60
 show_shapes = true
-show_depth = true
+show_alpha = true
 show_fade = true
 show_trails = true
 show_color = true

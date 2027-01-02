@@ -120,11 +120,11 @@ class TrailTests(unittest.TestCase):
         fade_out_values = [particle.fade_alpha for particle in animation.trails]
         self.assertEqual(fade_out_values, [0.2, 0.0])
 
-    def test_trail_brightness_tracks_ship_depth(self):
+    def test_trail_brightness_tracks_captured_ship_alpha(self):
         from shiptext.animation import TrailParticle
-        near = TrailParticle(0, 0, "x", (255, 255, 255), 0.0, 2.0)
-        far = TrailParticle(0, 0, "x", (255, 255, 255), 1.0, 2.0)
-        middle = TrailParticle(0, 0, "x", (255, 255, 255), 0.5, 2.0)
+        near = TrailParticle(0, 0, "x", (255, 255, 255), 0.0, 2.0, ship_alpha=1.0)
+        far = TrailParticle(0, 0, "x", (255, 255, 255), 1.0, 2.0, ship_alpha=0.0)
+        middle = TrailParticle(0, 0, "x", (255, 255, 255), 0.5, 2.0, ship_alpha=0.5)
         self.assertEqual(near.brightness, 1.0)
         self.assertEqual(far.brightness, 0.0)
         self.assertEqual(middle.brightness, 0.5)
@@ -167,7 +167,7 @@ class TrailTests(unittest.TestCase):
         config = Config(trail="trail", trail_alpha=0.4, info="off")
         animation = Animation(config)
         from shiptext.animation import TrailParticle
-        animation.trails.append(TrailParticle(2, 1, "X", (0, 255, 0), 0.5, 2.0, trail_alpha=0.4))
+        animation.trails.append(TrailParticle(2, 1, "X", (0, 255, 0), 0.5, 2.0, trail_alpha=0.4, ship_alpha=0.5))
         output = io.StringIO()
         with patch.object(sys, "stdout", output):
             _draw(FakeTerminal(), animation, config, 60.0, 8, 3)

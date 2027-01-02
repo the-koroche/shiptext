@@ -51,7 +51,7 @@ class CellFadeRenderTests(unittest.TestCase):
 
     def make_animation(self, shape, x, go_right=True, **settings):
         from shiptext.animation import Ship
-        config = Config(info="off", show_depth=False, fade_in=0.25, fade_out=0.5,
+        config = Config(info="off", show_alpha=False, fade_in=0.25, fade_out=0.5,
                         **settings)
         animation = Animation(config)
         ship = Ship(shape, x, 0, 5, go_right, (200, 100, 50))

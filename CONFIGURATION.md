@@ -32,7 +32,7 @@ The top-level namespaces are `simulation`, `visual`, `render`, and
 | `simulation` | Ship spawning, lifetime, direction, and movement |
 | `visual.ships` | Ship color and custom art path |
 | `visual.fade` | Edge fading |
-| `visual.alpha` | Ship opacity, including distance-based and random opacity |
+| `visual.alpha` | Ship and inherited trail opacity, including distance-based and random opacity |
 | `visual.stars` | Static background stars |
 | `visual.background` | Terminal background color |
 | `render` | Render viewport, frame rate, and independent visual flags |
@@ -52,7 +52,7 @@ Each table below is the reference for its namespace, including the default value
 | `direction` | `--direction` | `1.0` | Probability that a spawned ship travels right: 0 means all left, 1 means all right, and 0.5 means an even mix. |
 | `easing` | `--easing` | `cubic` | Movement curve: `linear`, `quad`, `cubic`, `exponential` (or `exp`), or `sine` (or `sin`). |
 | `easing_type` | `--easing-type` | `inout` | Curve direction: `in`, `out`, or `inout` (also `in-out`). |
-| `continue_after_resize` | — | `false` | Continue existing right-moving ships to the new edge at their current speed and scale all existing ships' depth proportionally when the viewport width increases. TOML-only and read at startup. When disabled, existing ships keep their target coordinates and depth values after a viewport width increase. |
+| `continue_after_resize` | — | `false` | Continue existing right-moving ships to the new edge at their current speed and scale all existing ships' depth proportionally when the viewport width increases (automatically generated distance alpha follows the new depth). TOML-only and read at startup. When disabled, existing ships keep their target coordinates and depth values after a viewport width increase. |
 
 Lifetime values must be positive and cannot exceed 86400 seconds. If the
 minimum exceeds the maximum, it is clamped to the maximum. The CLI convenience
@@ -78,9 +78,13 @@ and is mutually exclusive with explicit lifetime bounds.
 
 | Name | CLI name | Default | Description |
 | --- | --- | --- | --- |
-| `alpha_min` | `--alpha-min` | `0.2` | Minimum ship opacity; range 0–1. |
-| `alpha_max` | `--alpha-max` | `1.0` | Maximum ship opacity; range 0–1. |
-| `alpha_type` | `--alpha-type` | `distance` | Opacity behavior: derive opacity from lifetime/depth (`distance`) or randomize it (`random`). |
+| `alpha_min` | `--alpha-min` | `0.2` | Minimum individual ship opacity, inherited by its trail; range 0–1. |
+| `alpha_max` | `--alpha-max` | `1.0` | Maximum individual ship opacity, inherited by its trail; range 0–1. |
+| `alpha_type` | `--alpha-type` | `distance` | Opacity behavior: map the normalized lifetime/depth to the configured range (`distance`, nearest = maximum, farthest = minimum), or sample uniformly from the range (`random`). Equal lifetimes use the maximum in distance mode. |
+
+The individual alpha is assigned when a ship is created, and each emitted trail particle
+captures it. Random alpha does not vary from frame to frame. Explicit ship alpha overrides
+the configured range. Changes to the alpha range or mode affect newly created ships.
 
 ### `[visual.trails]`
 
@@ -122,7 +126,7 @@ are supported where applicable. The background setting also accepts
 | `fps` | `--fps` | `60` | Target frame rate; range 1–240. |
 | `clear_on_resize` | `--clear-on-resize` | `false` | Clear the terminal when its dimensions change. |
 | `show_shapes` | `--show-shapes [on\|off]` | `true` | Show ship characters instead of solid blocks; omitting the CLI value means `on`. |
-| `show_depth` | `--show-depth [on\|off]` | `true` | Apply depth-based brightness shading to ships and trails; disabled means depth does not dim objects. Enabled by default; omitting the CLI value means `on`. |
+| `show_alpha` | `--show-alpha [on\|off]` | `true` | Apply individual alpha shading to ships and trails; disabled means individual opacity is treated as 1.0, without changing fade, trail attenuation or depth ordering. Enabled by default; omitting the CLI value means `on`. |
 | `show_fade` | `--show-fade [on\|off]` | `true` | Apply spatial edge fading to ships and emitted trail particles; omitting the CLI value means `on`. |
 | `show_trails` | `--show-trails [on\|off]` | `true` | Render trail particles; disabling display does not stop simulation. Omitting the CLI value means `on`. |
 | `show_color` | `--show-color [on\|off]` | `true` | Use configured ship and background colors; when disabled, the background is black and ships are white. Omitting the CLI value means `on`. |
@@ -149,10 +153,10 @@ Info levels:
 - `detailed`: all simple information plus 1% low FPS, the count of ships
   destroyed in the last 10 seconds, render resolution in terminal cells and
   its cell-count product, the shiptext version, and a bottom-left performance
-  breakdown with a rolling frametime graph. The breakdown reports Simulation, Ships, Depth (when enabled),
+  breakdown with a rolling frametime graph. The breakdown reports Simulation, Ships, Alpha (when enabled),
   Fade (when enabled), Trails (when visible), Render, and Draw in descending
   time order. Draw is displayed from the preceding frame because its duration
-  is only known after terminal output has completed. The frametime graph appears below the timing breakdown, followed by the current Shapes, Depth, Fade, Trails, Color, and Stars states. Each frame contributes exactly one column, with no grouping or smoothing; unchanged history reuses the cached graph. Vertical half-blocks (▀ and ▄) provide twelve sub-rows across the six-row plot. The graph uses integer millisecond labels and scales dynamically to the visible history. Its color reflects performance relative to the configured target FPS: green at or above 100%, a smooth green-to-yellow transition from 100% to 75%, yellow-to-red from 75% to 40%, and red below 40%. The Shapes, Depth, Fade, Trails, Color, and Stars indicators appear on one line above the graph: enabled indicators use bold white text on green, while disabled indicators use italic gray text on black.
+  is only known after terminal output has completed. The frametime graph appears below the timing breakdown, followed by the current Shapes, Alpha, Fade, Trails, Color, and Stars states. Each frame contributes exactly one column, with no grouping or smoothing; unchanged history reuses the cached graph. Vertical half-blocks (▀ and ▄) provide twelve sub-rows across the six-row plot. The graph uses integer millisecond labels and scales dynamically to the visible history. Its color reflects performance relative to the configured target FPS: green at or above 100%, a smooth green-to-yellow transition from 100% to 75%, yellow-to-red from 75% to 40%, and red below 40%. The Shapes, Alpha, Fade, Trails, Color, and Stars indicators appear on one line above the graph: enabled indicators use bold white text on green, while disabled indicators use italic gray text on black.
 
 The 1% low FPS value is calculated from frame-time samples in a rolling
 window. The destruction count covers a rolling 10-second window. Render
@@ -170,7 +174,7 @@ Normal keyboard shortcuts in `default` mode:
 
 - Q: quit.
 - P: toggle pause; Ctrl+S pauses and Ctrl+Q resumes.
-- 1–5 (number row or numpad with Num Lock enabled): independently toggle Show shapes, Show depth, Show fade, Show trails, and Show color.
+- 1–5 (number row or numpad with Num Lock enabled): independently toggle Show shapes, Show alpha, Show fade, Show trails, and Show color.
 - 6 (number row or numpad with Num Lock enabled): toggle the static background stars.
 - I: cycle diagnostic overlay levels.
 - R: restart with an empty scene.
@@ -192,13 +196,13 @@ belonging to one of the four persistent configuration namespaces.
 
 ### Visual flag combinations
 
-The five render flags are independent, and the static star field has its own runtime toggle on key `6`. Each CLI option accepts an optional `on` or `off` value (for example, `--show-depth off`); omitting the value means `on`. There are no `--no-show-*` aliases. `show_shapes = false` replaces ship
-characters with blocks. `show_depth = true` applies depth-based brightness shading to objects; when false, objects retain their full brightness regardless of depth.
+The five render flags are independent, and the static star field has its own runtime toggle on key `6`. Each CLI option accepts an optional `on` or `off` value (for example, `--show-alpha off`); omitting the value means `on`. There are no `--no-show-*` aliases. `show_shapes = false` replaces ship
+characters with blocks. `show_alpha = true` applies the individual opacity of each ship and its trail; when false, this factor is 1.0. Depth still determines drawing order. Trail-specific brightness, attenuation and edge fade are independent.
 Edge fading is evaluated independently for each occupied terminal cell, including
 trail particles. `show_fade = false` disables edge fading for both ships and trails.
 `show_trails = false` hides trail
 particles while their simulation continues. `show_color = false` forces a
-black background and white ships; depth and edge fading still apply.
+black background and white ships; alpha and edge fading still apply.
 
 ## TOML configuration
 
@@ -255,7 +259,7 @@ height = "height"
 fps = 60
 clear_on_resize = false
 show_shapes = true
-show_depth = true
+show_alpha = true
 show_fade = true
 show_trails = true
 show_color = true
@@ -357,7 +361,7 @@ Socket setting names are fully qualified TOML paths:
     "visual.fade.fade_in": 0.2,
     "visual.stars.enabled": true,
     "visual.stars.density": 0.02,
-    "render.show_depth": true,
+    "render.show_alpha": true,
     "runtime.info": "detailed"
   }
 }
@@ -386,7 +390,7 @@ ship objects.
 | `direction` | string | Right by default; may be left or right. |
 | `lifetime` | number | Random value from configured lifetime range; >0 and <=86400 seconds. |
 | `color` | color | Configured default ship color. |
-| `alpha` | number | 1.0; range 0–1. |
+| `alpha` | number | Generated from the configured alpha mode and range when omitted; explicit value overrides it (range 0–1). |
 | `easing` | string | Configured movement curve. |
 | `easing_type` | string | Configured curve direction. |
 | `target_x` | number | Opposite viewport edge based on direction. |

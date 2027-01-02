@@ -41,7 +41,7 @@ color = "#101018"
 
 [render]
 fps = 75
-show_depth = true
+show_alpha = true
 show_shapes = false
 width = "width-10"
 
@@ -65,7 +65,7 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(config.stars_density, 0.02)
         self.assertFalse(config.stars_regenerate_on_reset)
         self.assertEqual(config.fps, 75)
-        self.assertTrue(config.show_depth)
+        self.assertTrue(config.show_alpha)
         self.assertFalse(config.show_shapes)
         self.assertEqual(config.info, "detailed")
         self.assertEqual(config.interactive, "block")
@@ -104,7 +104,7 @@ socket = "/tmp/shiptext.sock"
             "visual.alpha.alpha_type": "random",
             "visual.fade.fade_in": 0.2,
             "visual.background.color": "#101018",
-            "render.show_depth": True, "render.show_shapes": False,
+            "render.show_alpha": True, "render.show_shapes": False,
             "runtime.info": "detailed",
         })
         self.assertEqual(updated.spawn_rate, 30)
@@ -112,7 +112,7 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(updated.alpha_type, "random")
         self.assertEqual(updated.fade_in, 0.2)
         self.assertEqual(updated.background_color, "#101018")
-        self.assertTrue(updated.show_depth)
+        self.assertTrue(updated.show_alpha)
         self.assertFalse(updated.show_shapes)
         self.assertEqual(updated.info, "detailed")
         stars_updated = config.with_settings({"visual.stars.enabled": True, "visual.stars.density": 0.02})
@@ -130,14 +130,14 @@ socket = "/tmp/shiptext.sock"
     def test_cli_uses_canonical_options_and_render_flags(self):
         args = build_parser().parse_args([
             "--spawn-rate", "12", "--info", "detailed",
-            "--interactive", "screensaver", "--show-fade", "off", "--show-depth",
+            "--interactive", "screensaver", "--show-fade", "off", "--show-alpha",
             "--stars", "on", "--stars-color", "cyan", "--stars-density", "0.02",
         ])
         self.assertEqual(args.spawn_rate, 12)
         self.assertEqual(args.info, "detailed")
         self.assertEqual(args.interactive, "screensaver")
         self.assertEqual(args.show_fade, "off")
-        self.assertEqual(args.show_depth, "on")
+        self.assertEqual(args.show_alpha, "on")
         self.assertEqual(args.stars, "on")
         self.assertEqual(args.stars_color, "cyan")
         self.assertEqual(args.stars_density, 0.02)

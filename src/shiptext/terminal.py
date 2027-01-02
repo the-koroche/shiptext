@@ -390,7 +390,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         return value if isinstance(value, bool) else default
 
     show_shapes = flag("show_shapes", True)
-    show_depth = flag("show_depth", True)
+    show_alpha = flag("show_alpha", True)
     show_fade = flag("show_fade", True)
     show_trails = flag("show_trails", True)
     show_color = flag("show_color", True)
@@ -424,7 +424,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             )
         overlay_mask_ms += (time.perf_counter() - mask_started) * 1000.0
 
-    section_times = {"Ships": 0.0, "Depth": 0.0, "Fade": 0.0, "Trails": 0.0}
+    section_times = {"Ships": 0.0, "Alpha": 0.0, "Fade": 0.0, "Trails": 0.0}
     stars_started = time.perf_counter()
     if getattr(config, "stars", False) is True:
         star_rgb = parse_color(config.stars_color) if show_color else (255, 255, 255)
@@ -435,8 +435,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 bolds[star_y][star_x] = False
     stars_ms = (time.perf_counter() - stars_started) * 1000.0
 
-    # Most particles emitted by one ship share the same color/depth settings.
-    # Cache their depth/alpha-adjusted foreground RGB instead of rebuilding it
+    # Most particles emitted by one ship share the same color/alpha settings.
+    # Cache their alpha-adjusted foreground RGB instead of rebuilding it
     # for every particle on every frame.
     trail_foreground_cache = {}
     fade_context = (width, config.fade_in, config.fade_out) if show_fade else None
@@ -449,7 +449,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             if current_kind == "trail":
                 section_times["Trails"] += time.perf_counter() - segment_started
             elif current_kind == "ship":
-                section_times["Depth" if show_depth else "Ships"] += time.perf_counter() - segment_started
+                section_times["Alpha" if show_alpha else "Ships"] += time.perf_counter() - segment_started
             current_kind = kind
             segment_started = time.perf_counter()
         if kind == "trail":
@@ -460,14 +460,16 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             if 0 <= particle.x < width and 0 <= py < height:
                 old_rgb = foregrounds[py][particle.x]
                 old_bg = backgrounds[py][particle.x]
-                color_key = (particle.color, particle.trail_alpha, particle.depth, show_color, show_depth)
+                ship_alpha = particle.ship_alpha if show_alpha else 1.0
+                color_key = (particle.color, particle.trail_alpha, ship_alpha)
                 foreground = trail_foreground_cache.get(color_key)
                 if foreground is None:
                     foreground = particle.color if show_color else (255, 255, 255)
-                    foreground = tuple(round(channel * particle.trail_alpha) for channel in foreground)
-                    if show_depth:
-                        brightness = 1.0 - min(max(particle.depth, 0.0), 1.0)
-                        foreground = tuple(round(channel * brightness) for channel in foreground)
+                    brightness = particle.trail_alpha * ship_alpha
+                    # Keep fractional RGB until final compositing so spatial
+                    # fade does not introduce an intermediate rounding error.
+                    foreground = tuple(bg * (1.0 - brightness) + fg * brightness
+                                       for bg, fg in zip(blend_rgb, foreground))
                     trail_foreground_cache[color_key] = foreground
                 char = particle.char
                 if show_fade and particle.fade_profile is not None and particle.fade_context != fade_context:
@@ -491,11 +493,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             width, ship.go_right, config.fade_in * ship.fade_in_factor,
             config.fade_out * ship.fade_out_factor) if show_fade else (0.0, 0.0))
         foreground = ship.color if show_color else (255, 255, 255)
-        if show_depth:
-            brightness = 1.0 - min(max(ship.depth, 0.0), 1.0)
-            foreground = tuple(round(channel * brightness) for channel in foreground)
-        # Distance alpha is already represented by RGB depth shading.
-        alpha = 1.0 if config.alpha_type == "distance" else ship.alpha
+        # Alpha is the sole per-ship shading factor; depth only orders layers.
+        alpha = ship.alpha if show_alpha else 1.0
         uniform_rgb = tuple(round(bg * (1.0 - alpha) + fg * alpha)
                             for bg, fg in zip(blend_rgb, foreground))
         for row_offset, line in enumerate(ship.shape.split("\n")):
@@ -538,7 +537,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     if current_kind == "trail":
         section_times["Trails"] += time.perf_counter() - segment_started
     elif current_kind == "ship":
-        section_times["Depth" if show_depth else "Ships"] += time.perf_counter() - segment_started
+        section_times["Alpha" if show_alpha else "Ships"] += time.perf_counter() - segment_started
 
     render_ms = (time.perf_counter() - frame_started) * 1000.0
     stats = diagnostics or {}
@@ -566,8 +565,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             render_children = [("Stars", stars_ms, [])]
             if section_times["Ships"] > 0:
                 render_children.append(("Ships", section_times["Ships"] * 1000.0, []))
-            if show_depth and section_times["Depth"] > 0:
-                render_children.append(("Depth shading / ships", section_times["Depth"] * 1000.0, []))
+            if show_alpha and section_times["Alpha"] > 0:
+                render_children.append(("Alpha shading / ships", section_times["Alpha"] * 1000.0, []))
             if show_trails and (section_times["Trails"] > 0 or depth_children):
                 trails_children = [(name, value, []) for name, value, _ in depth_children]
                 trails_children.append(("Particle compositing", section_times["Trails"] * 1000.0, []))
@@ -583,7 +582,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             graph_lines, graph_colors = _frametime_graph(stats.get("frame_times_ms", []), width, config.fps)
             flag_segments = [
                 ("Shapes", show_shapes),
-                ("Depth", show_depth),
+                ("Alpha", show_alpha),
                 ("Fade", show_fade),
                 ("Trails", show_trails),
                 ("Color", show_color),
@@ -755,7 +754,7 @@ def _visual_flag_for_key(key: str) -> str | None:
     """Return the render flag toggled by a number-row or keypad key."""
     flags = {
         "1": "show_shapes", "KEY_KP_1": "show_shapes", "KP_1": "show_shapes",
-        "2": "show_depth", "KEY_KP_2": "show_depth", "KP_2": "show_depth",
+        "2": "show_alpha", "KEY_KP_2": "show_alpha", "KP_2": "show_alpha",
         "3": "show_fade", "KEY_KP_3": "show_fade", "KP_3": "show_fade",
         "4": "show_trails", "KEY_KP_4": "show_trails", "KP_4": "show_trails",
         "5": "show_color", "KEY_KP_5": "show_color", "KP_5": "show_color",

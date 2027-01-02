@@ -16,7 +16,7 @@ NAMESPACES = {
     "visual.stars": {"enabled": "stars", "color": "stars_color", "density": "stars_density", "regenerate_on_reset": "stars_regenerate_on_reset"},
     "visual.trails": {"mode": "trail", "alpha": "trail_alpha", "attenuation": "trail_attenuation"},
     "visual.background": {"color": "background_color"},
-    "render": {"x": "x", "y": "y", "width": "width", "height": "height", "fps": "fps", "clear_on_resize": "clear_on_resize", "show_shapes": "show_shapes", "show_depth": "show_depth", "show_fade": "show_fade", "show_trails": "show_trails", "show_color": "show_color"},
+    "render": {"x": "x", "y": "y", "width": "width", "height": "height", "fps": "fps", "clear_on_resize": "clear_on_resize", "show_shapes": "show_shapes", "show_alpha": "show_alpha", "show_fade": "show_fade", "show_trails": "show_trails", "show_color": "show_color"},
     "runtime": {"socket": "socket", "info": "info", "interactive": "interactive"},
 }
 PUBLIC_TO_INTERNAL = {f"{ns}.{name}": field for ns, values in NAMESPACES.items() for name, field in values.items()}
@@ -51,7 +51,7 @@ class Config:
     info: str = "off"
     interactive: str = "default"
     show_shapes: bool = True
-    show_depth: bool = True
+    show_alpha: bool = True
     show_fade: bool = True
     show_trails: bool = True
     show_color: bool = True
@@ -90,7 +90,7 @@ class Config:
             raise ValueError("info must be off, simple, or detailed")
         if not isinstance(self.interactive, str) or self.interactive not in {"default", "screensaver", "block"}:
             raise ValueError("interactive must be default, screensaver, or block")
-        for name in ("show_shapes", "show_depth", "show_fade", "show_trails", "show_color"):
+        for name in ("show_shapes", "show_alpha", "show_fade", "show_trails", "show_color"):
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be a boolean")
         if not isinstance(self.stars, bool):

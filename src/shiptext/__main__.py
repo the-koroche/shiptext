@@ -102,7 +102,7 @@ def build_parser() -> argparse.ArgumentParser:
                  help="application interaction mode", display_default=defaults.interactive)
     for name, description in (
         ("show-shapes", "render ship characters instead of solid blocks"),
-        ("show-depth", "apply depth-based brightness shading to ships and trails"),
+        ("show-alpha", "apply individual alpha shading to ships and trails"),
         ("show-fade", "apply edge fading"),
         ("show-trails", "render trail particles"),
         ("show-color", "use configured ship and background colors"),
@@ -149,7 +149,7 @@ def main() -> int:
             "trail_attenuation": "trail_attenuation",
             "socket": "socket", "x": "x", "y": "y",
             "width": "width", "height": "height",
-            "show_shapes": "show_shapes", "show_depth": "show_depth",
+            "show_shapes": "show_shapes", "show_alpha": "show_alpha",
             "show_fade": "show_fade", "show_trails": "show_trails", "show_color": "show_color",
         }
         for arg_name, config_name in mapping.items():

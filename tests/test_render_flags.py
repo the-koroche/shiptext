@@ -26,25 +26,25 @@ class RenderFlagTests(unittest.TestCase):
 
     def test_default_flags(self):
         config=Config()
-        self.assertEqual((config.show_shapes,config.show_depth,config.show_fade,
+        self.assertEqual((config.show_shapes,config.show_alpha,config.show_fade,
                           config.show_trails,config.show_color),(True,True,True,True,True))
 
     def test_show_flags_accept_optional_on_off_values(self):
         parser = build_parser()
         args = parser.parse_args([
-            "--show-shapes", "--show-depth", "off", "--show-fade", "off",
+            "--show-shapes", "--show-alpha", "off", "--show-fade", "off",
             "--show-trails", "on", "--show-color", "off",
         ])
         self.assertEqual(
-            (args.show_shapes, args.show_depth, args.show_fade, args.show_trails, args.show_color),
+            (args.show_shapes, args.show_alpha, args.show_fade, args.show_trails, args.show_color),
             ("on", "off", "off", "on", "off"),
         )
-        self.assertEqual(parser.parse_args(["--show-depth"]).show_depth, "on")
+        self.assertEqual(parser.parse_args(["--show-alpha"]).show_alpha, "on")
         with self.assertRaises(SystemExit):
-            parser.parse_args(["--no-show-depth"])
+            parser.parse_args(["--no-show-alpha"])
 
     def test_number_keys_map_to_independent_flags(self):
-        expected={"1":"show_shapes","2":"show_depth","3":"show_fade","4":"show_trails","5":"show_color","6":"stars"}
+        expected={"1":"show_shapes","2":"show_alpha","3":"show_fade","4":"show_trails","5":"show_color","6":"stars"}
         for key,flag in expected.items():
             self.assertEqual(_visual_flag_for_key(key),flag)
             self.assertEqual(_visual_flag_for_key("KEY_KP_"+key),flag)
@@ -53,25 +53,26 @@ class RenderFlagTests(unittest.TestCase):
             self.assertIsNone(_visual_flag_for_key(key))
 
     def test_shapes_off_renders_blocks(self):
-        config=Config(show_shapes=False,show_depth=False,show_fade=False)
+        config=Config(show_shapes=False,show_alpha=False,show_fade=False)
         animation=Animation(config)
         animation.spawn({"shape":"AB","x":1,"y":0,"lifetime":3.0},20,5)
         output=self.render(config,animation)
         self.assertNotIn("AB",output)
         self.assertIn("<BG:255,255,255>",output)
 
-    def test_depth_dims_ship_color_without_replacing_shape(self):
-        config=Config(show_depth=True,show_fade=False,color="#ff0000")
+    def test_alpha_dims_ship_color_without_replacing_shape(self):
+        config=Config(show_alpha=True,show_fade=False,color="#ff0000")
         animation=Animation(config)
         ship=animation.spawn({"shape":"AB","x":1,"y":0,"lifetime":3.0},20,5)
-        ship.depth=0.5
+        ship.depth=0.9
+        ship.alpha=0.5
         output=self.render(config,animation)
         self.assertIn("AB",output)
         self.assertIn("<FG:128,0,0>",output)
         self.assertNotIn("<BG:128,128,128>",output)
 
-    def test_depth_toggle_does_not_apply_distance_alpha_twice(self):
-        config = Config(show_depth=True, show_fade=False, alpha_type="distance", color="#ff0000")
+    def test_alpha_toggle_does_not_apply_distance_alpha_twice(self):
+        config = Config(show_alpha=True, show_fade=False, alpha_type="distance", color="#ff0000")
         animation = Animation(config)
         ship = animation.spawn({"shape":"X","x":1,"y":0,"lifetime":3.0},20,5)
         ship.depth = 0.5
@@ -79,21 +80,22 @@ class RenderFlagTests(unittest.TestCase):
         enabled = self.render(config, animation)
         self.assertIn("<FG:128,0,0>", enabled)
 
-        config.show_depth = False
+        config.show_alpha = False
         disabled = self.render(config, animation)
         self.assertIn("<FG:255,0,0>", disabled)
 
-    def test_depth_off_keeps_full_ship_brightness(self):
-        config=Config(show_depth=False,show_fade=False,color="#ff0000")
+    def test_alpha_off_keeps_full_ship_brightness(self):
+        config=Config(show_alpha=False,show_fade=False,color="#ff0000")
         animation=Animation(config)
         ship=animation.spawn({"shape":"AB","x":1,"y":0,"lifetime":3.0},20,5)
         ship.depth=0.9
+        ship.alpha=0.2
         output=self.render(config,animation)
         self.assertIn("AB",output)
         self.assertIn("<FG:255,0,0>",output)
 
     def test_color_off_forces_black_background_and_white_ships(self):
-        config=Config(color="#ff0000",background_color="#123456",show_color=False,show_depth=False,show_fade=False)
+        config=Config(color="#ff0000",background_color="#123456",show_color=False,show_alpha=False,show_fade=False)
         animation=Animation(config)
         animation.spawn({"shape":"X","x":1,"y":0,"lifetime":3.0},20,5)
         output=self.render(config,animation)
@@ -101,27 +103,28 @@ class RenderFlagTests(unittest.TestCase):
         self.assertIn("<FG:255,255,255>",output)
         self.assertIn("<BG:0,0,0>",output)
 
-    def test_depth_dims_trails_without_replacing_their_characters(self):
-        config=Config(show_depth=True,show_fade=False)
+    def test_alpha_dims_trails_without_replacing_their_characters(self):
+        config=Config(show_alpha=True,show_fade=False)
         animation=Animation(config)
-        animation.trails.append(TrailParticle(2,1,"*", (255,0,0), 0.5, 2.0))
+        animation.trails.append(TrailParticle(2,1,"*", (255,0,0), 0.9, 2.0, ship_alpha=0.5))
         output=self.render(config,animation)
         self.assertIn("*",output)
         self.assertIn("<FG:128,0,0>",output)
 
-    def test_depth_off_keeps_full_trail_brightness(self):
-        config=Config(show_depth=False,show_fade=False)
+    def test_alpha_off_keeps_full_trail_brightness(self):
+        config=Config(show_alpha=False,show_fade=False)
         animation=Animation(config)
-        animation.trails.append(TrailParticle(2,1,"*", (255,0,0), 0.9, 2.0))
+        animation.trails.append(TrailParticle(2,1,"*", (255,0,0), 0.9, 2.0, ship_alpha=0.1))
         output=self.render(config,animation)
         self.assertIn("*",output)
         self.assertIn("<FG:255,0,0>",output)
 
-    def test_depth_and_fade_remain_effective_without_color(self):
-        config=Config(show_color=False,show_depth=True,show_fade=True,fade_in=0.5,fade_out=0.0)
+    def test_alpha_and_fade_remain_effective_without_color(self):
+        config=Config(show_color=False,show_alpha=True,show_fade=True,fade_in=0.5,fade_out=0.0)
         animation=Animation(config)
         ship=animation.spawn({"shape":"X","x":5,"y":0,"lifetime":3.0},20,5)
-        ship.depth=0.5
+        ship.depth=0.9
+        ship.alpha=0.5
         output=self.render(config,animation)
         self.assertIn("<BG:0,0,0>",output)
         self.assertIn("<FG:64,64,64>",output)
@@ -138,7 +141,7 @@ class RenderFlagTests(unittest.TestCase):
             self.assertNotIn(particle.char,output)
 
     def test_trail_fade_flag_can_be_disabled_without_changing_particle_lifetime(self):
-        config = Config(show_depth=False, show_fade=True)
+        config = Config(show_alpha=False, show_fade=True)
         animation = Animation(config)
         animation.trails.append(TrailParticle(2, 1, "X", (255, 255, 255), 0.5, 2.0,
                                               fade_alpha=0.0))
@@ -198,7 +201,7 @@ class RenderFlagTests(unittest.TestCase):
         with patch.object(sys,"stdout",output):
             _draw(FakeTerminal(),animation,config,60.0,100,30,diagnostics={"simulation_ms":3.275,"draw_ms":10.331,"frame_times_ms":list(range(1,16))})
         rendered = output.getvalue()
-        for label in ("Simulation:","Render:","Draw:","Shapes","Depth","Fade","Trails","Color","Stars","ms","15│","9│","1│","→ t"):
+        for label in ("Simulation:","Render:","Draw:","Shapes","Alpha","Fade","Trails","Color","Stars","ms","15│","9│","1│","→ t"):
             self.assertIn(label, rendered)
         self.assertIn("<BG:0,128,0>", rendered)
         self.assertIn("<BG:0,0,0>", rendered)

@@ -25,12 +25,13 @@ class FakeTerminal:
         return f"<BG:{r},{g},{b}>"
 
 
-class DepthRenderFlagTests(unittest.TestCase):
-    def test_depth_shading_preserves_ship_shape_and_color(self):
-        config = Config(color="#ff0000", info="off", show_depth=True, show_fade=False)
+class AlphaRenderFlagTests(unittest.TestCase):
+    def test_alpha_shading_preserves_ship_shape_and_color(self):
+        config = Config(color="#ff0000", info="off", show_alpha=True, show_fade=False)
         animation = Animation(config)
         ship = animation.spawn({"shape": "###\\n##", "x": 1, "y": 0, "lifetime": 3.5}, 20, 3)
-        ship.depth = 0.5
+        ship.depth = 0.9
+        ship.alpha = 0.5
         output = io.StringIO()
         with patch.object(sys, "stdout", output):
             _draw(FakeTerminal(), animation, config, 60.0, 20, 3)
@@ -39,8 +40,8 @@ class DepthRenderFlagTests(unittest.TestCase):
         self.assertIn("###", rendered)
         self.assertIn("##", rendered)
 
-    def test_depth_disabled_does_not_dim_objects(self):
-        config = Config(color="#ff0000", show_depth=False, show_fade=False)
+    def test_alpha_disabled_does_not_dim_objects(self):
+        config = Config(color="#ff0000", show_alpha=False, show_fade=False)
         animation = Animation(config)
         ship = animation.spawn({"shape": "X", "x": 1, "y": 0, "lifetime": 3.5}, 20, 3)
         ship.depth = 0.95
@@ -49,11 +50,11 @@ class DepthRenderFlagTests(unittest.TestCase):
             _draw(FakeTerminal(), animation, config, 60.0, 20, 3)
         self.assertIn("<FG:255,0,0>", output.getvalue())
 
-    def test_show_depth_cli_flag_enables_depth_rendering(self):
-        with patch.object(sys, "argv", ["shiptext", "--show-depth"]):
+    def test_show_alpha_cli_flag_enables_alpha_rendering(self):
+        with patch.object(sys, "argv", ["shiptext", "--show-alpha"]):
             with patch("shiptext.__main__.run") as run:
                 self.assertEqual(main(), 0)
-                self.assertTrue(run.call_args.args[0].show_depth)
+                self.assertTrue(run.call_args.args[0].show_alpha)
 
 
 if __name__ == "__main__":

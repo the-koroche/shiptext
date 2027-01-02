@@ -183,6 +183,7 @@ class TrailParticle:
     # Cache the spatial fade until viewport width or fade settings change.
     fade_profile: tuple[bool, float, float] | None = None
     fade_context: tuple[int, float, float] | None = None
+    ship_alpha: float = 1.0
 
     def refresh_edge_alpha(self, context: tuple[int, float, float]) -> None:
         if self.fade_profile is None or self.fade_context == context:
@@ -200,7 +201,7 @@ class TrailParticle:
 
     @property
     def brightness(self) -> float:
-        return 1.0 - min(max(self.depth, 0.0), 1.0)
+        return self.ship_alpha
 
 @dataclass
 class Ship:
@@ -224,6 +225,14 @@ class Ship:
     continuation_start_age: float | None = None
     continuation_speed: float | None = None
     depth: float = 0.0
+    # Captured range for automatically generated distance alpha only.
+    distance_alpha_range: tuple[float, float] | None = None
+
+    def refresh_distance_alpha(self) -> None:
+        if self.distance_alpha_range is not None:
+            minimum, maximum = self.distance_alpha_range
+            self.alpha = maximum - self.depth * (maximum - minimum)
+            self.alpha = min(max(self.alpha, minimum), maximum)
 
     def __post_init__(self) -> None:
         if self.start_x is None:
@@ -240,12 +249,10 @@ class Ship:
 
     def rendered_color(self, width: int, config: Config,
                        background_rgb: tuple[int, int, int] = (0, 0, 0),
-                       ignore_depth_alpha: bool = False) -> tuple[int, int, int]:
+                       ignore_alpha: bool = False) -> tuple[int, int, int]:
         fade_in = config.fade_in * self.fade_in_factor
         fade_out = config.fade_out * self.fade_out_factor
-        alpha = self.alpha
-        if ignore_depth_alpha and config.alpha_type == "distance":
-            alpha = 1.0
+        alpha = self.alpha if config.show_alpha and not ignore_alpha else 1.0
         factor = min(max(self.edge_alpha(width, fade_in, fade_out) * alpha, 0.0), 1.0)
         return tuple(round(background * (1.0 - factor) + foreground * factor)
                      for foreground, background in zip(self.color, background_rgb))
@@ -294,6 +301,13 @@ class Animation:
         if maximum <= minimum:
             return 0.0
         return min(max((lifetime - minimum) / (maximum - minimum), 0.0), 1.0)
+
+    def _assign_generated_alpha(self, ship: Ship) -> None:
+        if self.config.alpha_type == "distance":
+            ship.distance_alpha_range = (self.config.alpha_min, self.config.alpha_max)
+            ship.refresh_distance_alpha()
+        else:
+            ship.alpha = random.uniform(self.config.alpha_min, self.config.alpha_max)
 
     def _fade_factors(self, lifetime: float) -> tuple[float, float]:
         if self.config.fade_type == "random":
@@ -355,6 +369,8 @@ class Animation:
                     alpha, 0.0, self._id(), x, target_x, easing_name, easing_type,
                     fade_in_factor, fade_out_factor)
         ship.depth = self._depth_for_lifetime(lifetime)
+        if "alpha" not in values:
+            self._assign_generated_alpha(ship)
         return ship
 
     def spawn(self, values: dict, width: int, height: int) -> Ship:
@@ -415,13 +431,6 @@ class Animation:
 
             start_x = float(-shape_width if go_right else width)
             target_x = float(width if go_right else -shape_width)
-            if self.config.alpha_type == "distance":
-                span = max(0.001, self.config.lifetime_max - self.config.lifetime_min)
-                factor = min(max((self.config.lifetime_max - lifetime) / span, 0.0), 1.0)
-                alpha = self.config.alpha_min + factor * (self.config.alpha_max - self.config.alpha_min)
-            else:
-                alpha = random.uniform(self.config.alpha_min, self.config.alpha_max)
-
             y = random.randrange(max(1, height - shape_height + 1))
             ship = self._make_ship({
                 "x": start_x,
@@ -429,7 +438,6 @@ class Animation:
                 "shape": shape,
                 "direction": "right" if go_right else "left",
                 "lifetime": lifetime,
-                "alpha": alpha,
                 "target_x": target_x,
             }, width, height)
 
@@ -471,6 +479,10 @@ class Animation:
             replacement.fade_in_factor = ship.fade_in_factor
             replacement.fade_out_factor = ship.fade_out_factor
             replacement.depth = ship.depth
+        if "alpha" not in changes:
+            replacement.distance_alpha_range = ship.distance_alpha_range
+            if "lifetime" in changes:
+                replacement.refresh_distance_alpha()
         replacement.age = 0.0 if "x" in changes else ship.age
         if "x" not in changes:
             replacement.x = ship.x
@@ -564,6 +576,7 @@ class Animation:
                     fade_alpha=cell_edge_alpha(width, sample_x + column, left, right),
                     fade_profile=fade_profile,
                     fade_context=fade_context,
+                    ship_alpha=ship.alpha,
                 ))
 
     def update(self, dt: float, width: int, height: int) -> list[Ship]:
@@ -636,6 +649,7 @@ class Animation:
         for ship in self.ships:
             if old_width > 0:
                 ship.depth = min(max(ship.depth * depth_scale, 0.0), 1.0)
+                ship.refresh_distance_alpha()
             if not ship.go_right:
                 continue
             if ship.continuation_speed is None:
@@ -670,24 +684,17 @@ class Animation:
         if not available:
             return
         shape = random.choice(available)
-        if self.config.alpha_type == "distance":
-            maximum = self.config.lifetime_max
-            minimum = self.config.lifetime_min
-            span = max(0.001, maximum - minimum)
-            t = min(max((maximum - lifetime) / span, 0.0), 1.0)
-            alpha = self.config.alpha_min + t * (self.config.alpha_max - self.config.alpha_min)
-        else:
-            alpha = random.uniform(self.config.alpha_min, self.config.alpha_max)
         shape_width, shape_height = shape_dimensions(shape)
         x = float(-shape_width if go_right else width)
         target = float(width if go_right else -shape_width)
         y = random.randrange(max(1, height - shape_height + 1))
         fade_in_factor, fade_out_factor = self._fade_factors(lifetime)
         ship = Ship(shape, x, y, lifetime, go_right,
-                    self._color(self.config.color), alpha, 0.0, self._id(),
+                    self._color(self.config.color), 1.0, 0.0, self._id(),
                     x, target, self.config.easing, self.config.easing_type,
                     fade_in_factor, fade_out_factor)
         ship.depth = self._depth_for_lifetime(lifetime)
+        self._assign_generated_alpha(ship)
         self.ships.append(ship)
 
     def visible_ships(self):
