@@ -187,7 +187,7 @@ def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
 
 def _frametime_graph(samples: list[float], width: int) -> list[str]:
     """Build a compact six-half-cell frametime history graph."""
-    plot_width = min(48, max(0, width - 5))
+    plot_width = min(48, max(0, width - 6))
     if plot_width < 1:
         return []
     values = samples[-plot_width:]
