@@ -88,7 +88,7 @@ and is mutually exclusive with explicit lifetime bounds.
 | --- | --- | --- | --- |
 | `mode` | `--trail` | `off` | Trail mode: `off` or `trail` (ship-shaped particles). |
 | `alpha` | `--trail-alpha` | `1.0` | Brightness multiplier applied to every emitted trail particle; range 0–1. |
-| `attenuation` | `--trail-attenuation` | `0.5` | Opacity reduction per second; 0 disables time-based fading, and larger values fade faster. |
+| `attenuation` | `--trail-attenuation` | `4.0` | Opacity reduction per second; 0 disables time-based fading, and larger values fade faster. |
 
 ### `[visual.stars]`
 
@@ -229,7 +229,7 @@ fade_type = "default"
 [visual.trails]
 mode = "trail"
 alpha = 0.8
-attenuation = 0.5
+attenuation = 4.0
 
 [visual.alpha]
 alpha_min = 0.2
