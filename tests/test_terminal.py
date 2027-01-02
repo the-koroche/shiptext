@@ -92,8 +92,10 @@ class DrawTests(unittest.TestCase):
         config.show_shapes = False
         config.fps = 60
 
-        with patch("shiptext.terminal.sys.stdout.write") as write, \\
-             patch("shiptext.terminal.sys.stdout.flush"):
+        with (
+            patch("shiptext.terminal.sys.stdout.write") as write,
+            patch("shiptext.terminal.sys.stdout.flush"),
+        ):
             timings = _draw(term, animation, config, 60.0, 100, 30, diagnostics={
                 "low_fps": 60.0, "frametime_ms": 16.67, "destroyed_10s": 0,
             })
