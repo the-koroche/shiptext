@@ -342,6 +342,10 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             if 0 <= star_x < width and 0 <= star_y < height:
                 frame[star_y][star_x] = (symbol, star_rgb, False, frame_background_rgb)
 
+    # Most particles emitted by one ship share the same color/depth settings.
+    # Cache their depth/alpha-adjusted foreground RGB instead of rebuilding it
+    # for every particle on every frame.
+    trail_foreground_cache = {}
     visible_objects = (animation.visible_objects() if isinstance(animation, Animation)
                        else (("ship", ship) for ship, _ in animation.visible_ships()))
     for kind, item in visible_objects:
@@ -353,10 +357,15 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             py = round(particle.y)
             if 0 <= particle.x < width and 0 <= py < height:
                 old_char, old_rgb, old_bold, old_bg = frame[py][particle.x]
-                foreground = particle.color if show_color else (255, 255, 255)
-                foreground = tuple(round(channel * particle.trail_alpha) for channel in foreground)
-                if show_depth:
-                    foreground = tuple(round(channel * particle.brightness) for channel in foreground)
+                color_key = (particle.color, particle.trail_alpha, particle.depth, show_color, show_depth)
+                foreground = trail_foreground_cache.get(color_key)
+                if foreground is None:
+                    foreground = particle.color if show_color else (255, 255, 255)
+                    foreground = tuple(round(channel * particle.trail_alpha) for channel in foreground)
+                    if show_depth:
+                        brightness = 1.0 - min(max(particle.depth, 0.0), 1.0)
+                        foreground = tuple(round(channel * brightness) for channel in foreground)
+                    trail_foreground_cache[color_key] = foreground
                 char = particle.char
                 alpha = particle.alpha * (particle.fade_alpha if show_fade else 1.0)
                 if alpha > 0.01:
