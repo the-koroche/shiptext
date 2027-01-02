@@ -118,7 +118,7 @@ Controls are available in the default interaction mode.
 | Key | Flag | What it does |
 | --- | --- | --- |
 | `1` | Show shapes | Toggle ship characters versus solid blocks. |
-| `2` | Show depth | Toggle grayscale depth rendering. |
+| `2` | Show depth | Toggle depth-based brightness shading on ships and trails. |
 | `3` | Show fade | Toggle edge fading. |
 | `4` | Show trails | Toggle trail/fire visibility without stopping their simulation. |
 | `5` | Show color | Toggle configured colors; when off, the background is black and ships are white. |
