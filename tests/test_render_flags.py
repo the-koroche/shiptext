@@ -134,7 +134,7 @@ class RenderFlagTests(unittest.TestCase):
         self.assertIn("X", self.render(config, animation))
 
     def test_frametime_graph_uses_six_frame_window_and_vertical_half_blocks(self):
-        samples = [1, 8, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1]
+        samples = [1, 8, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1, 1]
         rows, colors = _frametime_graph(samples, 20)
         self.assertEqual(len(rows), 8)
         self.assertTrue(all(len(line) <= 20 for line in rows))
