@@ -115,7 +115,7 @@ are supported where applicable. The background setting also accepts
 | `clear_on_resize` | `--clear-on-resize` | `false` | Clear the terminal when its dimensions change. |
 | `show_shapes` | `--show-shapes [on\|off]` | `true` | Show ship characters instead of solid blocks; omitting the CLI value means `on`. |
 | `show_depth` | `--show-depth [on\|off]` | `true` | Render depth as grayscale blocks; enabled by default, and omitting the CLI value means `on`. |
-| `show_fade` | `--show-fade [on\|off]` | `true` | Apply edge fading; omitting the CLI value means `on`. |
+| `show_fade` | `--show-fade [on\|off]` | `true` | Apply spatial edge fading to ships and emitted trail particles; omitting the CLI value means `on`. |
 | `show_trails` | `--show-trails [on\|off]` | `true` | Render trail and fire particles; disabling display does not stop simulation. Omitting the CLI value means `on`. |
 | `show_color` | `--show-color [on\|off]` | `true` | Use configured ship and background colors; when disabled, the background is black and ships are white. Omitting the CLI value means `on`. |
 
@@ -186,7 +186,7 @@ belonging to one of the four persistent configuration namespaces.
 
 The five render flags are independent. Each CLI option accepts an optional `on` or `off` value (for example, `--show-depth off`); omitting the value means `on`. There are no `--no-show-*` aliases. `show_shapes = false` replaces ship
 characters with blocks. `show_depth = true` renders grayscale depth blocks.
-`show_fade = false` disables edge fading. `show_trails = false` hides trail
+`show_fade = false` disables edge fading for both ships and trails. `show_trails = false` hides trail
 particles while their simulation continues. `show_color = false` forces a
 black background and white ships; depth and edge fading still apply.
 
