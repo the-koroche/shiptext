@@ -163,7 +163,7 @@ Normal keyboard shortcuts in `default` mode:
 
 - Q: quit.
 - P: toggle pause; Ctrl+S pauses and Ctrl+Q resumes.
-- 1–5 (number row or numpad with Num Lock enabled): independently toggle Show shapes, Show depth, Show fade, Show trails, and Show color.
+- 1–5 (number row or numpad with Num Lock enabled): independently toggle Show shapes, Show depth, Show fade, Show trails, and Show color.\n- 6 (number row or numpad with Num Lock enabled): toggle the static background stars.
 - I: cycle diagnostic overlay levels.
 - R: restart with an empty scene.
 - F: reset and prefill the scene.
@@ -184,7 +184,7 @@ belonging to one of the four persistent configuration namespaces.
 
 ### Visual flag combinations
 
-The five render flags are independent. Each CLI option accepts an optional `on` or `off` value (for example, `--show-depth off`); omitting the value means `on`. There are no `--no-show-*` aliases. `show_shapes = false` replaces ship
+The five render flags are independent, and the static star field has its own runtime toggle on key `6`. Each CLI option accepts an optional `on` or `off` value (for example, `--show-depth off`); omitting the value means `on`. There are no `--no-show-*` aliases. `show_shapes = false` replaces ship
 characters with blocks. `show_depth = true` applies depth-based brightness shading to objects; when false, objects retain their full brightness regardless of depth.
 `show_fade = false` disables edge fading for both ships and trails. `show_trails = false` hides trail
 particles while their simulation continues. `show_color = false` forces a
