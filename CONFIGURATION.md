@@ -506,3 +506,16 @@ each line is limited to 128 characters. Each direction accepts at most
 256 shapes. Both representations are normalized to newline-separated strings
 before rendering.
 
+
+### Batch spawning
+
+Use `--spawn-interval 3` with `--spawn-rate 5` to spawn 15 ships every three simulation seconds. Alternatively use `--spawn-interval-min 1.8 --spawn-interval-max 2.2` for random intervals. Both bounds default to zero (continuous spawning); otherwise both must be positive, ordered and at most 86400 seconds. Fractional ship credit carries across batches. The first automatic batch waits for its interval. Existing `--prefill` still fills the initial scene continuously.
+
+```toml
+[simulation]
+spawn_rate = 5
+spawn_interval_min = 1.8
+spawn_interval_max = 2.2
+```
+
+The socket `set` and `status` use `simulation.spawn_interval_min` and `simulation.spawn_interval_max`. Set both bounds together when switching modes.

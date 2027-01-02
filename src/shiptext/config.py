@@ -9,7 +9,7 @@ from shiptext.colors import parse_color
 from shiptext.expressions import validate_expression
 
 NAMESPACES = {
-    "simulation": {"spawn_rate": "spawn_rate", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type", "continue_after_resize": "continue_after_resize"},
+    "simulation": {"spawn_rate": "spawn_rate", "spawn_interval_min": "spawn_interval_min", "spawn_interval_max": "spawn_interval_max", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type", "continue_after_resize": "continue_after_resize"},
     "visual.ships": {"color": "color", "art_path": "art_path"},
     "visual.fade": {"fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type"},
     "visual.alpha": {"alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type"},
@@ -49,6 +49,8 @@ def infer_lifetime_bounds(options: dict) -> None:
 class Config:
     fps: int = 60
     spawn_rate: float = 10.0
+    spawn_interval_min: float = 0.0
+    spawn_interval_max: float = 0.0
     lifetime_min: float = 2.0
     lifetime_max: float = 5.0
     direction: float | str = 1.0
@@ -91,7 +93,7 @@ class Config:
             validate_expression(getattr(self, name), name)
         if isinstance(self.fps, bool) or not isinstance(self.fps, int):
             raise ValueError("fps must be an integer")
-        numeric = {"spawn_rate": self.spawn_rate, "lifetime_min": self.lifetime_min, "lifetime_max": self.lifetime_max, "fade_in": self.fade_in, "fade_out": self.fade_out, "alpha_min": self.alpha_min, "alpha_max": self.alpha_max, "stars_density": self.stars_density, "trail_alpha": self.trail_alpha, "trail_attenuation": self.trail_attenuation}
+        numeric = {"spawn_interval_min": self.spawn_interval_min, "spawn_interval_max": self.spawn_interval_max, "spawn_rate": self.spawn_rate, "lifetime_min": self.lifetime_min, "lifetime_max": self.lifetime_max, "fade_in": self.fade_in, "fade_out": self.fade_out, "alpha_min": self.alpha_min, "alpha_max": self.alpha_max, "stars_density": self.stars_density, "trail_alpha": self.trail_alpha, "trail_attenuation": self.trail_attenuation}
         for name, value in numeric.items():
             finite_number(value, name)
         if isinstance(self.direction, bool) or not isinstance(self.direction, (str, int, float)):
@@ -146,6 +148,10 @@ class Config:
         self.stars_color = self.stars_color.lower()
         if not 1 <= self.fps <= 240:
             raise ValueError("fps must be between 1 and 240")
+        if not 0 <= self.spawn_interval_min <= self.spawn_interval_max <= 86400:
+            raise ValueError("spawn intervals must satisfy 0 <= min <= max <= 86400")
+        if self.spawn_interval_min == 0 and self.spawn_interval_max != 0:
+            raise ValueError("spawn intervals must both be positive or both zero")
         if self.spawn_rate < 0:
             raise ValueError("spawn_rate cannot be negative")
         if self.lifetime_min <= 0 or self.lifetime_max <= 0:

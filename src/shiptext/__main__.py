@@ -69,6 +69,9 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("-s", "--spawn-rate", dest="spawn_rate", type=float,
                  help="automatic ship spawn rate per second",
                  display_default=f"{defaults.spawn_rate:g}")
+    add_argument("--spawn-interval", type=float, help="fixed batch spawn interval in seconds (0 = continuous)", display_default="0")
+    add_argument("--spawn-interval-min", type=float, help="minimum batch interval in seconds", display_default="0")
+    add_argument("--spawn-interval-max", type=float, help="maximum batch interval in seconds", display_default="0")
     add_argument("-l", "--lifetime", type=float, help="set lifetime range to VALUE-2 through VALUE+2",
                  display_default=f"{defaults.lifetime_min:g}–{defaults.lifetime_max:g} s")
     add_argument("-lm", "--lifetime-min", type=float, help="minimum ship lifetime in seconds",
@@ -141,7 +144,12 @@ def main() -> int:
             for name, value in bounds.items():
                 setattr(config, name, value)
 
+        if args.spawn_interval is not None:
+            if args.spawn_interval_min is not None or args.spawn_interval_max is not None:
+                parser.error("--spawn-interval cannot be combined with interval bounds")
+            config.spawn_interval_min = config.spawn_interval_max = args.spawn_interval
         mapping = {
+            "spawn_interval_min": "spawn_interval_min", "spawn_interval_max": "spawn_interval_max",
             "fps": "fps", "spawn_rate": "spawn_rate", "direction": "direction",
             "color": "color", "background_color": "background_color", "easing": "easing",
             "easing_type": "easing_type", "fade_in": "fade_in", "fade_out": "fade_out",

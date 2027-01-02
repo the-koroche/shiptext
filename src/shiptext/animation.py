@@ -272,6 +272,9 @@ class Animation:
         self.ships: list[Ship] = []
         self.trails: list[TrailParticle] = []
         self.spawn_clock = 0.0
+        self._spawn_bounds = None
+        self._batch_interval = 0.0
+        self._batch_credit = 0.0
         self.elapsed = 0.0
         self._next_id = 1
         self._last_width: int | None = None
@@ -391,6 +394,9 @@ class Animation:
         """Build a scene equivalent to one that has been running for lifetime_max seconds."""
         self.ships.clear()
         self.spawn_clock = 0.0
+        self._spawn_bounds = None
+        self._batch_interval = 0.0
+        self._batch_credit = 0.0
         self.elapsed = 0.0
         self._next_id = 1
         self._last_width = width
@@ -585,12 +591,34 @@ class Animation:
         if self._last_width is not None and width > self._last_width:
             self._continue_ships_after_resize(self._last_width, width)
         self._last_width = width
+        bounds = (self.config.spawn_interval_min, self.config.spawn_interval_max)
+        if bounds != self._spawn_bounds:
+            if self._spawn_bounds is not None:
+                self.spawn_clock = 0.0
+            self._spawn_bounds = bounds
+            self._batch_credit = 0.0
+            self._batch_interval = random.uniform(*bounds) if bounds[1] else 0.0
         if self.config.spawn_rate > 0 and width > 0 and height > 0:
-            self.spawn_clock += dt
-            interval = 1.0 / self.config.spawn_rate
-            while self.spawn_clock >= interval:
-                self.spawn_clock -= interval
-                self._spawn(width, height)
+            if self._batch_interval > 0:
+                remaining = dt
+                while remaining > 0:
+                    step = min(remaining, self._batch_interval - self.spawn_clock)
+                    self.spawn_clock += step
+                    self._batch_credit += step * self.config.spawn_rate
+                    remaining -= step
+                    if self.spawn_clock + 1e-12 >= self._batch_interval:
+                        count = math.floor(self._batch_credit + 1e-9)
+                        self._batch_credit = max(0.0, self._batch_credit - count)
+                        self.spawn_clock = 0.0
+                        self._batch_interval = random.uniform(*bounds)
+                        for _ in range(count):
+                            self._spawn(width, height)
+            else:
+                self.spawn_clock += dt
+                interval = 1.0 / self.config.spawn_rate
+                while self.spawn_clock >= interval:
+                    self.spawn_clock -= interval
+                    self._spawn(width, height)
         profile.append(("World preparation", (time.perf_counter() - started) * 1000.0))
 
         started = time.perf_counter()
