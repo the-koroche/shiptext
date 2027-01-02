@@ -258,12 +258,45 @@ def _frametime_graph_cached(samples: tuple[float, ...], width: int,
     color_rows.append([None] * len(rows[-1]))
     return rows, color_rows
 
+class _FrameBuffer:
+    """Reusable render buffer whose row storage survives between frames."""
+
+    def __init__(self) -> None:
+        self.width = 0
+        self.height = 0
+        self.background_rgb = None
+        self.blank_row = []
+        self.rows = []
+        self.italic_cells: set[tuple[int, int]] = set()
+
+    def prepare(self, width: int, height: int,
+                background_rgb: tuple[int, int, int] | None):
+        dimensions_changed = (width != self.width or height != self.height)
+        background_changed = background_rgb != self.background_rgb
+        if dimensions_changed:
+            self.width, self.height = width, height
+            self.background_rgb = background_rgb
+            blank_cell = (" ", None, False, background_rgb)
+            self.blank_row = [blank_cell] * width
+            self.rows = [self.blank_row.copy() for _ in range(height)]
+        else:
+            if background_changed:
+                self.background_rgb = background_rgb
+                blank_cell = (" ", None, False, background_rgb)
+                self.blank_row[:] = [blank_cell] * width
+            for row in self.rows:
+                row[:] = self.blank_row
+        self.italic_cells.clear()
+        return self.rows, self.italic_cells
+
+
 def _draw(term: Terminal, animation: Animation, config: Config,
           fps: float, width: int, height: int,
           background_rgb: tuple[int, int, int] | None = None,
           blend_background_rgb: tuple[int, int, int] | None = None,
           origin_x: int = 0, origin_y: int = 0,
-          clear_screen: bool = False, diagnostics: dict | None = None) -> dict[str, float]:
+          clear_screen: bool = False, diagnostics: dict | None = None,
+          frame_buffer: _FrameBuffer | None = None) -> dict[str, float]:
     if width <= 0 or height <= 0:
         return {}
 
@@ -279,10 +312,13 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     frame_started = time.perf_counter()
     frame_background_rgb = background_rgb if show_color else (0, 0, 0)
     blend_rgb = (blend_background_rgb or background_rgb or (0, 0, 0)) if show_color else (0, 0, 0)
-    italic_cells: set[tuple[int, int]] = set()
-    frame: list[list[tuple[str, tuple[int, int, int] | None, bool, tuple[int, int, int] | None]]] = [
-        [(" ", None, False, frame_background_rgb) for _ in range(width)] for _ in range(height)
-    ]
+    if frame_buffer is None:
+        frame: list[list[tuple[str, tuple[int, int, int] | None, bool, tuple[int, int, int] | None]]] = [
+            [(" ", None, False, frame_background_rgb) for _ in range(width)] for _ in range(height)
+        ]
+        italic_cells: set[tuple[int, int]] = set()
+    else:
+        frame, italic_cells = frame_buffer.prepare(width, height, frame_background_rgb)
     section_times = {"Ships": 0.0, "Depth": 0.0, "Fade": 0.0, "Trails": 0.0}
 
     if getattr(config, "stars", False) is True:
@@ -526,6 +562,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
     last_viewport = (0, 0, max(1, initial_width), max(1, initial_height))
 
     simulation_ms = 0.0
+    frame_buffer = _FrameBuffer()
     with ControlServer(config.socket) as control:
         while not state["stop"]:
             key = _read_key(term, block)
@@ -633,7 +670,8 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     }
                     animation._ensure_stars(width, height)
                     timings = _draw(term, animation, config, fps, width, height, background_rgb,
-                                    blend_background_rgb, origin_x, origin_y, clear_screen, diagnostics)
+                                    blend_background_rgb, origin_x, origin_y, clear_screen, diagnostics,
+                                    frame_buffer)
                     last_draw_ms = timings.get("Draw", last_draw_ms)
                     redraw_requested = False
                 except Exception:
