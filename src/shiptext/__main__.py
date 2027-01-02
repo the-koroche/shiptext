@@ -58,9 +58,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("--stars", nargs="?", const="on", choices=("off", "on"), help="show static background stars (optionally on/off)", display_default="off")
     add_argument("--stars-color", help="star color: ANSI names, #RGB/#RRGGBB, rgb(R,G,B), ansi256(N)", display_default=defaults.stars_color)
     add_argument("--stars-density", type=float, help="fraction of terminal cells occupied by stars (0–1)", display_default=f"{defaults.stars_density:g}")
-    add_argument("--trail", choices=("off", "trail", "fire"), help="trail effect: off, ship-shaped trail, or fire with smoke", display_default=defaults.trail)
-    add_argument("--trail-color", help="fire color: ANSI names, #RGB/#RRGGBB, rgb(R,G,B), ansi256(N)", display_default=defaults.trail_color)
-    add_argument("--trail-width", type=int, help="maximum sideways spread of the fire effect (1–64)", display_default=str(defaults.trail_width))
+    add_argument("--trail", choices=("off", "trail"), help="trail effect: off or ship-shaped trail", display_default=defaults.trail)
+    add_argument("--trail-alpha", type=float, help="trail brightness multiplier (0–1)", display_default=f"{defaults.trail_alpha:g}")
     add_argument("--trail-attenuation", type=float, help="opacity reduction per second (0 = no fading; values above 1 fade faster)", display_default=f"{defaults.trail_attenuation:g}")
     add_argument("-x", help="left edge of the rendering area; supports arithmetic expressions", display_default="0")
     add_argument("-y", help="top edge of the rendering area; supports arithmetic expressions", display_default="0")
@@ -105,7 +104,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("show-shapes", "render ship characters instead of solid blocks"),
         ("show-depth", "apply depth-based brightness shading to ships and trails"),
         ("show-fade", "apply edge fading"),
-        ("show-trails", "render trail and fire particles"),
+        ("show-trails", "render trail particles"),
         ("show-color", "use configured ship and background colors"),
     ):
         field = name.replace("-", "_")
@@ -146,7 +145,7 @@ def main() -> int:
             "easing_type": "easing_type", "fade_in": "fade_in", "fade_out": "fade_out",
             "fade_type": "fade_type", "alpha_type": "alpha_type", "alpha_min": "alpha_min",
             "alpha_max": "alpha_max", "stars_color": "stars_color", "stars_density": "stars_density",
-            "trail": "trail", "trail_color": "trail_color", "trail_width": "trail_width",
+            "trail": "trail", "trail_alpha": "trail_alpha",
             "trail_attenuation": "trail_attenuation",
             "socket": "socket", "x": "x", "y": "y",
             "width": "width", "height": "height",

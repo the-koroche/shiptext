@@ -82,6 +82,14 @@ and is mutually exclusive with explicit lifetime bounds.
 | `alpha_max` | `--alpha-max` | `1.0` | Maximum ship opacity; range 0–1. |
 | `alpha_type` | `--alpha-type` | `distance` | Opacity behavior: derive opacity from lifetime/depth (`distance`) or randomize it (`random`). |
 
+### `[visual.trails]`
+
+| Name | CLI name | Default | Description |
+| --- | --- | --- | --- |
+| `mode` | `--trail` | `off` | Trail mode: `off` or `trail` (ship-shaped particles). |
+| `alpha` | `--trail-alpha` | `1.0` | Brightness multiplier applied to every emitted trail particle; range 0–1. |
+| `attenuation` | `--trail-attenuation` | `4.0` | Opacity reduction per second; 0 disables time-based fading, and larger values fade faster. |
+
 ### `[visual.stars]`
 
 | Name | CLI name | Default | Description |
@@ -116,7 +124,7 @@ are supported where applicable. The background setting also accepts
 | `show_shapes` | `--show-shapes [on\|off]` | `true` | Show ship characters instead of solid blocks; omitting the CLI value means `on`. |
 | `show_depth` | `--show-depth [on\|off]` | `true` | Apply depth-based brightness shading to ships and trails; disabled means depth does not dim objects. Enabled by default; omitting the CLI value means `on`. |
 | `show_fade` | `--show-fade [on\|off]` | `true` | Apply spatial edge fading to ships and emitted trail particles; omitting the CLI value means `on`. |
-| `show_trails` | `--show-trails [on\|off]` | `true` | Render trail and fire particles; disabling display does not stop simulation. Omitting the CLI value means `on`. |
+| `show_trails` | `--show-trails [on\|off]` | `true` | Render trail particles; disabling display does not stop simulation. Omitting the CLI value means `on`. |
 | `show_color` | `--show-color [on\|off]` | `true` | Use configured ship and background colors; when disabled, the background is black and ships are white. Omitting the CLI value means `on`. |
 
 Viewport values may be numeric or expressions. Expressions support `+`,
@@ -217,6 +225,11 @@ art_path = "./art.json"
 fade_in = 0.15
 fade_out = 0.15
 fade_type = "default"
+
+[visual.trails]
+mode = "trail"
+alpha = 0.8
+attenuation = 4.0
 
 [visual.alpha]
 alpha_min = 0.2

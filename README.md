@@ -18,6 +18,7 @@ shiptext fills your terminal with small ships that drift across the screen. Tune
 - Five independent render flags, switchable at runtime.
 - Custom ship shapes and weighted star symbols loaded from JSON.
 - Optional static background stars with configurable density and color.
+- Ship-shaped trail particles with independent brightness and fade controls.
 - TOML startup configuration and an optional JSON control socket.
 
 ## Requirements
@@ -120,7 +121,7 @@ Controls are available in the default interaction mode.
 | `1` | Show shapes | Toggle ship characters versus solid blocks. |
 | `2` | Show depth | Toggle depth-based brightness shading on ships and trails. |
 | `3` | Show fade | Toggle edge fading. |
-| `4` | Show trails | Toggle trail/fire visibility without stopping their simulation. |
+| `4` | Show trails | Toggle trail visibility without stopping its simulation. |
 | `5` | Show color | Toggle configured colors; when off, the background is black and ships are white. |
 | `6` | Stars | Toggle the static background star field. |
 

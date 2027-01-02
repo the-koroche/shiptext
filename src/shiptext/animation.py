@@ -156,9 +156,8 @@ class TrailParticle:
     depth: float
     lifetime: float
     age: float = 0.0
-    fire: bool = False
-    fall_speed: float = 0.0
     attenuation: float = 0.5
+    trail_alpha: float = 1.0
     fade_alpha: float = 1.0
 
     @property
@@ -168,18 +167,6 @@ class TrailParticle:
     @property
     def brightness(self) -> float:
         return 1.0 - min(max(self.depth, 0.0), 1.0)
-
-    @property
-    def rendered_color(self) -> tuple[int, int, int]:
-        if not self.fire:
-            return self.color
-        progress = min(max(self.age / self.lifetime, 0.0), 1.0)
-        smoke = min(max((progress - 0.2) / 0.35, 0.0), 1.0)
-        smoke = smoke * smoke * (3.0 - 2.0 * smoke)
-        gray = (128, 128, 128)
-        return tuple(round(flame * (1.0 - smoke) + ash * smoke)
-                     for flame, ash in zip(self.color, gray))
-
 
 @dataclass
 class Ship:
@@ -554,30 +541,16 @@ class Animation:
             if columns:
                 column = min(columns) if ship.go_right else max(columns)
                 tail_cells.append((row, column, line[column]))
-        if self.config.trail == "trail":
-            lifetime = max(0.25, self.config.lifetime_max)
-            for sample_x in samples:
-                for row, column, char in tail_cells:
-                    self.trails.append(TrailParticle(sample_x + column, ship.y + row,
-                                                     char, ship.color, ship.depth, lifetime,
-                                                     attenuation=self.config.trail_attenuation,
-                                                     fade_alpha=fade_alpha(sample_x + column)))
-            return
-
-        flame_color = self._color(self.config.trail_color)
-        # Fire originates from the rear-most occupied cell of every ship row.
+        lifetime = max(0.25, self.config.lifetime_max)
         for sample_x in samples:
-            for row, column, _ in tail_cells:
-                for _ in range(self.config.trail_width):
-                    spread = random.randint(0, self.config.trail_width - 1)
-                    flame_x = (sample_x + column - spread if ship.go_right
-                               else sample_x + column + spread)
-                    self.trails.append(TrailParticle(
-                        flame_x, ship.y + row, random.choice(("~", "*", "^")),
-                        flame_color, ship.depth, 1.8, fire=True, fall_speed=2.0,
-                        attenuation=self.config.trail_attenuation,
-                        fade_alpha=fade_alpha(flame_x),
-                    ))
+            for row, column, char in tail_cells:
+                self.trails.append(TrailParticle(
+                    sample_x + column, ship.y + row, char, ship.color,
+                    ship.depth, lifetime,
+                    attenuation=self.config.trail_attenuation,
+                    trail_alpha=self.config.trail_alpha,
+                    fade_alpha=fade_alpha(sample_x + column),
+                ))
 
     def update(self, dt: float, width: int, height: int) -> list[Ship]:
         self._ensure_stars(width, height)
@@ -611,10 +584,6 @@ class Animation:
                 self._emit_trail_particles(ship, previous_positions[ship.id], width)
         for particle in self.trails:
             particle.age += dt
-            if particle.fire and particle.fall_speed:
-                progress = min(max(particle.age / particle.lifetime, 0.0), 1.0)
-                smoke = min(max((progress - 0.2) / 0.35, 0.0), 1.0)
-                particle.y += particle.fall_speed * dt * smoke
         self.trails = [particle for particle in self.trails if particle.alpha > 0.0]
 
         survivors = []

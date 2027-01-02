@@ -14,7 +14,7 @@ NAMESPACES = {
     "visual.fade": {"fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type"},
     "visual.alpha": {"alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type"},
     "visual.stars": {"enabled": "stars", "color": "stars_color", "density": "stars_density", "regenerate_on_reset": "stars_regenerate_on_reset"},
-    "visual.trails": {"mode": "trail", "color": "trail_color", "width": "trail_width", "attenuation": "trail_attenuation"},
+    "visual.trails": {"mode": "trail", "alpha": "trail_alpha", "attenuation": "trail_attenuation"},
     "visual.background": {"color": "background_color"},
     "render": {"x": "x", "y": "y", "width": "width", "height": "height", "fps": "fps", "clear_on_resize": "clear_on_resize", "show_shapes": "show_shapes", "show_depth": "show_depth", "show_fade": "show_fade", "show_trails": "show_trails", "show_color": "show_color"},
     "runtime": {"socket": "socket", "info": "info", "interactive": "interactive"},
@@ -37,9 +37,8 @@ class Config:
     stars_density: float = 0.01
     stars_regenerate_on_reset: bool = False
     trail: str = "off"
-    trail_color: str = "#ff6600"
-    trail_width: int = 5
-    trail_attenuation: float = 0.5
+    trail_alpha: float = 1.0
+    trail_attenuation: float = 4.0
     easing: str = "cubic"
     easing_type: str = "inout"
     continue_after_resize: bool = False
@@ -68,7 +67,7 @@ class Config:
             validate_expression(getattr(self, name), name)
         if isinstance(self.fps, bool) or not isinstance(self.fps, int):
             raise ValueError("fps must be an integer")
-        numeric = {"spawn_rate": self.spawn_rate, "lifetime_min": self.lifetime_min, "lifetime_max": self.lifetime_max, "fade_in": self.fade_in, "fade_out": self.fade_out, "alpha_min": self.alpha_min, "alpha_max": self.alpha_max, "stars_density": self.stars_density, "trail_attenuation": self.trail_attenuation}
+        numeric = {"spawn_rate": self.spawn_rate, "lifetime_min": self.lifetime_min, "lifetime_max": self.lifetime_max, "fade_in": self.fade_in, "fade_out": self.fade_out, "alpha_min": self.alpha_min, "alpha_max": self.alpha_max, "stars_density": self.stars_density, "trail_alpha": self.trail_alpha, "trail_attenuation": self.trail_attenuation}
         for name, value in numeric.items():
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
                 raise ValueError(f"{name} must be a finite number")
@@ -98,10 +97,10 @@ class Config:
             raise ValueError("stars must be a boolean")
         if not isinstance(self.stars_regenerate_on_reset, bool):
             raise ValueError("stars_regenerate_on_reset must be a boolean")
-        if not isinstance(self.trail, str) or self.trail not in {"off", "trail", "fire"}:
-            raise ValueError("trail must be off, trail, or fire")
-        if isinstance(self.trail_width, bool) or not isinstance(self.trail_width, int) or not 1 <= self.trail_width <= 64:
-            raise ValueError("trail_width must be an integer between 1 and 64")
+        if not isinstance(self.trail, str) or self.trail not in {"off", "trail"}:
+            raise ValueError("trail must be off or trail")
+        if not 0 <= self.trail_alpha <= 1:
+            raise ValueError("trail_alpha must be between 0 and 1")
         if self.trail_attenuation < 0:
             raise ValueError("trail_attenuation cannot be negative")
         if not isinstance(self.clear_on_resize, bool):
@@ -112,7 +111,7 @@ class Config:
             raise ValueError("socket must be a path string")
         if self.art_path is not None and not isinstance(self.art_path, Path):
             raise ValueError("art_path must be a path or None")
-        for name in ("color", "background_color", "stars_color", "trail_color", "easing", "easing_type", "fade_type", "alpha_type"):
+        for name in ("color", "background_color", "stars_color", "easing", "easing_type", "fade_type", "alpha_type"):
             if not isinstance(getattr(self, name), str):
                 raise ValueError(f"{name} must be a string")
         self.easing = {"exp": "exponential", "sin": "sine"}.get(self.easing.lower(), self.easing.lower())
@@ -122,7 +121,6 @@ class Config:
         self.color = self.color.lower()
         self.background_color = self.background_color.lower()
         self.stars_color = self.stars_color.lower()
-        self.trail_color = self.trail_color.lower()
         if not 1 <= self.fps <= 240:
             raise ValueError("fps must be between 1 and 240")
         if self.spawn_rate < 0:
@@ -141,8 +139,6 @@ class Config:
             except ValueError as error: raise ValueError(f"color: {error}") from None
         try: parse_color(self.stars_color)
         except ValueError as error: raise ValueError(f"stars_color: {error}") from None
-        try: parse_color(self.trail_color)
-        except ValueError as error: raise ValueError(f"trail_color: {error}") from None
         if self.easing not in {"linear", "quad", "cubic", "exponential", "sine"}:
             raise ValueError("easing must be linear, quad, cubic, exponential, or sine")
         if self.easing_type not in {"in", "out", "inout"}:
