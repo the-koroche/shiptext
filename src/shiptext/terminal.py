@@ -190,6 +190,43 @@ def _color_sequence(term: Terminal, rgb: tuple[int, int, int]) -> str:
     return term.color_rgb(*rgb) if term.does_styling else ""
 
 
+def _timing_color(ratio: float) -> tuple[int, int, int]:
+    """Color a timing by the fraction of the target frame budget it consumes."""
+    stops = ((0.0, (0, 200, 0)), (0.15, (255, 220, 0)),
+             (0.40, (255, 0, 0)), (0.75, (180, 0, 220)),
+             (1.0, (75, 0, 110)), (1.5, (35, 0, 55)))
+    ratio = max(0.0, ratio)
+    for index in range(1, len(stops)):
+        upper, upper_color = stops[index]
+        lower, lower_color = stops[index - 1]
+        if ratio <= upper:
+            amount = (ratio - lower) / (upper - lower)
+            return tuple(round(a + (b - a) * amount)
+                         for a, b in zip(lower_color, upper_color))
+    return stops[-1][1]
+
+
+def _timing_tree_lines(frame_ms: float, target_fps: float,
+                       sections: list[tuple[str, float, list]]) -> list[tuple[str, tuple[int, int, int]]]:
+    """Format ordered, recursively nested timings as a colored branch tree."""
+    budget_ms = 1000.0 / target_fps if target_fps > 0 else 0.0
+    lines = [(f"Frame: {frame_ms:7.3f} ms",
+              _timing_color(frame_ms / budget_ms if budget_ms > 0 else 0.0))]
+
+    def append_nodes(nodes: list, prefix: str = "") -> None:
+        for index, (name, elapsed_ms, children) in enumerate(nodes):
+            last = index == len(nodes) - 1
+            connector = "└─ " if last else "├─ "
+            ratio = elapsed_ms / budget_ms if budget_ms > 0 else 0.0
+            lines.append((f"{prefix}{connector}{name}: {elapsed_ms:7.3f} ms",
+                          _timing_color(ratio)))
+            if children:
+                append_nodes(children, prefix + ("   " if last else "│  "))
+
+    append_nodes(sections)
+    return lines
+
+
 def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
     try:
         rgb = term.get_bgcolor(timeout=0.2, bits=8)
@@ -335,12 +372,13 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     else:
         frame, italic_cells = frame_buffer.prepare(width, height, frame_background_rgb)
     section_times = {"Ships": 0.0, "Depth": 0.0, "Fade": 0.0, "Trails": 0.0}
-
+    stars_started = time.perf_counter()
     if getattr(config, "stars", False) is True:
         star_rgb = parse_color(config.stars_color) if show_color else (255, 255, 255)
         for star_x, star_y, symbol in animation.stars:
             if 0 <= star_x < width and 0 <= star_y < height:
                 frame[star_y][star_x] = (symbol, star_rgb, False, frame_background_rgb)
+    stars_ms = (time.perf_counter() - stars_started) * 1000.0
 
     # Most particles emitted by one ship share the same color/depth settings.
     # Cache their depth/alpha-adjusted foreground RGB instead of rebuilding it
@@ -348,11 +386,19 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     trail_foreground_cache = {}
     visible_objects = (animation.visible_objects() if isinstance(animation, Animation)
                        else (("ship", ship) for ship, _ in animation.visible_ships()))
+    current_kind = None
+    segment_started = time.perf_counter()
     for kind, item in visible_objects:
+        if kind != current_kind:
+            if current_kind == "trail":
+                section_times["Trails"] += time.perf_counter() - segment_started
+            elif current_kind == "ship":
+                section_times["Depth" if show_depth else "Ships"] += time.perf_counter() - segment_started
+            current_kind = kind
+            segment_started = time.perf_counter()
         if kind == "trail":
             if not show_trails:
                 continue
-            started = time.perf_counter()
             particle = item
             py = round(particle.y)
             if 0 <= particle.x < width and 0 <= py < height:
@@ -376,18 +422,14 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                         frame[py][particle.x] = (char, mixed, bool(sum(mixed)>128), old_bg)
                     else:
                         frame[py][particle.x] = (old_char, mixed, old_bold, old_bg)
-            section_times["Trails"] += time.perf_counter() - started
             continue
 
         ship = item
         x = round(ship.x)
         edge_alpha = 1.0
         if show_fade:
-            fade_started = time.perf_counter()
             edge_alpha = ship.edge_alpha(width, config.fade_in * ship.fade_in_factor,
                                           config.fade_out * ship.fade_out_factor)
-            section_times["Fade"] += time.perf_counter() - fade_started
-        started = time.perf_counter()
         for row_offset, line in enumerate(ship.shape.split("\n")):
             row = ship.y + row_offset
             if not 0 <= row < height:
@@ -426,8 +468,10 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                         mixed if output_char != " " else None,
                         bool(sum(mixed)>128) if output_char != " " else False,
                         mixed if output_char == " " else frame_background_rgb)
-        ship_elapsed = time.perf_counter() - started
-        section_times["Depth" if show_depth else "Ships"] += ship_elapsed
+    if current_kind == "trail":
+        section_times["Trails"] += time.perf_counter() - segment_started
+    elif current_kind == "ship":
+        section_times["Depth" if show_depth else "Ships"] += time.perf_counter() - segment_started
 
     render_ms = (time.perf_counter() - frame_started) * 1000.0
     stats = diagnostics or {}
@@ -443,18 +487,28 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 for col, char in enumerate(label[:width]):
                     frame[row][col] = (char, (255,255,255), True, frame_background_rgb)
 
-            timings = {"Simulation":stats.get("simulation_ms",0.0),
-                       "Ships":section_times["Ships"] * 1000.0,
-                       "Depth":section_times["Depth"] * 1000.0,
-                       "Fade":section_times["Fade"] * 1000.0,
-                       "Trails":section_times["Trails"] * 1000.0,
-                       "Render":render_ms, "Draw":stats.get("draw_ms",0.0)}
-            visible = [(name, value) for name, value in timings.items()
-                       if value > 0.0005 and (name != "Depth" or show_depth)
-                       and (name != "Fade" or show_fade)
-                       and (name != "Trails" or show_trails)]
-            visible.sort(key=lambda pair: pair[1], reverse=True)
-            timing_lines = [f"{name}: {value:7.3f} ms" for name, value in visible]
+            simulation_children = [(name, value, [])
+                                   for name, value in stats.get("simulation_profile", [])]
+            depth_children = ([(name, value, []) for name, value in
+                               getattr(animation, "last_visible_profile", [])]
+                              if isinstance(animation, Animation) else [])
+            render_children = [("Stars", stars_ms, [])]
+            if depth_children:
+                render_children.append(("Depth ordering", sum(value for _, value, _ in depth_children),
+                                        depth_children))
+            if section_times["Ships"] > 0:
+                render_children.append(("Ships", section_times["Ships"] * 1000.0, []))
+            if show_depth and section_times["Depth"] > 0:
+                render_children.append(("Depth shading / ships", section_times["Depth"] * 1000.0, []))
+            if show_trails and section_times["Trails"] > 0:
+                render_children.append(("Trails", section_times["Trails"] * 1000.0,
+                                        [("Particle compositing", section_times["Trails"] * 1000.0, [])]))
+            tree = [
+                ("Simulation", stats.get("simulation_ms", 0.0), simulation_children),
+                ("Render", render_ms, render_children),
+                ("Draw", stats.get("draw_ms", 0.0), []),
+            ]
+            timing_lines = _timing_tree_lines(stats.get("frametime_ms", 0.0), config.fps, tree)
             graph_lines, graph_colors = _frametime_graph(stats.get("frame_times_ms", []), width, config.fps)
             flag_segments = [
                 ("Shapes", show_shapes),
@@ -476,8 +530,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 row = flag_row - len(timing_lines) + index
                 if row < len(labels):
                     continue
-                for col, char in enumerate(line[:width]):
-                    frame[row][col] = (char, (255,255,255), True, frame_background_rgb)
+                line_text, line_color = line
+                for col, char in enumerate(line_text[:width]):
+                    frame[row][col] = (char, line_color, True, frame_background_rgb)
 
             if flag_row >= len(labels) and flag_row < height:
                 column = 0
@@ -528,11 +583,14 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             output.append("".join(cell[0] for cell in row[column:end]))
             if rgb is not None or bold or bg_rgb is not None: output.append(term.normal)
             column=end
+    output_build_ms = (time.perf_counter() - draw_started) * 1000.0
+    output_started = time.perf_counter()
     sys.stdout.write("".join(output))
     sys.stdout.flush()
+    output_ms = (time.perf_counter() - output_started) * 1000.0
     return {"Simulation":float(stats.get("simulation_ms",0.0)),
             **{name: value * 1000.0 for name, value in section_times.items()},
-            "Render":render_ms,"Draw":(time.perf_counter()-draw_started)*1000.0}
+            "Render":render_ms,"Draw":output_build_ms + output_ms}
 
 
 def _is_quit_key(key: str) -> bool:
@@ -704,6 +762,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                         low_fps = fps
                     diagnostics = {
                         "simulation_ms": simulation_ms if not state["paused"] else 0.0,
+                        "simulation_profile": list(animation.last_update_profile) if not state["paused"] else [],
                         "draw_ms": last_draw_ms,
                         "low_fps": low_fps,
                         "frametime_ms": frame_elapsed * 1000.0,
