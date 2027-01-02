@@ -103,7 +103,7 @@ def build_parser() -> argparse.ArgumentParser:
                  help="application interaction mode", display_default=defaults.interactive)
     for name, description in (
         ("show-shapes", "render ship characters instead of solid blocks"),
-        ("show-depth", "render depth as grayscale blocks"),
+        ("show-depth", "apply depth-based brightness shading to ships and trails"),
         ("show-fade", "apply edge fading"),
         ("show-trails", "render trail and fire particles"),
         ("show-color", "use configured ship and background colors"),
