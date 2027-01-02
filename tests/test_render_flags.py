@@ -5,6 +5,7 @@ from unittest.mock import patch
 from shiptext.animation import Animation, TrailParticle
 from shiptext.config import Config
 from shiptext.terminal import _draw, _visual_flag_for_key
+from shiptext.__main__ import build_parser
 
 class FakeTerminal:
     does_styling=True
@@ -25,7 +26,21 @@ class RenderFlagTests(unittest.TestCase):
     def test_default_flags(self):
         config=Config()
         self.assertEqual((config.show_shapes,config.show_depth,config.show_fade,
-                          config.show_trails,config.show_color),(True,False,True,True,True))
+                          config.show_trails,config.show_color),(True,True,True,True,True))
+
+    def test_show_flags_accept_optional_on_off_values(self):
+        parser = build_parser()
+        args = parser.parse_args([
+            "--show-shapes", "--show-depth", "off", "--show-fade", "off",
+            "--show-trails", "on", "--show-color", "off",
+        ])
+        self.assertEqual(
+            (args.show_shapes, args.show_depth, args.show_fade, args.show_trails, args.show_color),
+            ("on", "off", "off", "on", "off"),
+        )
+        self.assertEqual(parser.parse_args(["--show-depth"]).show_depth, "on")
+        with self.assertRaises(SystemExit):
+            parser.parse_args(["--no-show-depth"])
 
     def test_number_keys_map_to_independent_flags(self):
         expected={"1":"show_shapes","2":"show_depth","3":"show_fade","4":"show_trails","5":"show_color"}
@@ -87,6 +102,15 @@ class RenderFlagTests(unittest.TestCase):
         for particle in animation.trails:
             self.assertNotIn(particle.char,output)
 
+    def test_trail_fade_flag_can_be_disabled_without_changing_particle_lifetime(self):
+        config = Config(show_depth=False, show_fade=True)
+        animation = Animation(config)
+        animation.trails.append(TrailParticle(2, 1, "X", (255, 255, 255), 0.5, 2.0,
+                                              fade_alpha=0.0))
+        self.assertNotIn("X", self.render(config, animation))
+        config.show_fade = False
+        self.assertIn("X", self.render(config, animation))
+
     def test_detailed_info_includes_performance_sections(self):
         config=Config(info="detailed")
         animation=Animation(config)
@@ -94,7 +118,8 @@ class RenderFlagTests(unittest.TestCase):
         output=io.StringIO()
         with patch.object(sys,"stdout",output):
             _draw(FakeTerminal(),animation,config,60.0,100,30,diagnostics={"simulation_ms":3.275,"draw_ms":10.331})
-        for label in ("Simulation:","Render:","Draw:"):
+        for label in ("Simulation:","Render:","Draw:","|- Shapes: ON","|- Depth: OFF",
+                      "|- Fade: ON","|- Trails: ON","\\- Color: ON"):
             self.assertIn(label,output.getvalue())
 
 if __name__=="__main__":
