@@ -555,7 +555,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 f"Enabled: {', '.join(enabled_flags) if enabled_flags else '<none>'}",
                 f"Disabled: {', '.join(disabled_flags) if disabled_flags else '<none>'}",
             ]
-            debug_text = "\\n".join(debug_lines)
+            debug_text = "\n".join(debug_lines)
 
             # Keep the graph at the bottom, with the compact flag legend directly
             # above it and timing details above the legend.
