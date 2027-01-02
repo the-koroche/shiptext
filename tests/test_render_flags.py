@@ -52,7 +52,7 @@ class RenderFlagTests(unittest.TestCase):
             self.assertIsNone(_visual_flag_for_key(key))
 
     def test_shapes_off_renders_blocks(self):
-        config=Config(show_shapes=False,show_fade=False)
+        config=Config(show_shapes=False,show_depth=False,show_fade=False)
         animation=Animation(config)
         animation.spawn({"shape":"AB","x":1,"y":0,"lifetime":3.0},20,5)
         output=self.render(config,animation)
@@ -69,7 +69,7 @@ class RenderFlagTests(unittest.TestCase):
         self.assertIn(f"<BG:{value},{value},{value}>",output)
 
     def test_color_off_forces_black_background_and_white_ships(self):
-        config=Config(color="#ff0000",background_color="#123456",show_color=False,show_fade=False)
+        config=Config(color="#ff0000",background_color="#123456",show_color=False,show_depth=False,show_fade=False)
         animation=Animation(config)
         animation.spawn({"shape":"X","x":1,"y":0,"lifetime":3.0},20,5)
         output=self.render(config,animation)
@@ -96,7 +96,7 @@ class RenderFlagTests(unittest.TestCase):
         animation=Animation(config)
         ship=animation.spawn({"shape":"Z","x":0,"y":0,"lifetime":3.0},20,5)
         ship.x=2
-        animation._emit_trail_particles(ship,0.0)
+        animation._emit_trail_particles(ship,0.0,20)
         self.assertTrue(animation.trails)
         output=self.render(config,animation)
         for particle in animation.trails:
@@ -118,7 +118,7 @@ class RenderFlagTests(unittest.TestCase):
         output=io.StringIO()
         with patch.object(sys,"stdout",output):
             _draw(FakeTerminal(),animation,config,60.0,100,30,diagnostics={"simulation_ms":3.275,"draw_ms":10.331})
-        for label in ("Simulation:","Render:","Draw:","|- Shapes: ON","|- Depth: OFF",
+        for label in ("Simulation:","Render:","Draw:","|- Shapes: ON","|- Depth: ON",
                       "|- Fade: ON","|- Trails: ON","\\- Color: ON"):
             self.assertIn(label,output.getvalue())
 
