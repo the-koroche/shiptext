@@ -527,12 +527,13 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             enabled_flags = [name for name, enabled in flag_segments if enabled]
             disabled_flags = [name for name, enabled in flag_segments if not enabled]
             frame_ms = stats.get("frametime_ms", 0.0)
+            generated_at = datetime.now().astimezone()
             debug_lines = [
                 "# Debug statistics info",
                 "",
                 f"Version: shiptext ({__version__})",
-                f"Timestamp: {int(datetime.now().astimezone().timestamp())}",
-                f"Date/time: {datetime.now().astimezone().isoformat(timespec='seconds')}",
+                f"Timestamp: {int(generated_at.timestamp())}",
+                f"Date/time: {generated_at.isoformat(timespec='seconds')}",
                 "",
                 f"Resolution: {width}x{height} ({width * height})",
                 "",
