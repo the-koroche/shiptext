@@ -52,7 +52,7 @@ class Config:
     info: str = "off"
     interactive: str = "default"
     show_shapes: bool = True
-    show_depth: bool = False
+    show_depth: bool = True
     show_fade: bool = True
     show_trails: bool = True
     show_color: bool = True
