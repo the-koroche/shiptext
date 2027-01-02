@@ -35,7 +35,7 @@ The top-level namespaces are `simulation`, `visual`, `render`, and
 | `visual.alpha` | Ship opacity, including distance-based and random opacity |
 | `visual.stars` | Static background stars |
 | `visual.background` | Terminal background color |
-| `render` | Render viewport, frame rate, and rendering mode |
+| `render` | Render viewport, frame rate, and independent visual flags |
 | `runtime` | Diagnostics, socket control, and application interaction mode |
 
 ## Configuration reference
@@ -113,7 +113,11 @@ are supported where applicable. The background setting also accepts
 | `height` | `--height` | `"height"` | Viewport height. |
 | `fps` | `--fps` | `60` | Target frame rate; range 1–240. |
 | `clear_on_resize` | `--clear-on-resize` | `false` | Clear the terminal when its dimensions change. |
-| `visual_mode` | `--visual-mode` | `normal` | Select one of six render modes: `normal`, `no-shape`, `depth`, `no-depth`, `color`, or `fade`. |
+| `show_shapes` | `--show-shapes [on\|off]` | `true` | Show ship characters instead of solid blocks; omitting the CLI value means `on`. |
+| `show_depth` | `--show-depth [on\|off]` | `true` | Apply depth-based brightness shading to ships and trails; disabled means depth does not dim objects. Enabled by default; omitting the CLI value means `on`. |
+| `show_fade` | `--show-fade [on\|off]` | `true` | Apply spatial edge fading to ships and emitted trail particles; omitting the CLI value means `on`. |
+| `show_trails` | `--show-trails [on\|off]` | `true` | Render trail and fire particles; disabling display does not stop simulation. Omitting the CLI value means `on`. |
+| `show_color` | `--show-color [on\|off]` | `true` | Use configured ship and background colors; when disabled, the background is black and ships are white. Omitting the CLI value means `on`. |
 
 Viewport values may be numeric or expressions. Expressions support `+`,
 `-`, `*`, `/`, `//`, `%`, parentheses, and unary signs. Variables:
@@ -136,7 +140,11 @@ Info levels:
 - `simple`: an overlay showing FPS and active ship count.
 - `detailed`: all simple information plus 1% low FPS, the count of ships
   destroyed in the last 10 seconds, render resolution in terminal cells and
-  its cell-count product, and the shiptext version.
+  its cell-count product, the shiptext version, and a bottom-left performance
+  breakdown with a rolling frametime graph. The breakdown reports Simulation, Ships, Depth (when enabled),
+  Fade (when enabled), Trails (when visible), Render, and Draw in descending
+  time order. Draw is displayed from the preceding frame because its duration
+  is only known after terminal output has completed. The frametime graph appears below the timing breakdown, followed by the current Shapes, Depth, Fade, Trails, Color, and Stars states. Each frame contributes exactly one column, with no grouping or smoothing; unchanged history reuses the cached graph. Vertical half-blocks (▀ and ▄) provide twelve sub-rows across the six-row plot. The graph uses integer millisecond labels and scales dynamically to the visible history. Its color reflects performance relative to the configured target FPS: green at or above 100%, a smooth green-to-yellow transition from 100% to 75%, yellow-to-red from 75% to 40%, and red below 40%. The Shapes, Depth, Fade, Trails, Color, and Stars indicators appear on one line above the graph: enabled indicators use bold white text on green, while disabled indicators use italic gray text on black.
 
 The 1% low FPS value is calculated from frame-time samples in a rolling
 window. The destruction count covers a rolling 10-second window. Render
@@ -154,7 +162,8 @@ Normal keyboard shortcuts in `default` mode:
 
 - Q: quit.
 - P: toggle pause; Ctrl+S pauses and Ctrl+Q resumes.
-- 1–6 (number row or numpad with Num Lock enabled): select Normal, No Shape, Depth, No Depth, Color, or Fade render mode.
+- 1–5 (number row or numpad with Num Lock enabled): independently toggle Show shapes, Show depth, Show fade, Show trails, and Show color.
+- 6 (number row or numpad with Num Lock enabled): toggle the static background stars.
 - I: cycle diagnostic overlay levels.
 - R: restart with an empty scene.
 - F: reset and prefill the scene.
@@ -173,19 +182,13 @@ belonging to one of the four persistent configuration namespaces.
 | `--help` | — | — | Show CLI help. |
 | `--version` | — | — | Show the version. |
 
-### Render modes
+### Visual flag combinations
 
-- `normal`: ship glyphs with the configured opacity and edge-fade effects.
-- `no-shape`: colored blocks in place of glyphs; all Normal opacity and
-  edge-fade effects remain active.
-- `depth`: grayscale blocks representing each ship's depth.
-- `no-depth`: ship glyphs with edge fading, but without lifetime-derived
-  depth opacity. Random opacity remains active when `alpha_type = "random"`.
-- `color`: solid blocks in each ship's original color, without opacity,
-  edge-fade, or depth effects.
-- `fade`: a full-viewport horizontal fade-in/fade-out combined with a
-  vertical depth gradient. The static gradient is cached and rebuilt when
-  viewport dimensions or any gradient input changes.
+The five render flags are independent, and the static star field has its own runtime toggle on key `6`. Each CLI option accepts an optional `on` or `off` value (for example, `--show-depth off`); omitting the value means `on`. There are no `--no-show-*` aliases. `show_shapes = false` replaces ship
+characters with blocks. `show_depth = true` applies depth-based brightness shading to objects; when false, objects retain their full brightness regardless of depth.
+`show_fade = false` disables edge fading for both ships and trails. `show_trails = false` hides trail
+particles while their simulation continues. `show_color = false` forces a
+black background and white ships; depth and edge fading still apply.
 
 ## TOML configuration
 
@@ -236,7 +239,11 @@ width = "width"
 height = "height"
 fps = 60
 clear_on_resize = false
-visual_mode = "normal"
+show_shapes = true
+show_depth = true
+show_fade = true
+show_trails = true
+show_color = true
 
 [runtime]
 info = "off"
@@ -335,7 +342,7 @@ Socket setting names are fully qualified TOML paths:
     "visual.fade.fade_in": 0.2,
     "visual.stars.enabled": true,
     "visual.stars.density": 0.02,
-    "render.visual_mode": "depth",
+    "render.show_depth": true,
     "runtime.info": "detailed"
   }
 }
@@ -418,14 +425,17 @@ It must contain a `ships` object with `left` and `right` arrays. At least one
 array must be non-empty. An optional `stars` array defines one-character star
 symbols and their relative positive weights; weights do not need to sum to a
 particular value. Each shape may be written either as a string (where
-literal `\\n` sequences represent line breaks) or as an array of strings, one
+literal `\
+` sequences represent line breaks) or as an array of strings, one
 per line. `--art` takes precedence over `visual.ships.art_path`.
 
 ```json
 {
   "ships": {
-    "left": ["<==", "<==\\n<==/"],
-    "right": ["==>", "\\\\==>\\n/==>"]
+    "left": ["<==", "<==\
+<==/"],
+    "right": ["==>", "\\\\==>\
+/==>"]
   },
   "stars": [
     {"symbol": ".", "weight": 45},

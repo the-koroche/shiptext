@@ -34,7 +34,11 @@ color = "#0D1117"
 
 [render]
 fps = 60
-visual_mode = "normal"
+show_shapes = true
+show_depth = true
+show_fade = true
+show_trails = true
+show_color = true
 clear_on_resize = false
 
 [runtime]

@@ -6,7 +6,7 @@ from unittest.mock import patch
 from shiptext.animation import Animation
 from shiptext.config import Config
 from shiptext.__main__ import main
-from shiptext.terminal import _depth_rgb, _draw
+from shiptext.terminal import _draw
 
 
 class FakeTerminal:
@@ -25,37 +25,35 @@ class FakeTerminal:
         return f"<BG:{r},{g},{b}>"
 
 
-class DepthModeTests(unittest.TestCase):
-    def test_normalized_depth_maps_to_grayscale(self):
-        self.assertEqual(_depth_rgb(0.0), (255, 255, 255))
-        self.assertEqual(_depth_rgb(1.0), (0, 0, 0))
-        self.assertEqual(_depth_rgb(0.5), (128, 128, 128))
-
-    def test_normalized_depth_is_clamped(self):
-        self.assertEqual(_depth_rgb(-1.0), (255, 255, 255))
-        self.assertEqual(_depth_rgb(2.0), (0, 0, 0))
-
-    def test_depth_render_uses_only_background_color_and_ship_shape_size(self):
-        config = Config(lifetime_min=2.0, lifetime_max=5.0, fade_in=1.0, fade_out=1.0,
-                        alpha_min=0.0, alpha_max=0.0, alpha_type="random", info="simple", visual_mode="depth")
+class DepthRenderFlagTests(unittest.TestCase):
+    def test_depth_shading_preserves_ship_shape_and_color(self):
+        config = Config(color="#ff0000", info="off", show_depth=True, show_fade=False)
         animation = Animation(config)
-        animation.spawn({"shape": "###\n##", "x": 1, "y": 0, "lifetime": 3.5}, 20, 3)
+        ship = animation.spawn({"shape": "###\\n##", "x": 1, "y": 0, "lifetime": 3.5}, 20, 3)
+        ship.depth = 0.5
         output = io.StringIO()
         with patch.object(sys, "stdout", output):
             _draw(FakeTerminal(), animation, config, 60.0, 20, 3)
         rendered = output.getvalue()
-        self.assertIn("<BG:0,0,0>", rendered)
-        self.assertIn("<BG:128,128,128>", rendered)
-        self.assertNotIn("<FG:", rendered)
-        self.assertNotIn("#", rendered)
-        self.assertIn("FPS", rendered)
-        self.assertIn("Ships", rendered)
+        self.assertIn("<FG:128,0,0>", rendered)
+        self.assertIn("###", rendered)
+        self.assertIn("##", rendered)
 
-    def test_depth_cli_flag_starts_in_depth_mode(self):
-        with patch.object(sys, "argv", ["shiptext", "--visual-mode", "depth"]):
+    def test_depth_disabled_does_not_dim_objects(self):
+        config = Config(color="#ff0000", show_depth=False, show_fade=False)
+        animation = Animation(config)
+        ship = animation.spawn({"shape": "X", "x": 1, "y": 0, "lifetime": 3.5}, 20, 3)
+        ship.depth = 0.95
+        output = io.StringIO()
+        with patch.object(sys, "stdout", output):
+            _draw(FakeTerminal(), animation, config, 60.0, 20, 3)
+        self.assertIn("<FG:255,0,0>", output.getvalue())
+
+    def test_show_depth_cli_flag_enables_depth_rendering(self):
+        with patch.object(sys, "argv", ["shiptext", "--show-depth"]):
             with patch("shiptext.__main__.run") as run:
                 self.assertEqual(main(), 0)
-                self.assertEqual(run.call_args.args[0].visual_mode, "depth")
+                self.assertTrue(run.call_args.args[0].show_depth)
 
 
 if __name__ == "__main__":
