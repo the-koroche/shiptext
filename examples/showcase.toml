@@ -1,27 +1,29 @@
-# shiptext — Showcase
-# A dense, flowing scene showcasing ships, fading, and background stars.
-
 [simulation]
-spawn_rate = 7.0
-lifetime_min = 8.0
-lifetime_max = 20.0
-direction = 0.5
+spawn_rate = 8.0
+lifetime_min = 3.0
+lifetime_max = 15.0
+direction = "right"
 easing = "sine"
-easing_type = "inout"
+easing_type = "in"
 continue_after_resize = false
 
 [visual.ships]
 color = "#58A6FF"
 
 [visual.fade]
-fade_in = 0.18
-fade_out = 0.18
-fade_type = "invdistance"
+fade_in = 0.3
+fade_out = 0.3
+fade_type = "default"
 
 [visual.alpha]
 alpha_min = 0.18
 alpha_max = 0.95
 alpha_type = "distance"
+
+[visual.trails]
+mode = "trail"
+alpha = 0.7
+attenuation = 2.4
 
 [visual.stars]
 enabled = true
