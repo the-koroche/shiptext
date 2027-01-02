@@ -134,7 +134,7 @@ class RenderFlagTests(unittest.TestCase):
         self.assertIn("X", self.render(config, animation))
 
     def test_frametime_graph_uses_one_column_per_frame_and_vertical_half_blocks(self):
-        samples = [16.67, 22.22, 30.30, 41.67, 50.0]
+        samples = [16.0, 1000 / (60 * 0.75), 1000 / (60 * 0.55), 1000 / (60 * 0.40), 50.0]
         rows, colors = _frametime_graph(samples, 20, target_fps=60)
         self.assertEqual(len(rows), 8)
         self.assertTrue(all(len(line) <= 20 for line in rows))
@@ -145,7 +145,10 @@ class RenderFlagTests(unittest.TestCase):
         self.assertTrue(any(glyph in graph for glyph in ("▀", "▄")))
         self.assertNotIn("▌", graph)
         self.assertNotIn("▐", graph)
-        column_colors = [colors[1][6 + index] for index in range(len(samples))]
+        column_colors = [
+            next(colors[row][6 + index] for row in range(1, 7) if colors[row][6 + index] is not None)
+            for index in range(len(samples))
+        ]
         self.assertEqual(column_colors[0], (0, 200, 0))
         self.assertEqual(column_colors[1], (255, 220, 0))
         self.assertGreater(column_colors[2][1], 0)
