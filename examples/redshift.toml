@@ -27,4 +27,8 @@ color = "#040404"
 
 [render]
 fps = 90
-visual_mode = "normal"
+show_shapes = true
+show_depth = false
+show_fade = true
+show_trails = true
+show_color = true
