@@ -140,12 +140,11 @@ Info levels:
 - `simple`: an overlay showing FPS and active ship count.
 - `detailed`: all simple information plus 1% low FPS, the count of ships
   destroyed in the last 10 seconds, render resolution in terminal cells and
-  its cell-count product, the shiptext version, and a top-right performance
-  breakdown. The breakdown reports Simulation, Ships, Depth (when enabled),
+  its cell-count product, the shiptext version, and a bottom-left performance
+  breakdown with a rolling frametime graph. The breakdown reports Simulation, Ships, Depth (when enabled),
   Fade (when enabled), Trails (when visible), Render, and Draw in descending
   time order. Draw is displayed from the preceding frame because its duration
-  is only known after terminal output has completed. A Render block below the
-  timings lists the current Shapes, Depth, Fade, Trails, and Color flag states.
+  is only known after terminal output has completed. The frametime graph appears below the timing breakdown, followed by the current Shapes, Depth, Fade, Trails, Color, and Stars states.
 
 The 1% low FPS value is calculated from frame-time samples in a rolling
 window. The destruction count covers a rolling 10-second window. Render
@@ -163,7 +162,8 @@ Normal keyboard shortcuts in `default` mode:
 
 - Q: quit.
 - P: toggle pause; Ctrl+S pauses and Ctrl+Q resumes.
-- 1–5 (number row or numpad with Num Lock enabled): independently toggle Show shapes, Show depth, Show fade, Show trails, and Show color.\n- 6 (number row or numpad with Num Lock enabled): toggle the static background stars.
+- 1–5 (number row or numpad with Num Lock enabled): independently toggle Show shapes, Show depth, Show fade, Show trails, and Show color.
+- 6 (number row or numpad with Num Lock enabled): toggle the static background stars.
 - I: cycle diagnostic overlay levels.
 - R: restart with an empty scene.
 - F: reset and prefill the scene.
@@ -425,14 +425,17 @@ It must contain a `ships` object with `left` and `right` arrays. At least one
 array must be non-empty. An optional `stars` array defines one-character star
 symbols and their relative positive weights; weights do not need to sum to a
 particular value. Each shape may be written either as a string (where
-literal `\\n` sequences represent line breaks) or as an array of strings, one
+literal `\
+` sequences represent line breaks) or as an array of strings, one
 per line. `--art` takes precedence over `visual.ships.art_path`.
 
 ```json
 {
   "ships": {
-    "left": ["<==", "<==\\n<==/"],
-    "right": ["==>", "\\\\==>\\n/==>"]
+    "left": ["<==", "<==\
+<==/"],
+    "right": ["==>", "\\\\==>\
+/==>"]
   },
   "stars": [
     {"symbol": ".", "weight": 45},
