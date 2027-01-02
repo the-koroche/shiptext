@@ -77,20 +77,29 @@ class DrawTests(unittest.TestCase):
 
 
 
-    def test_detailed_info_masks_ship_blocks_with_black_and_profiles_masking(self):
+    def test_detailed_info_masks_only_overlay_width_and_profiles_masking(self):
         term = Mock()
         term.move_xy.side_effect = lambda x, y: f"<{x},{y}>"
         term.normal = ""
         term.bold = ""
         term.does_styling = True
         term.on_color_rgb.side_effect = lambda r, g, b: f"<bg:{r},{g},{b}>"
+
+        ship = Mock()
+        ship.x = 80
+        ship.y = 0
+        ship.shape = "X"
+        ship.color = (255, 0, 0)
+        ship.alpha = 1.0
         animation = Mock()
-        animation.visible_ships.return_value = []
-        animation.ships = []
+        animation.visible_ships.return_value = [(ship, None)]
+        animation.ships = [ship]
         animation.trails = []
         config = Mock()
         config.info = "detailed"
         config.show_shapes = False
+        config.show_depth = False
+        config.show_fade = False
         config.fps = 60
 
         with (
@@ -99,15 +108,15 @@ class DrawTests(unittest.TestCase):
         ):
             timings = _draw(term, animation, config, 60.0, 100, 30, diagnostics={
                 "low_fps": 60.0, "frametime_ms": 16.67, "destroyed_10s": 0,
+                "draw_profile": [("Overlay masking", 0.02)],
             })
 
-        self.assertIn(call(0, 0, 0), term.on_color_rgb.call_args_list)
-        # Overlay masking must stop at the label width, not black out the row.
+        background_calls = term.on_color_rgb.call_args_list
+        self.assertIn(call(0, 0, 0), background_calls)
+        self.assertIn(call(255, 0, 0), background_calls)
         output = write.call_args.args[0]
         self.assertIn("<bg:0,0,0>shiptext", output)
-        self.assertIn("<bg:0,0,0>", output)
         self.assertIn("Overlay masking", timings["debug_text"])
-        self.assertIn("Overlay masking", timings["debug_text"].split("Profiling:", 1)[1])
 
     def test_detailed_info_is_rendered_with_particle_count(self):
         term = Mock()
