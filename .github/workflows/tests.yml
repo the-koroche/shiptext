@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/namespaced-configuration
+      - feature/trails
   pull_request:
     branches:
       - main
