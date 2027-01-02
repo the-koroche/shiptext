@@ -77,6 +77,31 @@ class DrawTests(unittest.TestCase):
 
 
 
+    def test_detailed_info_masks_ship_blocks_with_black_and_profiles_masking(self):
+        term = Mock()
+        term.move_xy.side_effect = lambda x, y: f"<{x},{y}>"
+        term.normal = ""
+        term.does_styling = True
+        term.on_color_rgb.side_effect = lambda r, g, b: f"<bg:{r},{g},{b}>"
+        animation = Mock()
+        animation.visible_ships.return_value = []
+        animation.ships = []
+        animation.trails = []
+        config = Mock()
+        config.info = "detailed"
+        config.show_shapes = False
+        config.fps = 60
+
+        with patch("shiptext.terminal.sys.stdout.write") as write, \\
+             patch("shiptext.terminal.sys.stdout.flush"):
+            timings = _draw(term, animation, config, 60.0, 100, 30, diagnostics={
+                "low_fps": 60.0, "frametime_ms": 16.67, "destroyed_10s": 0,
+            })
+
+        self.assertIn(call(0, 0, 0), term.on_color_rgb.call_args_list)
+        self.assertIn("Overlay masking", timings["debug_text"])
+        self.assertIn("Overlay masking", timings["debug_text"].split("Profiling:", 1)[1])
+
     def test_detailed_info_is_rendered_with_particle_count(self):
         term = Mock()
         term.move_xy.side_effect = lambda x, y: f"<{x},{y}>"
