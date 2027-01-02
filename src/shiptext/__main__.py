@@ -8,7 +8,7 @@ import tempfile
 
 from shiptext import __version__
 from shiptext.animation import load_art
-from shiptext.config import Config, load_config
+from shiptext.config import Config, infer_lifetime_bounds, load_config
 from shiptext.terminal import run
 
 
@@ -64,8 +64,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("-x", help="left edge of the rendering area; supports arithmetic expressions", display_default="0")
     add_argument("-y", help="top edge of the rendering area; supports arithmetic expressions", display_default="0")
     add_argument("-W", "--width", help="rendering area width; supports viewport variables and arithmetic expressions", display_default="width")
-    add_argument("-H", "--height", help="rendering area height; supports viewport variables and arithmetic expressions")
-    add_argument("-f", "--fps", type=int, display_default=str(defaults.fps))
+    add_argument("-H", "--height", help="rendering area height; supports viewport variables and arithmetic expressions", display_default="height")
+    add_argument("-f", "--fps", type=int, help="target frame rate (1–240)", display_default=str(defaults.fps))
     add_argument("-s", "--spawn-rate", dest="spawn_rate", type=float,
                  help="automatic ship spawn rate per second",
                  display_default=f"{defaults.spawn_rate:g}")
@@ -78,20 +78,20 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("-d", "--direction", type=_parse_direction, metavar="{left,right,0..1}",
                  help="rightward spawn probability; 0 = left, 1 = right, 0.5 = even mix",
                  display_default=str(defaults.direction))
-    add_argument("-C", "--color", help="ship color: ANSI names, #RGB/#RRGGBB, rgb(R,G,B), ansi256(N), random",
+    add_argument("-C", "--color", help="ship color: ANSI names, #RGB/#RRGGBB, rgb(R,G,B), ansi256(N), random, randombright",
                  display_default=defaults.color)
     add_argument("-bg", "--background-color", help="terminal background color", display_default=defaults.background_color)
-    add_argument("-e", "--easing", choices=("linear", "quad", "cubic", "exponential", "exp", "sine", "sin"),
+    add_argument("-e", "--easing", type=str.lower, choices=("linear", "quad", "cubic", "exponential", "exp", "sine", "sin"),
                  help="movement interpolation curve", display_default=defaults.easing)
-    add_argument("-et", "--easing-type", choices=("in", "out", "inout", "in-out"),
+    add_argument("-et", "--easing-type", type=str.lower, choices=("in", "out", "inout", "in-out"),
                  help="curve direction", display_default=defaults.easing_type)
     add_argument("-fi", "--fade-in", type=float, help="fade distance at the starting edge (0–1)",
                  display_default=f"{defaults.fade_in:g}")
     add_argument("-fo", "--fade-out", type=float, help="fade distance at the destination edge (0–1)",
                  display_default=f"{defaults.fade_out:g}")
-    add_argument("-ft", "--fade-type", choices=("default", "random", "distance", "invdistance"),
+    add_argument("-ft", "--fade-type", type=str.lower, choices=("default", "random", "distance", "invdistance"),
                  help="fade behavior", display_default=defaults.fade_type)
-    add_argument("-at", "--alpha-type", choices=("distance", "random"), help="opacity behavior",
+    add_argument("-at", "--alpha-type", type=str.lower, choices=("distance", "random"), help="opacity behavior",
                  display_default=defaults.alpha_type)
     add_argument("-am", "--alpha-min", type=float, help="minimum ship opacity", display_default=f"{defaults.alpha_min:g}")
     add_argument("-ax", "--alpha-max", type=float, help="maximum ship opacity", display_default=f"{defaults.alpha_max:g}")
@@ -125,20 +125,21 @@ def main() -> int:
     args = parser.parse_args()
     try:
         config = load_config(args.config) if args.config else Config()
-        art_path = Path(args.art).expanduser() if args.art else config.art_path
-        art = load_art(art_path) if art_path is not None else None
+        if args.art is not None:
+            config.art_path = Path(args.art).expanduser().resolve()
+        art = load_art(config.art_path) if config.art_path is not None else None
         ship_shapes = art[:2] if art is not None else None
         star_types = art[2] if art is not None else None
         if args.lifetime is not None and (args.lifetime_min is not None or args.lifetime_max is not None):
             parser.error("--lifetime cannot be combined with --lifetime-min or --lifetime-max")
         if args.lifetime is not None:
             config.lifetime_min, config.lifetime_max = args.lifetime - 2.0, args.lifetime + 2.0
-        elif args.lifetime_min is not None and args.lifetime_max is None:
-            config.lifetime_min, config.lifetime_max = args.lifetime_min, args.lifetime_min + 2.0
-        elif args.lifetime_max is not None and args.lifetime_min is None:
-            config.lifetime_min, config.lifetime_max = args.lifetime_max - 2.0, args.lifetime_max
-        elif args.lifetime_min is not None and args.lifetime_max is not None:
-            config.lifetime_min, config.lifetime_max = args.lifetime_min, args.lifetime_max
+        else:
+            bounds = {name: getattr(args, name) for name in ("lifetime_min", "lifetime_max")
+                      if getattr(args, name) is not None}
+            infer_lifetime_bounds(bounds)
+            for name, value in bounds.items():
+                setattr(config, name, value)
 
         mapping = {
             "fps": "fps", "spawn_rate": "spawn_rate", "direction": "direction",
@@ -160,8 +161,6 @@ def main() -> int:
                 setattr(config, config_name, value == "on" if config_name.startswith("show_") else value)
         if args.stars is not None:
             config.stars = args.stars == "on"
-        if args.trail is not None:
-            config.trail = args.trail
         if args.info is not None:
             config.info = args.info
         if args.interactive is not None:

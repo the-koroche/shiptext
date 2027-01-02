@@ -8,7 +8,7 @@ import random
 from pathlib import Path
 
 from shiptext.colors import parse_color
-from shiptext.config import Config
+from shiptext.config import Config, finite_number
 
 
 SHIPS_RIGHT = (
@@ -62,7 +62,7 @@ def load_art(path: str | Path) -> tuple[tuple[str, ...], tuple[str, ...], tuple[
             else:
                 raise ValueError(f'"ships.{direction}[{index}]" must be a string or an array of strings')
             if (not shape or len(shape) > MAX_SHAPE_LENGTH
-                    or any(ord(char) < 32 and char != "\n" for char in shape)):
+                    or any(not char.isprintable() and char != "\n" for char in shape)):
                 raise ValueError(f'"ships.{direction}[{index}]" must contain 1 to {MAX_SHAPE_LENGTH} printable characters (newlines allowed)')
             if any(len(line) > MAX_SHAPE_LENGTH for line in shape.split("\n")):
                 raise ValueError(f'"ships.{direction}[{index}]" has a line longer than {MAX_SHAPE_LENGTH} characters')
@@ -124,14 +124,7 @@ def ease(progress: float, kind: str, easing_type: str) -> float:
 
 
 def _number(value, name: str, minimum=None, maximum=None) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    try:
-        result = float(value)
-    except (OverflowError, ValueError):
-        raise ValueError(f"{name} must be a finite number") from None
-    if not math.isfinite(result):
-        raise ValueError(f"{name} must be a finite number")
+    result = finite_number(value, name)
     if minimum is not None and result < minimum:
         raise ValueError(f"{name} must be at least {minimum}")
     if maximum is not None and result > maximum:
@@ -334,30 +327,32 @@ class Animation:
         if unknown:
             raise ValueError(f"unknown ship field(s): {', '.join(sorted(unknown))}")
         direction = values.get("direction", "right")
-        if direction not in {"left", "right"}:
+        if not isinstance(direction, str) or direction not in {"left", "right"}:
             raise ValueError("ship direction must be left or right")
         go_right = direction == "right"
         shape = values.get("shape")
-        if shape is None:
+        if "shape" not in values:
             available = self.ships_right if go_right else self.ships_left
             if not available:
                 raise ValueError(f"no custom ship shapes configured for direction: {direction}")
             shape = random.choice(available)
         if (not isinstance(shape, str) or not shape or len(shape) > MAX_SHAPE_LENGTH
-                or any(ord(char) < 32 and char != "\n" for char in shape)):
+                or any(not char.isprintable() and char != "\n" for char in shape)):
             raise ValueError(f"shape must contain 1 to {MAX_SHAPE_LENGTH} printable characters (newlines allowed)")
         shape_width, _ = shape_dimensions(shape)
         x = _number(values.get("x", -shape_width if go_right else width), "x", -MAX_COORDINATE, MAX_COORDINATE)
         y = _row(values.get("y", max(0, height // 2)), "y")
         default_lifetime = random.uniform(self.config.lifetime_min, self.config.lifetime_max)
-        lifetime = _number(values.get("lifetime", default_lifetime), "lifetime", 0.01, 86400.0)
+        lifetime = _number(values.get("lifetime", default_lifetime), "lifetime", maximum=86400.0)
+        if lifetime <= 0:
+            raise ValueError("lifetime must be greater than zero")
         alpha = _number(values.get("alpha", 1.0), "alpha", 0.0, 1.0)
         easing_name = values.get("easing", self.config.easing)
         easing_type = values.get("easing_type", self.config.easing_type)
         if not isinstance(easing_name, str) or not isinstance(easing_type, str):
             raise ValueError("easing and easing_type must be strings")
         easing_name = {"exp": "exponential", "sin": "sine"}.get(easing_name.lower(), easing_name.lower())
-        easing_type = easing_type.lower().replace("-", "")
+        easing_type = easing_type.lower().replace("in-out", "inout")
         if easing_name not in {"linear", "quad", "cubic", "exponential", "sine"}:
             raise ValueError("unsupported easing")
         if easing_type not in {"in", "out", "inout"}:
@@ -465,6 +460,8 @@ class Animation:
         ship = self.find_ship(ship_id)
         if not isinstance(changes, dict) or not changes:
             raise ValueError("changes must be a non-empty object")
+        if {"id", "age"}.intersection(changes):
+            raise ValueError("id and age cannot be changed")
         values = ship.as_dict()
         values.update(changes)
         values.pop("id", None)

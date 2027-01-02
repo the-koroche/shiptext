@@ -5,7 +5,7 @@ import time
 import unittest
 from pathlib import Path
 
-from shiptext.control import ControlServer
+from shiptext.control import ControlServer, MAX_MESSAGE_BYTES, ProtocolError
 
 
 class ControlServerTests(unittest.TestCase):
@@ -53,7 +53,9 @@ class ControlServerTests(unittest.TestCase):
                     client.connect(path)
                     client.sendall(b'{bad}\n')
                     for _ in range(100):
-                        server.poll()
+                        for event in server.poll():
+                            self.assertIsInstance(event, ProtocolError)
+                            server.send_error(None, event.code, event.message)
                         client.settimeout(0.01)
                         try:
                             response = client.recv(4096)
@@ -73,6 +75,65 @@ class ControlServerTests(unittest.TestCase):
             with ControlServer(path):
                 self.assertTrue(Path(path).exists())
             self.assertFalse(Path(path).exists())
+
+
+class ProtocolParserTests(unittest.TestCase):
+    def test_fragmentation_order_and_recovery(self):
+        server = ControlServer()
+        self.assertEqual(server._feed(b'{"command":'), [])
+        events = server._feed(b'"status"}\n{bad}\n{"command":"pause"}\r\n')
+        self.assertEqual(events[0], {"command": "status"})
+        self.assertEqual(events[1].code, "INVALID_JSON")
+        self.assertEqual(events[2], {"command": "pause"})
+
+    def test_oversized_line_discards_remaining_bytes_until_newline(self):
+        server = ControlServer()
+        self.assertEqual(server._feed(b" " * MAX_MESSAGE_BYTES), [])
+        events = server._feed(b' {"command":"stop"}')
+        self.assertEqual([event.code for event in events], ["MESSAGE_TOO_LARGE"])
+        self.assertEqual(server._feed(b'{"command":"stop"}\n{"command":"status"}\n'),
+                         [{"command": "status"}])
+
+    def test_exact_limit_is_accepted(self):
+        server = ControlServer()
+        payload = b'{"command":"status"}'
+        self.assertEqual(server._feed(payload + b" " * (MAX_MESSAGE_BYTES - len(payload)) + b"\n"),
+                         [{"command": "status"}])
+
+    def test_invalid_json_numbers_and_utf8(self):
+        server = ControlServer()
+        for line in (b'{"v":NaN}', b'{"v":1e999}', b'{"v":"\xff"}',
+                     b'[]'):
+            with self.subTest(line=line[:40]):
+                self.assertEqual(server._feed(line + b"\n")[0].code, "INVALID_JSON")
+        self.assertEqual(server._feed(b'{"command":"help"}\n'), [{"command": "help"}])
+
+    def test_json_decoder_recursion_error_is_reported(self):
+        from unittest.mock import patch
+        server = ControlServer()
+        with patch("shiptext.control.json.loads", side_effect=RecursionError):
+            self.assertEqual(server._feed(b'{"v":[]}\n')[0].code, "INVALID_JSON")
+        self.assertEqual(server._feed(b'{"command":"help"}\n'), [{"command": "help"}])
+
+    def test_half_closed_client_keeps_responses(self):
+        from unittest.mock import Mock
+        server = ControlServer()
+        server.server = Mock()
+        server.client = Mock()
+        server.client.recv.return_value = b'{"command":"status"}\n'
+        wire = bytearray()
+        def send(data):
+            wire.extend(data)
+            return len(data)
+        server.client.send.side_effect = send
+        self.assertEqual(server.poll(), [{"command": "status"}])
+        server.client.recv.return_value = b""
+        self.assertEqual(server.poll(), [])
+        server.send_response(1, "ok", {"value": "·"})
+        self.assertEqual(server.outgoing, b"")
+        self.assertEqual(json.loads(wire), {"request_id": 1, "status": "ok", "data": {"value": "·"}})
+        self.assertEqual(server.poll(), [])
+        self.assertIsNone(server.client)
 
 
 if __name__ == "__main__":

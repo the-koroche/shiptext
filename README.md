@@ -10,12 +10,12 @@
 
 **Animated ASCII ships for your terminal.**
 
-shiptext fills your terminal with small ships that drift across the screen. Tune their speed, lifetime, direction, colors, opacity, and fading—or combine five independent render flags while the animation is running.
+shiptext fills your terminal with small ships that drift across the screen. Tune their speed, lifetime, direction, colors, opacity, and fading—or combine six independent render flags while the animation is running.
 
 - Adjustable spawn rate, lifetime range, direction, and movement easing.
 - ANSI, RGB, hexadecimal, and randomized colors.
 - Distance-based or random opacity and configurable edge fading.
-- Five independent render flags, switchable at runtime.
+- Six independent render flags, switchable at runtime.
 - Custom ship shapes and weighted star symbols loaded from JSON.
 - Optional static background stars with configurable density and color.
 - Ship-shaped trail particles with independent brightness and fade controls.
@@ -24,9 +24,10 @@ shiptext fills your terminal with small ships that drift across the screen. Tune
 ## Requirements
 
 - Python 3.11 or newer
-- [Blessed](https://pypi.org/project/blessed/)
+- [Blessed](https://pypi.org/project/blessed/) 1.26.0 or newer
+- [NumPy](https://pypi.org/project/numpy/) 2.0.0 or newer
 
-Blessed provides terminal colors, cursor positioning, and keyboard input. shiptext works with Linux, macOS, and Windows terminals. The JSON control socket uses Unix-domain sockets and is available on platforms that support `AF_UNIX`.
+Blessed provides terminal colors, cursor positioning, and keyboard input; NumPy accelerates rendering. Both are installed automatically. shiptext works with Linux, macOS, and Windows terminals. The JSON control socket uses Unix-domain sockets and is available on platforms that support `AF_UNIX`.
 
 ## Installation
 
@@ -49,7 +50,7 @@ git clone --depth 1 https://github.com/the-koroche/shiptext.git
 cd shiptext
 
 py -3 -m venv .venv
-.venv\\Scripts\\Activate.ps1
+.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e .
 ```
@@ -94,7 +95,7 @@ A more elaborate preset combining a high spawn rate, varied lifetimes, depth-bas
 shiptext --spawn-rate 200 --lifetime-min 1.5 --lifetime-max 30 --alpha-type distance --alpha-min 0 --alpha-max 1 --color brightred --fade-in 0.5 --fade-out 0 --fade-type invdistance --easing linear --easing-type in --fps 90 --direction left
 ```
 
-Here, ships spawn at a rate of 200 per second and move left. Their lifetimes vary from 1.5 to 30 seconds; opacity is mapped across that lifetime range. The inverse-distance fade gives longer-lived, farther ships more fading, while the shorter-lived ships retain more of their fade effect. The fade-in distance is half the viewport width, and fade-out is disabled.
+Here, ships spawn at a rate of 200 per second and move left. Their lifetimes vary from 1.5 to 30 seconds; opacity is mapped across that lifetime range. The inverse-distance fade gives longer-lived, farther ships more fading, while the shorter-lived ships have less edge fading. The fade-in distance is half the viewport width, and fade-out is disabled.
 
 **Heads-up:** 200 ships per second is intentionally dense and can put significant load on the terminal and CPU. Reduce `--spawn-rate` if rendering becomes sluggish.
 
@@ -112,7 +113,8 @@ Controls are available in the default interaction mode.
 | `Ctrl+S` / `Ctrl+Q` | Pause / resume |
 | `I` | Cycle the info overlay: off, simple, detailed |
 | `R` | Restart with an empty scene |
-| `F` | Fill the viewport with ships immediately |
+| `F` | Reset and fill the viewport with ships immediately |
+| `C` | Write the current detailed diagnostics report to standard error (detailed info only) |
 
 ### Render flags
 
@@ -161,6 +163,11 @@ alpha_type = "distance"
 alpha_min = 0.2
 alpha_max = 1.0
 
+[visual.trails]
+mode = "trail"
+alpha = 0.8
+attenuation = 4.0
+
 [visual.stars]
 enabled = true
 color = "#ffeeee"
@@ -186,13 +193,20 @@ Load it with:
 shiptext --config config.toml
 ```
 
-You can still pass CLI options alongside a config file; explicitly supplied command-line values override the corresponding TOML values.
+You can still pass CLI options alongside a valid config file; explicitly supplied command-line values override the corresponding TOML values. Supplying just one lifetime bound derives the other (see the reference).
 
-The [configuration reference](CONFIGURATION.md) documents all CLI options, TOML settings, render modes, viewport expressions, resize behavior, and the JSON control socket.
+Try the included presets:
+
+```bash
+shiptext --config examples/showcase.toml
+shiptext --config examples/redshift.toml
+```
+
+The [configuration reference](CONFIGURATION.md) documents all CLI options, TOML settings, render flags, viewport expressions, resize behavior, and the JSON control socket.
 
 ## Colors and direction
 
-The `--color` and `--background-color` options accept ANSI color names (including bright variants), `#RGB` and `#RRGGBB` hex values, `rgb(R,G,B)`, and indexed colors such as `ansi256(123)`. Use `random` or `randombright` for randomized ship colors. The background also accepts `default` to keep the terminal's own background.
+The `--color` and `--background-color` options accept ANSI color names (including bright variants), `#RGB` and `#RRGGBB` hex values, `rgb(R,G,B)`, and indexed colors such as `ansi256(123)`. Use `random` or `randombright` for randomized ship and background colors. A random background is chosen when its setting changes. The background also accepts `default` to keep the terminal's own background.
 
 The `--direction` option controls the probability that a newly spawned ship moves right:
 
@@ -208,10 +222,8 @@ You can provide your own ship shapes in an art JSON file:
 ```json
 {
   "ships": {
-    "left": ["<==", "<==\
-<==/"],
-    "right": ["==>", "\\\\==>\
-/==>"]
+    "left": ["<==", "<==\\\n<==/"],
+    "right": ["==>", "\\==>\n/==>"]
   },
   "stars": [
     {"symbol": ".", "weight": 45},
@@ -230,6 +242,16 @@ shiptext --art art.json
 Each direction has its own list of shapes. A shape can contain multiple lines; shiptext moves it as one object. At least one of the two arrays must contain a shape. The optional `stars` array defines the available static star symbols and their relative weights. If omitted, the built-in symbols are used. If no file is supplied, the built-in ship shapes and star symbols are used.
 
 Enable stars with `--stars on`; hide or reveal the same field with `--show-stars off/on` or key `6`; set their color and density with `--stars-color` and `--stars-density`. Density is the fraction of viewport cells occupied by stars: `0.01` means 1% (about 72 stars in a 160 × 45 viewport). Stars are static and retain their positions when the terminal is resized; newly exposed space is populated at the configured star density. Pressing `R` preserves the star field by default. Set `regenerate_on_reset = true` in `[visual.stars]` to generate a new field on restart.
+
+## Remote control
+
+Start shiptext with `--socket /tmp/shiptext.sock` on a Unix-like platform to enable the JSON control interface. For example, from a second terminal:
+
+```bash
+printf '%s\n' '{"command":"status","request_id":1}' | socat - UNIX-CONNECT:/tmp/shiptext.sock
+```
+
+The example requires `socat`. See [JSON control socket](CONFIGURATION.md#json-control-socket) for the protocol, accepted settings, and commands.
 
 ## Terminal resizing
 

@@ -20,7 +20,7 @@ from blessed import Terminal
 from shiptext import __version__
 from shiptext.animation import Animation, cell_edge_alpha, edge_fade_distances, parse_color
 from shiptext.config import Config, NAMESPACES
-from shiptext.control import ControlServer
+from shiptext.control import ControlServer, ProtocolError
 from shiptext.expressions import evaluate_expression
 
 
@@ -90,15 +90,19 @@ def _clip_viewport(viewport: tuple[int, int, int, int], terminal_width: int,
 
 def _public_settings(config: Config) -> dict:
     return {
-        f"{namespace}.{name}": getattr(config, field)
+        f"{namespace}.{name}": (str(config.art_path) if config.art_path is not None else None)
+        if field == "art_path" else getattr(config, field)
         for namespace, values in NAMESPACES.items()
         for name, field in values.items()
     }
 
 
-def _dispatch(request: dict, config: Config, control: ControlServer,
+def _dispatch(request: dict | ProtocolError, config: Config, control: ControlServer,
               animation: Animation, state: dict, width: int, height: int,
               terminal_width: int | None = None, terminal_height: int | None = None) -> bool:
+    if isinstance(request, ProtocolError):
+        control.send_error(None, request.code, request.message)
+        return False
     request_id = request.get("request_id")
     if request_id is not None and (isinstance(request_id, bool) or not isinstance(request_id, (str, int))):
         control.send_error(None, "INVALID_REQUEST_ID", "request_id must be a string, integer, or null")
@@ -130,23 +134,32 @@ def _dispatch(request: dict, config: Config, control: ControlServer,
                               terminal_height if terminal_height is not None else height)
             config.__dict__.update(candidate.__dict__)
             animation.config = config
-            control.send_response(request_id, "ok", {"settings": settings})
+            applied = _public_settings(config)
+            keys = set(settings)
+            if keys.intersection({"simulation.lifetime_min", "simulation.lifetime_max"}):
+                keys.update({"simulation.lifetime_min", "simulation.lifetime_max"})
+            control.send_response(request_id, "ok", {"settings": {key: applied[key] for key in sorted(keys)}})
+            state["redraw"] = True
         elif command == "spawn":
             ship = animation.spawn(request.get("ship", {}), width, height)
             control.send_response(request_id, "ok", {"ship": ship.as_dict()})
+            state["redraw"] = True
         elif command == "spawn_many":
             ships = animation.spawn_many(request.get("ships"), width, height)
             control.send_response(request_id, "ok", {"ships": [ship.as_dict() for ship in ships]})
+            state["redraw"] = True
         elif command == "remove":
             ship_id = request.get("id")
             if not isinstance(ship_id, str):
                 raise ValueError("id must be a string")
             animation.remove_ship(ship_id)
             control.send_response(request_id, "ok", {"removed": ship_id})
+            state["redraw"] = True
         elif command == "clear":
             count = len(animation.ships)
             animation.ships.clear()
             control.send_response(request_id, "ok", {"removed": count})
+            state["redraw"] = True
         elif command == "get_ship":
             ship_id = request.get("id")
             if not isinstance(ship_id, str):
@@ -158,6 +171,7 @@ def _dispatch(request: dict, config: Config, control: ControlServer,
                 raise ValueError("id must be a string")
             ship = animation.update_ship(ship_id, request.get("changes"), width, height)
             control.send_response(request_id, "ok", {"ship": ship.as_dict()})
+            state["redraw"] = True
         elif command == "help":
             control.send_response(request_id, "ok", {"commands": [
                 "status", "pause", "resume", "stop", "set", "spawn", "spawn_many",
@@ -885,6 +899,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     animation = Animation(config, *(ship_shapes or (None, None)), star_types=star_types)
                     if not config.stars_regenerate_on_reset:
                         animation.inherit_stars(previous_animation)
+                    redraw_requested = True
                 elif _is_fill_key(key):
                     previous_animation = animation
                     animation = Animation(config, *(ship_shapes or (None, None)), star_types=star_types)
@@ -906,6 +921,15 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                 _dispatch(request, config, control, animation, state, width, height, terminal_width, terminal_height)
                 if state["stop"]:
                     break
+                if state.pop("redraw", False):
+                    redraw_requested = True
+                    # A following request in the same batch uses the updated viewport.
+                    if isinstance(request, dict) and request.get("command") == "set":
+                        origin_x, origin_y, width, height = _resolve_viewport(
+                            config, terminal_width, terminal_height)
+            if state["stop"]:
+                control.finish()
+                break
             if config.background_color != background_name:
                 background_name = config.background_color
                 if background_name == "default":

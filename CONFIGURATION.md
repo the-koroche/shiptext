@@ -17,7 +17,7 @@ namespace.
 Rules:
 
 - TOML table names and socket prefixes are identical.
-- Replace underscores with hyphens when deriving a CLI long option.
+- CLI long options use kebab-case; the tables list the exact option names (including prefixes such as `--stars-color` and `--trail-alpha`).
 - Short CLI aliases are optional conveniences; they are not canonical names.
 - Do not introduce socket-only aliases or camelCase spellings.
 - A setting must not be duplicated across namespaces.
@@ -34,11 +34,20 @@ The top-level namespaces are `simulation`, `visual`, `render`, and
 | `visual.fade` | Edge fading |
 | `visual.alpha` | Ship and inherited trail opacity, including distance-based and random opacity |
 | `visual.stars` | Static background stars |
+| `visual.trails` | Trail generation, brightness, and attenuation |
 | `visual.background` | Terminal background color |
 | `render` | Render viewport, frame rate, and independent visual flags |
 | `runtime` | Diagnostics, socket control, and application interaction mode |
 
 ## Configuration reference
+
+Use the canonical long options from the tables. Short aliases are listed by
+`shiptext --help`: `-c` (config), `-W` (width), `-H` (height), `-f` (fps),
+`-s` (spawn rate), `-l` (lifetime), `-lm` / `-lx` (lifetime bounds),
+`-d` (direction), `-C` (ship color), `-bg` (background), `-e` / `-et`
+(easing), `-fi` / `-fo` / `-ft` (fade), `-at` / `-am` / `-ax` (alpha),
+`-S` (socket), and `-i` (info). Numeric settings must be finite; booleans in TOML and socket
+JSON are actual booleans, while CLI switches use `on` and `off`.
 
 Each table below is the reference for its namespace, including the default values. A dash in the CLI column means that the setting has no direct CLI option; its configuration method is explained in the description.
 
@@ -49,7 +58,7 @@ Each table below is the reference for its namespace, including the default value
 | `spawn_rate` | `--spawn-rate` | `10.0` | Automatic ship spawn rate per second. Zero disables automatic spawning. |
 | `lifetime_min` | `--lifetime-min` | `2.0` | Minimum ship lifetime in seconds. |
 | `lifetime_max` | `--lifetime-max` | `5.0` | Maximum ship lifetime in seconds. |
-| `direction` | `--direction` | `1.0` | Probability that a spawned ship travels right: 0 means all left, 1 means all right, and 0.5 means an even mix. |
+| `direction` | `--direction` | `1.0` | Probability that a spawned ship travels right: 0 means all left, 1 means all right, and 0.5 means an even mix. Accepts `left` and `right` as aliases for 0 and 1. |
 | `easing` | `--easing` | `cubic` | Movement curve: `linear`, `quad`, `cubic`, `exponential` (or `exp`), or `sine` (or `sin`). |
 | `easing_type` | `--easing-type` | `inout` | Curve direction: `in`, `out`, or `inout` (also `in-out`). |
 | `continue_after_resize` | — | `false` | Continue existing right-moving ships to the new edge at their current speed and scale all existing ships' depth proportionally when the viewport width increases (automatically generated distance alpha follows the new depth). TOML-only and read at startup. When disabled, existing ships keep their target coordinates and depth values after a viewport width increase. |
@@ -57,14 +66,18 @@ Each table below is the reference for its namespace, including the default value
 Lifetime values must be positive and cannot exceed 86400 seconds. If the
 minimum exceeds the maximum, it is clamped to the maximum. The CLI convenience
 option `--lifetime VALUE` sets a range from VALUE−2 through VALUE+2 seconds
-and is mutually exclusive with explicit lifetime bounds.
+and is mutually exclusive with explicit lifetime bounds. In CLI, TOML, or one
+socket `set` request, supplying only the minimum derives maximum = minimum + 2;
+supplying only the maximum derives minimum = maximum − 2. Both resulting bounds
+must be valid. This shorthand also applies when loading a TOML file and
+overriding it with only one CLI lifetime bound.
 
 ### `[visual.ships]`
 
 | Name | CLI name | Default | Description |
 | --- | --- | --- | --- |
 | `color` | `--color` | `white` | Default ship color. |
-| `art_path` | — | built-in art | Optional JSON file containing custom ship shapes and star symbols. Relative paths are resolved from the TOML file directory. Startup-only; `--art` overrides it. |
+| `art_path` | `--art` | built-in art | Optional JSON file containing custom ship shapes and star symbols. Relative paths are resolved from the TOML file directory. Startup-only; `--art` overrides it. |
 
 ### `[visual.fade]`
 
@@ -74,6 +87,11 @@ and is mutually exclusive with explicit lifetime bounds.
 | `fade_out` | `--fade-out` | `0.15` | Fade distance at the destination edge, as a fraction of viewport width; range 0–1. |
 | `fade_type` | `--fade-type` | `default` | Fade behavior: `default`, `random`, `distance`, or `invdistance`. |
 
+Fade modes scale the configured fade distances: `default` uses them unchanged,
+`random` independently samples a factor from 0 to 1 for each edge,
+`distance` gives shorter-lived ships more fading and `invdistance` gives
+longer-lived ships more fading. Equal lifetime bounds use the full fade distance.
+
 ### `[visual.alpha]`
 
 | Name | CLI name | Default | Description |
@@ -82,7 +100,7 @@ and is mutually exclusive with explicit lifetime bounds.
 | `alpha_max` | `--alpha-max` | `1.0` | Maximum individual ship opacity, inherited by its trail; range 0–1. |
 | `alpha_type` | `--alpha-type` | `distance` | Opacity behavior: map the normalized lifetime/depth to the configured range (`distance`, nearest = maximum, farthest = minimum), or sample uniformly from the range (`random`). Equal lifetimes use the maximum in distance mode. |
 
-The individual alpha is assigned when a ship is created, and each emitted trail particle
+The minimum alpha may not exceed the maximum. The individual alpha is assigned when a ship is created, and each emitted trail particle
 captures it. Random alpha does not vary from frame to frame. Explicit ship alpha overrides
 the configured range. Changes to the alpha range or mode affect newly created ships.
 
@@ -112,8 +130,8 @@ the configured range. Changes to the alpha range or mode affect newly created sh
 Color-valued settings accept ANSI names (including bright variants), `#RGB`,
 `#RRGGBB`, `rgb(R,G,B)`, `ansi256(N)`, or `color256(N)`. N ranges from
 0 to 255; RGB channels range from 0 to 255. `random` and `randombright`
-are supported where applicable. The background setting also accepts
-`default`.
+are supported for ships (per ship), stars (per render), and background (when the setting changes). The background setting also accepts
+`default`. Global color settings use strings; individual socket ship objects may additionally use RGB arrays.
 
 ### `[render]`
 
@@ -137,14 +155,14 @@ Viewport values may be numeric or expressions. Expressions support `+`,
 `rwidth`, `rheight`, `x`, `y`, `width`, and `height`. Expressions are
 re-evaluated after terminal resizes. The origin is resolved first; viewport
 dimensions are then evaluated relative to the remaining terminal area.
-Coordinates cannot be negative and resolved dimensions must be positive.
+Coordinates cannot be negative and resolved dimensions must be positive. Width and height are clipped to the remaining terminal area.
 
 ### `[runtime]`
 
 | Name | CLI name | Default | Description |
 | --- | --- | --- | --- |
 | `socket` | `--socket` | `disabled` | Enable the Unix-domain JSON control socket at the specified path. |
-| `info` | `--info` | `off` | Diagnostic overlay level: `off`, `simple`, or `detailed`. |
+| `info` | `--info` | `off` | Diagnostic overlay level: `off`, `simple`, or `detailed`; omitting the CLI value means `simple`. |
 | `interactive` | `--interactive` | `default` | Application interaction mode: `default`, `screensaver`, or `block`. |
 
 Info levels:
@@ -154,21 +172,22 @@ Info levels:
 - `detailed`: all simple information plus 1% low FPS, the count of ships
   destroyed in the last 10 seconds, render resolution in terminal cells and
   its cell-count product, the shiptext version, and a bottom-left performance
-  breakdown with a rolling frametime graph. The breakdown reports Simulation, Render, and Draw. Render includes UI composition with a nested Masking overlay measurement; Stars and Trails are only listed when their effects and render flags are enabled. The on-screen tree uses the preceding frame's UI measurement (included in Render) and Draw measurement because the current frame cannot display its own completed timings. The copied report contains the current Render, UI, and Masking overlay measurements. The frametime graph appears below the timing breakdown, followed by the current Shapes, Alpha, Fade, Trails, Color, and Stars states. Each frame contributes exactly one column, with no grouping or smoothing; unchanged history reuses the cached graph. Vertical half-blocks (▀ and ▄) provide twelve sub-rows across the six-row plot. The graph uses integer millisecond labels and scales dynamically to the visible history. Its color reflects performance relative to the configured target FPS: green at or above 100%, a smooth green-to-yellow transition from 100% to 75%, yellow-to-red from 75% to 40%, and red below 40%. The Shapes, Alpha, Fade, Trails, Color, and Stars indicators appear on one line above the graph: enabled indicators use bold white text on green, while disabled indicators use italic gray text on black.
+  breakdown with a rolling frametime graph. The breakdown reports Simulation, Render, and Draw. Render includes UI composition with a nested Masking overlay measurement; Stars and Trails are only listed when their effects and render flags are enabled. The on-screen tree uses the preceding frame's UI measurement (included in Render) and Draw measurement because the current frame cannot display its own completed timings. The copied report contains the current Render, UI, and Masking overlay measurements. The frametime graph appears below the timing breakdown and the current Shapes, Alpha, Fade, Trails, Color, and Stars states. Each frame contributes exactly one column, with no grouping or smoothing; unchanged history reuses the cached graph. Vertical half-blocks (▀ and ▄) provide twelve sub-rows across the six-row plot. The graph uses integer millisecond labels and scales dynamically to the visible history. Its color reflects performance relative to the configured target FPS: green at or above 100%, a smooth green-to-yellow transition from 100% to 75%, yellow-to-red from 75% to 40%, and red below 40%. The Shapes, Alpha, Fade, Trails, Color, and Stars indicators appear on one line above the graph: enabled indicators use bold white text on green, while disabled indicators use italic gray text on black.
 
 The top info panel (simple or detailed) uses the effective scene background and automatically chooses black or white text for maximum contrast; the lower profiler and graph retain a black background within their overlay footprint.
 
-The 1% low FPS value is calculated from frame-time samples in a rolling
-window. The destruction count covers a rolling 10-second window. Render
+The 1% low FPS value is the reciprocal of the 99th-percentile frame time in a rolling
+window of up to 600 frames. The destruction count covers a rolling 10-second window. Render
 resolution is shown as dimensions and total cells, for example
-`120 × 40 (4800 cells)`.
+`120x40 (4800)`.
 
 Interaction modes:
 
 - `default`: normal keyboard interaction.
 - `screensaver`: exit when keyboard input is received.
 - `block`: disable keyboard controls; use the control socket instead. If no
-  socket path is supplied, select a default per-user socket path.
+  socket path is supplied, use `$XDG_RUNTIME_DIR/shiptext.sock` if available,
+  otherwise `shiptext-<uid>.sock` in the system temporary directory (UID 0 if unavailable).
 
 Normal keyboard shortcuts in `default` mode:
 
@@ -179,6 +198,7 @@ Normal keyboard shortcuts in `default` mode:
 - I: cycle diagnostic overlay levels.
 - R: restart with an empty scene.
 - F: reset and prefill the scene.
+- C: write the detailed diagnostics report to standard error (only in detailed info).
 
 ### Startup-only options
 
@@ -188,7 +208,7 @@ belonging to one of the four persistent configuration namespaces.
 | Option | Value | Default | Description |
 | --- | --- | --- | --- |
 | `-c, --config` | PATH | — | Load startup settings from TOML. |
-| `--art` | PATH | built-in shapes | Load custom left/right ship shapes from JSON. |
+| `--art` | PATH | built-in art | Load custom left/right ship shapes and optional stars from JSON. |
 | `--prefill` | — | `false` | Fill the viewport with ships immediately at startup. |
 | `--ignore-runtime-exceptions` | optional `on\|off` | `false` | Continue after recoverable runtime rendering errors; omitting the value means on. |
 | `--help` | — | — | Show CLI help. |
@@ -225,7 +245,7 @@ continue_after_resize = false
 
 [visual.ships]
 color = "white"
-art_path = "./art.json"
+# art_path = "./art.json"  # Optional; the JSON file must exist.
 
 [visual.fade]
 fade_in = 0.15
@@ -283,8 +303,8 @@ Load it with:
 shiptext --config config.toml
 ```
 
-CLI options override matching TOML values. Unspecified values retain defaults.
-Unknown keys and invalid values should be reported as configuration errors.
+CLI options override matching values from a valid TOML file. Unspecified values retain defaults, except for the lifetime-bound shorthand.
+Unknown keys and invalid values are reported as configuration errors.
 The socket path is restart-only. Configuration files use the four namespaces documented in this reference:
 `[simulation]`, the `[visual.*]` subsections, `[render]`, and `[runtime]`.
 
@@ -299,9 +319,10 @@ AF_UNIX.
 - Each response is one JSON object followed by a newline.
 - Multiple requests may be sent over one connection.
 - One client is served at a time; another may connect after it disconnects.
-- Maximum message size is 65536 bytes.
+- Maximum request line size is 65536 bytes, excluding the LF delimiter (a CR in CRLF counts toward the limit). Blank lines are ignored. Oversized lines are discarded through the next newline; subsequent lines remain valid.
+- JSON numbers must be finite. Responses follow request order, including parsing errors.
 - The socket path is configured at startup and cannot be changed at runtime.
-- The socket file is created with owner-only permissions (0600).
+- The socket file is created with owner-only permissions (0600); an active socket or non-socket file is not replaced.
 
 ### Request and response envelope
 
@@ -314,7 +335,7 @@ A request may include a caller-chosen `request_id` (string or integer):
 Successful response:
 
 ```json
-{"request_id":"r1","status":"ok","data":{"paused":false,"ships":0}}
+{"request_id":"r1","status":"ok","data":{"paused":false,"ships":0,"settings":{},"socket":"/tmp/shiptext.sock"}}
 ```
 
 Error response:
@@ -323,7 +344,7 @@ Error response:
 {"request_id":"r1","status":"error","error":{"code":"INVALID_ARGUMENT","message":"..."}}
 ```
 
-If omitted, `request_id` is returned as null. Error codes include
+The status example abbreviates the settings object; the real response contains every fully qualified setting, including startup-only settings. The art path is returned as an absolute string or null. If omitted (or explicitly null), `request_id` is returned as null; boolean IDs are not accepted. Error codes include
 `INVALID_REQUEST_ID`, `INVALID_REQUEST`, `INVALID_JSON`,
 `MESSAGE_TOO_LARGE`, `UNKNOWN_COMMAND`, `NOT_FOUND`,
 `INVALID_ARGUMENT`, and `INTERNAL_ERROR`.
@@ -335,14 +356,14 @@ If omitted, `request_id` is returned as null. Error codes include
 | `status` | — | Return pause state, active ship count, current settings, and socket path. |
 | `pause` | — | Pause simulation updates. |
 | `resume` | — | Resume simulation updates. |
-| `stop` | — | Stop shiptext cleanly. |
+| `stop` | — | Stop shiptext cleanly; requests following `stop` on the same connection are not processed. |
 | `set` | settings object | Validate and atomically apply global settings. |
 | `spawn` | optional ship object | Create one ship. |
 | `spawn_many` | ships array | Create a batch atomically; maximum 256 ships. |
 | `get_ship` | id string | Return one ship by ID. |
 | `update_ship` | id string, changes object | Update a ship's properties. |
 | `remove` | id string | Remove one ship. |
-| `clear` | — | Remove all active ships. |
+| `clear` | — | Remove all active ships (emitted trail particles continue fading). |
 | `help` | — | Return supported command names. |
 
 ### Changing global settings
@@ -371,31 +392,40 @@ Socket setting names are fully qualified TOML paths:
 
 All settings in one `set` request are validated together. If any value is
 invalid, none are applied. Runtime changes affect global configuration; they
-do not retroactively change movement or appearance properties already stored
-on existing ships. Restart-only settings, including the socket path, cannot
-be changed at runtime.
+do not retroactively change movement, color, individual alpha, or other
+properties already stored on existing ships or particles. Global render flags,
+edge fade distances, background, star settings, and diagnostic settings apply
+to the scene immediately, including while paused. Settings that change the individual alpha mode or range,
+fade mode, or movement apply to newly created ships; trail multiplier and
+attenuation apply to newly emitted particles. Star generation/density changes
+rebuild the star field; a visibility change does not.
 
-Unknown or unqualified setting names should be rejected with a clear
-`INVALID_ARGUMENT` response. The accepted keys and validation must match the
-TOML and CLI interfaces.
+The response returns the effective normalized values of the changed settings
+(including both lifetime bounds if either was supplied). Startup-only
+settings cannot be changed through `set`:
+`runtime.socket`, `runtime.interactive`, `visual.ships.art_path`,
+`simulation.continue_after_resize`, and `visual.stars.regenerate_on_reset`.
+
+Unknown or unqualified setting names are rejected with a clear
+`INVALID_ARGUMENT` response. The runtime-settable keys use the same validation as the TOML and CLI interfaces.
 
 ### Ship objects
 
-A `spawn` request contains a ship object. `spawn_many` contains an array of
+A `spawn` request accepts an optional ship object; omitting it uses the defaults below. `spawn_many` contains an array of
 ship objects.
 
 | Field | Type | Default / behavior |
 | --- | --- | --- |
-| `x` | number | Spawn position; defaults to the entering edge for direction. |
-| `y` | integer | Vertical row; defaults to vertical center. |
-| `shape` | string | Explicit shape; otherwise a configured shape is selected randomly. Newlines create multiple rows. |
-| `direction` | string | Right by default; may be left or right. |
+| `x` | number | Spawn position; defaults to −shape width (rightward) or viewport width (leftward); range −1000000 to 1000000. |
+| `y` | integer | Vertical row; defaults to vertical center; range −1000000 to 1000000. |
+| `shape` | string | Explicit shape (1–128 printable characters including newlines); otherwise a configured shape for the requested direction is selected randomly. |
+| `direction` | string | `right` by default (independent of the global probability); may be `left` or `right`. |
 | `lifetime` | number | Random value from configured lifetime range; >0 and <=86400 seconds. |
-| `color` | color | Configured default ship color. |
+| `color` | color | Configured default ship color; accepts a color string or RGB integer array. |
 | `alpha` | number | Generated from the configured alpha mode and range when omitted; explicit value overrides it (range 0–1). |
 | `easing` | string | Configured movement curve. |
 | `easing_type` | string | Configured curve direction. |
-| `target_x` | number | Opposite viewport edge based on direction. |
+| `target_x` | number | Viewport width (rightward) or −shape width (leftward); range −1000000 to 1000000. |
 
 The response includes the created ship, including generated ID, current
 position, age, direction, RGB color array, alpha, easing, and target position.
@@ -428,7 +458,7 @@ Example:
 `update_ship` accepts the same ship fields as `spawn`, except `id` and
 `age`. Only supplied fields are changed and the ship keeps its ID. Changing
 `x` resets its movement origin and age; otherwise current position and age
-are retained. Changing lifetime recalculates per-ship fade factors.
+are retained. Changing lifetime recalculates per-ship depth and fade factors, and recomputes distance-generated alpha using the original range unless an explicit alpha is supplied. Existing trail particles retain their stored properties.
 
 ```json
 {
@@ -444,19 +474,13 @@ are retained. Changing lifetime recalculates per-ship fade factors.
 The file selected by `visual.ships.art_path` or `--art` is JSON, not TOML.
 It must contain a `ships` object with `left` and `right` arrays. At least one
 array must be non-empty. An optional `stars` array defines one-character star
-symbols and their relative positive weights; weights do not need to sum to a
-particular value. Each shape may be written either as a string (where
-literal `\
-` sequences represent line breaks) or as an array of strings, one
-per line. `--art` takes precedence over `visual.ships.art_path`.
+symbols (printable and non-whitespace) and relative weights from 0.000001 to 1000000; the array contains 1–256 entries, and weights need not sum to a particular value. Each shape may be written as a JSON string containing escaped newlines (`\n`) or as an array of strings, one per line. `--art` takes precedence over `visual.ships.art_path`.
 
 ```json
 {
   "ships": {
-    "left": ["<==", "<==\
-<==/"],
-    "right": ["==>", "\\\\==>\
-/==>"]
+    "left": ["<==", "<==\\\n<==/"],
+    "right": ["==>", "\\==>\n/==>"]
   },
   "stars": [
     {"symbol": ".", "weight": 45},
@@ -472,7 +496,7 @@ The equivalent explicit-line representation is:
 {
   "ships": {
     "left": ["<==", ["<==\\", "<==/"]],
-    "right": ["==>", ["\\\\==>", "/==>"]]
+    "right": ["==>", ["\\==>", "/==>"]]
   }
 }
 ```

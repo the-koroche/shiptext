@@ -22,6 +22,29 @@ NAMESPACES = {
 PUBLIC_TO_INTERNAL = {f"{ns}.{name}": field for ns, values in NAMESPACES.items() for name, field in values.items()}
 
 
+def finite_number(value, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a finite number")
+    try:
+        result = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} must be a finite number") from None
+    if not math.isfinite(result):
+        raise ValueError(f"{name} must be a finite number")
+    return result
+
+
+def infer_lifetime_bounds(options: dict) -> None:
+    """Apply the same single-bound shorthand to TOML, CLI and socket settings."""
+    for name in ("lifetime_min", "lifetime_max"):
+        if name in options:
+            finite_number(options[name], name)
+    if "lifetime_min" in options and "lifetime_max" not in options:
+        options["lifetime_max"] = options["lifetime_min"] + 2.0
+    elif "lifetime_max" in options and "lifetime_min" not in options:
+        options["lifetime_min"] = options["lifetime_max"] - 2.0
+
+
 @dataclass
 class Config:
     fps: int = 60
@@ -70,8 +93,7 @@ class Config:
             raise ValueError("fps must be an integer")
         numeric = {"spawn_rate": self.spawn_rate, "lifetime_min": self.lifetime_min, "lifetime_max": self.lifetime_max, "fade_in": self.fade_in, "fade_out": self.fade_out, "alpha_min": self.alpha_min, "alpha_max": self.alpha_max, "stars_density": self.stars_density, "trail_alpha": self.trail_alpha, "trail_attenuation": self.trail_attenuation}
         for name, value in numeric.items():
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
-                raise ValueError(f"{name} must be a finite number")
+            finite_number(value, name)
         if isinstance(self.direction, bool) or not isinstance(self.direction, (str, int, float)):
             raise ValueError("direction must be left, right, or a number from 0 to 1")
         if isinstance(self.direction, str):
@@ -84,8 +106,8 @@ class Config:
                 except ValueError:
                     raise ValueError("direction must be left, right, or a number from 0 to 1") from None
         if isinstance(self.direction, (int, float)):
-            self.direction = float(self.direction)
-            if not math.isfinite(self.direction) or not 0 <= self.direction <= 1:
+            self.direction = finite_number(self.direction, "direction")
+            if not 0 <= self.direction <= 1:
                 raise ValueError("numeric direction must be between 0 and 1")
         if not isinstance(self.info, str) or self.info not in {"off", "simple", "detailed"}:
             raise ValueError("info must be off, simple, or detailed")
@@ -116,7 +138,7 @@ class Config:
             if not isinstance(getattr(self, name), str):
                 raise ValueError(f"{name} must be a string")
         self.easing = {"exp": "exponential", "sin": "sine"}.get(self.easing.lower(), self.easing.lower())
-        self.easing_type = self.easing_type.lower().replace("-", "")
+        self.easing_type = self.easing_type.lower().replace("in-out", "inout")
         self.fade_type = self.fade_type.lower()
         self.alpha_type = self.alpha_type.lower()
         self.color = self.color.lower()
@@ -128,10 +150,10 @@ class Config:
             raise ValueError("spawn_rate cannot be negative")
         if self.lifetime_min <= 0 or self.lifetime_max <= 0:
             raise ValueError("lifetime values must be greater than zero")
-        if self.lifetime_min > self.lifetime_max:
-            self.lifetime_min = self.lifetime_max
         if self.lifetime_min > 86400 or self.lifetime_max > 86400:
             raise ValueError("lifetime values cannot exceed 86400 seconds")
+        if self.lifetime_min > self.lifetime_max:
+            self.lifetime_min = self.lifetime_max
         if self.background_color not in {"default", "random", "randombright"}:
             try: parse_color(self.background_color)
             except ValueError as error: raise ValueError(f"background_color: {error}") from None
@@ -170,10 +192,7 @@ class Config:
             if field in {"socket", "interactive", "art_path", "continue_after_resize", "stars_regenerate_on_reset"}:
                 raise ValueError(f"{key} is a startup-only setting")
             normalized[field] = value
-        if "lifetime_min" in normalized and "lifetime_max" not in normalized:
-            normalized["lifetime_max"] = normalized["lifetime_min"] + 2.0
-        elif "lifetime_max" in normalized and "lifetime_min" not in normalized:
-            normalized["lifetime_min"] = normalized["lifetime_max"] - 2.0
+        infer_lifetime_bounds(normalized)
         candidate = replace(self, **normalized)
         candidate.validate()
         return candidate
@@ -230,7 +249,7 @@ def _flatten_namespaced(data: dict) -> dict:
     return flattened
 
 def load_config(path: str | Path) -> Config:
-    with Path(path).open("rb") as stream:
+    with Path(path).expanduser().open("rb") as stream:
         data = tomllib.load(stream)
     options = _flatten_namespaced(data)
     if "art_path" in options:
@@ -240,10 +259,7 @@ def load_config(path: str | Path) -> Config:
         if not art_path.is_absolute():
             art_path = Path(path).expanduser().resolve().parent / art_path
         options["art_path"] = art_path.resolve()
-    if "lifetime_min" in options and "lifetime_max" not in options:
-        options["lifetime_max"] = options["lifetime_min"] + 2.0
-    elif "lifetime_max" in options and "lifetime_min" not in options:
-        options["lifetime_min"] = options["lifetime_max"] - 2.0
+    infer_lifetime_bounds(options)
     config = Config(**options)
     config.validate()
     return config
