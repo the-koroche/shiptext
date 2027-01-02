@@ -26,13 +26,13 @@ class DebugReportTests(unittest.TestCase):
         term.exit_fullscreen = "<exit-fullscreen>"
         term.enter_fullscreen = "<enter-fullscreen>"
 
-        with patch("shiptext.terminal.sys.stdout", stdout), \\
+        with patch("shiptext.terminal.sys.stdout", stdout), \
              patch("shiptext.terminal.sys.stderr", stderr):
             _write_debug_report(term, "debug report")
 
         self.assertEqual(events, [
             ("stdout", "<exit-fullscreen>"),
-            ("stderr", "debug report\\n"),
+            ("stderr", "debug report\n"),
             ("stdout", "<enter-fullscreen>"),
         ])
         self.assertEqual(stdout.flush.call_count, 2)
@@ -45,12 +45,12 @@ class DebugReportTests(unittest.TestCase):
         stderr.isatty.return_value = False
         term = Mock()
 
-        with patch("shiptext.terminal.sys.stdout", stdout), \\
+        with patch("shiptext.terminal.sys.stdout", stdout), \
              patch("shiptext.terminal.sys.stderr", stderr):
             _write_debug_report(term, "debug report")
 
         stdout.write.assert_not_called()
-        stderr.write.assert_called_once_with("debug report\\n")
+        stderr.write.assert_called_once_with("debug report\n")
         stderr.flush.assert_called_once_with()
 
 
