@@ -58,9 +58,9 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("--stars", nargs="?", const="on", choices=("off", "on"), help="enable static background star generation (optionally on/off)", display_default="off")
     add_argument("--stars-color", help="star color: ANSI names, #RGB/#RRGGBB, rgb(R,G,B), ansi256(N)", display_default=defaults.stars_color)
     add_argument("--stars-density", type=float, help="fraction of terminal cells occupied by stars (0–1)", display_default=f"{defaults.stars_density:g}")
-    add_argument("--trail", choices=("off", "trail"), help="trail effect: off or ship-shaped trail", display_default=defaults.trail)
-    add_argument("--trail-alpha", type=float, help="trail brightness multiplier (0–1)", display_default=f"{defaults.trail_alpha:g}")
-    add_argument("--trail-attenuation", type=float, help="opacity reduction per second (0 = no fading; values above 1 fade faster)", display_default=f"{defaults.trail_attenuation:g}")
+    add_argument("-t", "--trail", choices=("off", "trail"), help="trail effect: off or ship-shaped trail", display_default=defaults.trail)
+    add_argument("-ta", "--trail-alpha", type=float, help="trail brightness multiplier (0–1)", display_default=f"{defaults.trail_alpha:g}")
+    add_argument("-td", "--trail-attenuation", type=float, help="opacity reduction per second (0 = no fading; values above 1 fade faster)", display_default=f"{defaults.trail_attenuation:g}")
     add_argument("-x", help="left edge of the rendering area; supports arithmetic expressions", display_default="0")
     add_argument("-y", help="top edge of the rendering area; supports arithmetic expressions", display_default="0")
     add_argument("-W", "--width", help="rendering area width; supports viewport variables and arithmetic expressions", display_default="width")
@@ -86,7 +86,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("-bg", "--background-color", help="terminal background color", display_default=defaults.background_color)
     add_argument("-e", "--easing", type=str.lower, choices=("linear", "off", "quad", "cubic", "quart", "quint", "exponential", "exp", "sine", "sin", "circular", "circ", "back", "elastic", "bounce"),
                  help="movement interpolation curve", display_default=defaults.easing)
-    add_argument("-et", "--easing-type", type=str.lower, choices=("in", "out", "inout", "in-out", "both"),
+    add_argument("-et", "--easing-type", type=str.lower, choices=("in", "out", "inout", "in-out"),
                  help="curve direction", display_default=defaults.easing_type)
     add_argument("-fi", "--fade-in", type=float, help="fade distance at the starting edge (0–1)",
                  display_default=f"{defaults.fade_in:g}")

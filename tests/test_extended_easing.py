@@ -23,10 +23,16 @@ class ExtendedEasingTests(unittest.TestCase):
 
     def test_aliases(self):
         for alias, canonical in (("off", "linear"), ("circ", "circular")):
-            config = Config(easing=alias, easing_type="both")
+            config = Config(easing=alias, easing_type="inout")
             config.validate()
             self.assertEqual(config.easing, canonical)
             self.assertEqual(config.easing_type, "inout")
-            args = build_parser().parse_args(["-e", alias, "-et", "both"])
+            args = build_parser().parse_args(["-e", alias, "-et", "inout"])
             self.assertEqual(args.easing, alias)
-            self.assertEqual(args.easing_type, "both")
+            self.assertEqual(args.easing_type, "inout")
+
+    def test_trail_short_options(self):
+        args = build_parser().parse_args(["-t", "trail", "-ta", "0.5", "-td", "4"])
+        self.assertEqual(args.trail, "trail")
+        self.assertEqual(args.trail_alpha, 0.5)
+        self.assertEqual(args.trail_attenuation, 4)

@@ -60,7 +60,7 @@ Each table below is the reference for its namespace, including the default value
 | `lifetime_max` | `--lifetime-max` | `5.0` | Maximum ship lifetime in seconds. |
 | `direction` | `--direction` | `1.0` | Probability that a spawned ship travels right: 0 means all left, 1 means all right, and 0.5 means an even mix. Accepts `left` and `right` as aliases for 0 and 1. |
 | `easing` | `--easing` | `cubic` | Movement curve: `linear` (`off`), `quad`, `cubic`, `quart`, `quint`, `exponential` (`exp`), `sine` (`sin`), `circular` (`circ`), `back`, `elastic`, or `bounce`. |
-| `easing_type` | `--easing-type` | `inout` | Curve direction: `in`, `out`, or `inout` (also `in-out` or `both`). |
+| `easing_type` | `--easing-type` | `inout` | Curve direction: `in`, `out`, or `inout` (also `in-out`). |
 | `continue_after_resize` | — | `false` | Continue existing right-moving ships to the new edge at their current speed and scale all existing ships' depth proportionally when the viewport width increases (automatically generated distance alpha follows the new depth). TOML-only and read at startup. When disabled, existing ships keep their target coordinates and depth values after a viewport width increase. |
 
 Lifetime values must be positive and cannot exceed 86400 seconds. If the
@@ -108,9 +108,9 @@ the configured range. Changes to the alpha range or mode affect newly created sh
 
 | Name | CLI name | Default | Description |
 | --- | --- | --- | --- |
-| `mode` | `--trail` | `off` | Trail mode: `off` or `trail` (ship-shaped particles). |
-| `alpha` | `--trail-alpha` | `1.0` | Brightness multiplier applied to every emitted trail particle; range 0–1. |
-| `attenuation` | `--trail-attenuation` | `4.0` | Opacity reduction per second; 0 disables time-based fading, and larger values fade faster. |
+| `mode` | `-t`, `--trail` | `off` | Trail mode: `off` or `trail` (ship-shaped particles). |
+| `alpha` | `-ta`, `--trail-alpha` | `1.0` | Brightness multiplier applied to every emitted trail particle; range 0–1. |
+| `attenuation` | `-td`, `--trail-attenuation` | `4.0` | Opacity reduction per second; 0 disables time-based fading, and larger values fade faster. |
 
 ### `[visual.stars]`
 

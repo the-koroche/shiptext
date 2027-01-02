@@ -383,7 +383,7 @@ class Animation:
         if not isinstance(easing_name, str) or not isinstance(easing_type, str):
             raise ValueError("easing and easing_type must be strings")
         easing_name = {"exp": "exponential", "sin": "sine", "circ": "circular", "off": "linear"}.get(easing_name.lower(), easing_name.lower())
-        easing_type = easing_type.lower().replace("in-out", "inout").replace("both", "inout")
+        easing_type = easing_type.lower().replace("in-out", "inout")
         if easing_name not in {"linear", "quad", "cubic", "quart", "quint", "exponential", "sine", "circular", "back", "elastic", "bounce"}:
             raise ValueError("unsupported easing")
         if easing_type not in {"in", "out", "inout"}:

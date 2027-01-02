@@ -12,7 +12,8 @@
 
 shiptext fills your terminal with small ships that drift across the screen. Tune their speed, lifetime, direction, colors, opacity, and fading—or combine six independent render flags while the animation is running.
 
-- Adjustable spawn rate, lifetime range, direction, and 11 movement easing curves: `linear` (`off`), `sine` (`sin`), `quad`, `cubic`, `quart`, `quint`, `exponential` (`exp`), `circular` (`circ`), `back`, `elastic`, and `bounce`. Modes: `in`, `out`, `inout` (`both`, `in-out`).
+- Trail options: `-t` (`--trail`), `-ta` (`--trail-alpha`), `-td` (`--trail-attenuation`).
+- Adjustable spawn rate, lifetime range, direction, and 11 movement easing curves: `linear` (`off`), `sine` (`sin`), `quad`, `cubic`, `quart`, `quint`, `exponential` (`exp`), `circular` (`circ`), `back`, `elastic`, and `bounce`. Modes: `in`, `out`, `inout` (`in-out`).
 - ANSI, RGB, hexadecimal, and randomized colors.
 - Distance-based or random opacity and configurable edge fading.
 - Six independent render flags, switchable at runtime.

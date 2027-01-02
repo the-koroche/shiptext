@@ -140,7 +140,7 @@ class Config:
             if not isinstance(getattr(self, name), str):
                 raise ValueError(f"{name} must be a string")
         self.easing = {"exp": "exponential", "sin": "sine", "circ": "circular", "off": "linear"}.get(self.easing.lower(), self.easing.lower())
-        self.easing_type = self.easing_type.lower().replace("in-out", "inout").replace("both", "inout")
+        self.easing_type = self.easing_type.lower().replace("in-out", "inout")
         self.fade_type = self.fade_type.lower()
         self.alpha_type = self.alpha_type.lower()
         self.color = self.color.lower()
