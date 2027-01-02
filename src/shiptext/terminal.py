@@ -302,7 +302,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             py = round(particle.y)
             if 0 <= particle.x < width and 0 <= py < height:
                 old_char, old_rgb, old_bold, old_bg = frame[py][particle.x]
-                foreground = particle.rendered_color if show_color else (255, 255, 255)
+                foreground = particle.color if show_color else (255, 255, 255)
+                foreground = tuple(round(channel * particle.trail_alpha) for channel in foreground)
                 if show_depth:
                     foreground = tuple(round(channel * particle.brightness) for channel in foreground)
                 char = particle.char
