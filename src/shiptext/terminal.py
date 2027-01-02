@@ -438,7 +438,6 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             particle = item
             py = round(particle.y)
             if 0 <= particle.x < width and 0 <= py < height:
-                old_char = chars[py][particle.x]
                 old_rgb = foregrounds[py][particle.x]
                 old_bg = backgrounds[py][particle.x]
                 color_key = (particle.color, particle.trail_alpha, particle.depth, show_color, show_depth)
@@ -505,9 +504,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                     mixed = tuple(round(bg*(1.0-alpha)+fg*alpha)
                                   for bg, fg in zip(blend_rgb, foreground))
                     chars[row][col] = output_char
-                foregrounds[row][col] = mixed if output_char != " " else None
-                bolds[row][col] = bool(sum(mixed)>128) if output_char != " " else False
-                backgrounds[row][col] = mixed if output_char == " " else frame_background_rgb
+                    foregrounds[row][col] = mixed if output_char != " " else None
+                    bolds[row][col] = bool(sum(mixed)>128) if output_char != " " else False
+                    backgrounds[row][col] = mixed if output_char == " " else frame_background_rgb
     if current_kind == "trail":
         section_times["Trails"] += time.perf_counter() - segment_started
     elif current_kind == "ship":
