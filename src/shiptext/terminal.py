@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import signal
 import sys
 from functools import lru_cache
@@ -190,39 +191,30 @@ def _color_sequence(term: Terminal, rgb: tuple[int, int, int]) -> str:
     return term.color_rgb(*rgb) if term.does_styling else ""
 
 
-def _timing_color(ratio: float) -> tuple[int, int, int]:
-    """Color a timing by the fraction of the target frame budget it consumes."""
-    stops = ((0.0, (0, 200, 0)), (0.15, (255, 220, 0)),
-             (0.40, (255, 0, 0)), (0.75, (180, 0, 220)),
-             (1.0, (75, 0, 110)), (1.5, (35, 0, 55)))
-    ratio = max(0.0, ratio)
+def _interpolate_palette(value: float) -> tuple[int, int, int]:
+    """Interpolate the shared performance palette at a 0..1 ratio."""
+    stops = ((0.0, (147, 51, 234)), (0.30, (239, 68, 68)),
+             (0.60, (250, 204, 21)), (0.90, (16, 185, 129)),
+             (1.0, (6, 182, 212)))
+    value = min(max(value, 0.0), 1.0)
     for index in range(1, len(stops)):
         upper, upper_color = stops[index]
         lower, lower_color = stops[index - 1]
-        if ratio <= upper:
-            amount = (ratio - lower) / (upper - lower)
+        if value <= upper:
+            amount = (value - lower) / (upper - lower)
             return tuple(round(a + (b - a) * amount)
                          for a, b in zip(lower_color, upper_color))
     return stops[-1][1]
 
 
+def _timing_color(ratio: float) -> tuple[int, int, int]:
+    """Color a timing by the remaining fraction of the target frame budget."""
+    return _interpolate_palette(1.0 - max(0.0, ratio))
+
+
 def _performance_color(performance: float) -> tuple[int, int, int]:
-    """Map achieved FPS relative to target FPS to the graph's severity gradient."""
-    if performance >= 1.0:
-        return (0, 200, 0)
-    if performance >= 0.75:
-        amount = (1.0 - performance) / 0.25
-        start, end = (0, 200, 0), (255, 220, 0)
-    elif performance >= 0.40:
-        amount = (0.75 - performance) / 0.35
-        start, end = (255, 220, 0), (255, 0, 0)
-    elif performance >= 0.15:
-        amount = (0.40 - performance) / 0.25
-        start, end = (255, 0, 0), (180, 0, 220)
-    else:
-        amount = min((0.15 - performance) / 0.15, 1.0)
-        start, end = (180, 0, 220), (35, 0, 55)
-    return tuple(round(a + (b - a) * amount) for a, b in zip(start, end))
+    """Map achieved FPS relative to target FPS to the shared color palette."""
+    return _interpolate_palette(performance)
 
 
 def _timing_tree_lines(frame_ms: float, target_fps: float,
@@ -244,6 +236,17 @@ def _timing_tree_lines(frame_ms: float, target_fps: float,
 
     append_nodes(sections)
     return lines
+
+
+def _copy_to_clipboard(value: str) -> None:
+    """Copy text through OSC 52, supported by modern terminal emulators."""
+    encoded = base64.b64encode(value.encode("utf-8")).decode("ascii")
+    sys.stdout.write(f"\\x1b]52;c;{encoded}\\x07")
+    sys.stdout.flush()
+
+
+def _is_copy_info_key(key: str) -> bool:
+    return key in ("c", "C", "с", "С")
 
 
 def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
@@ -519,6 +522,31 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             ]
             timing_lines = _timing_tree_lines(stats.get("frametime_ms", 0.0), config.fps, tree)
             graph_lines, graph_colors = _frametime_graph(stats.get("frame_times_ms", []), width, config.fps)
+            enabled_flags = [name for name, enabled in flag_segments if enabled]
+            disabled_flags = [name for name, enabled in flag_segments if not enabled]
+            frame_ms = stats.get("frametime_ms", 0.0)
+            debug_lines = [
+                "# Debug statistics info",
+                "",
+                f"Version: shiptext ({__version__})",
+                "",
+                f"Resolution: {width}x{height} ({width * height})",
+                "",
+                f"FPS: {fps:.0f}",
+                f"FPS 1% low: {stats.get('low_fps', fps):.0f}",
+                f"Frame time: {frame_ms:.2f} ms",
+                "",
+                f"Ships count: {len(animation.ships)}",
+                f"Trails count: {len(animation.trails)}",
+                f"Ships destroyed: {stats.get('destroyed_10s', 0)}/10s",
+                "",
+                "Profiling:",
+                *(line for line, _ in timing_lines),
+                "",
+                f"Enabled: {', '.join(enabled_flags) if enabled_flags else '<none>'}",
+                f"Disabled: {', '.join(disabled_flags) if disabled_flags else '<none>'}",
+            ]
+            debug_text = "\\n".join(debug_lines)
             flag_segments = [
                 ("Shapes", show_shapes),
                 ("Depth", show_depth),
@@ -567,6 +595,14 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 for col, char in enumerate(line[:width]):
                     color = graph_colors[index][col] if col < len(graph_colors[index]) else None
                     frame[row][col] = (char, color or (255,255,255), True, frame_background_rgb)
+
+            if stats.get("clipboard_toast", False) and height > 0:
+                toast = "Copied info to clipboard"
+                toast = toast[:width]
+                start_col = max(0, width - len(toast))
+                toast_row = height - 1
+                for offset, char in enumerate(toast):
+                    frame[toast_row][start_col + offset] = (char, (6, 182, 212), True, (15, 23, 42))
         else:
             label=f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
             for col,char in enumerate(label[:width]):
@@ -600,7 +636,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     return {"Simulation":float(stats.get("simulation_ms",0.0)),
             **{name: value * 1000.0 for name, value in section_times.items()},
             "Render":render_ms,"Draw":output_build_ms + output_ms,
-            "Draw composition":output_build_ms,"Terminal output":output_ms}
+            "Draw composition":output_build_ms,"Terminal output":output_ms,
+            "debug_text":debug_text if config.info == "detailed" else ""}
 
 
 def _is_quit_key(key: str) -> bool:
@@ -665,6 +702,8 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
     state = {"paused": False, "stop": False}
     last_draw_ms = 0.0
     last_draw_profile = []
+    last_debug_text = ""
+    clipboard_toast_until = 0.0
     background_name = None
     background_rgb = None
     blend_background_rgb = (0, 0, 0)
@@ -692,6 +731,10 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     setattr(config, visual_flag, not getattr(config, visual_flag))
                 elif _is_info_key(key):
                     config.info = {"off": "simple", "simple": "detailed", "detailed": "off"}[config.info]
+                elif _is_copy_info_key(key) and config.info == "detailed":
+                    if last_debug_text:
+                        _copy_to_clipboard(last_debug_text)
+                        clipboard_toast_until = time.monotonic() + 3.0
                 elif _is_restart_key(key):
                     previous_animation = animation
                     animation = Animation(config, *(ship_shapes or (None, None)), star_types=star_types)
@@ -776,6 +819,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                         "simulation_profile": list(animation.last_update_profile) if not state["paused"] else [],
                         "draw_ms": last_draw_ms,
                         "draw_profile": last_draw_profile,
+                        "clipboard_toast": config.info == "detailed" and time.monotonic() < clipboard_toast_until,
                         "low_fps": low_fps,
                         "frametime_ms": frame_elapsed * 1000.0,
                         "frame_times_ms": [sample * 1000.0 for sample in frame_times],
@@ -788,6 +832,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     last_draw_ms = timings.get("Draw", last_draw_ms)
                     last_draw_profile = [("Compose terminal output", timings.get("Draw composition", 0.0)),
                                          ("Write and flush", timings.get("Terminal output", 0.0))]
+                    last_debug_text = timings.get("debug_text", last_debug_text)
                     redraw_requested = False
                 except Exception:
                     if not ignore_runtime_exceptions:
