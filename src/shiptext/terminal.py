@@ -185,6 +185,29 @@ def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
     return tuple(rgb)
 
 
+def _frametime_graph(samples: list[float], width: int) -> list[str]:
+    """Build a compact six-half-cell frametime history graph."""
+    plot_width = min(48, max(0, width - 5))
+    if plot_width < 1:
+        return []
+    values = samples[-plot_width:]
+    values = [0.0] * (plot_width - len(values)) + values
+    columns = []
+    for value in values:
+        level = min(6, max(0, round(max(0.0, value) / 33.0 * 6)))
+        pairs = []
+        for lower_level in (4, 2, 0):
+            upper = level >= lower_level + 2
+            lower = level >= lower_level + 1
+            pairs.append("█" if upper and lower else "▀" if upper else "▄" if lower else " ")
+        columns.append(pairs)
+    rows = ["ms"]
+    for label, pair_index in (("33", 0), ("16", 1), (" 8", 2)):
+        rows.append(f"{label}│" + "".join(column[pair_index] for column in columns))
+    rows.append("  └" + "─" * plot_width + "→ t")
+    return rows
+
+
 def _draw(term: Terminal, animation: Animation, config: Config,
           fps: float, width: int, height: int,
           background_rgb: tuple[int, int, int] | None = None,
@@ -286,42 +309,54 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                       f"Ships destroyed: {stats.get('destroyed_10s',0)}/10s"]
             for row, label in enumerate(labels[:height]):
                 for col, char in enumerate(label[:width]):
-                    frame[row][col] = (char,None if show_depth else (255,255,255),True,frame_background_rgb)
+                    frame[row][col] = (char, (255,255,255), True, frame_background_rgb)
+
             timings = {"Simulation":stats.get("simulation_ms",0.0),
                        "Ships":section_times["Ships"] * 1000.0,
                        "Depth":section_times["Depth"] * 1000.0,
                        "Fade":section_times["Fade"] * 1000.0,
                        "Trails":section_times["Trails"] * 1000.0,
                        "Render":render_ms, "Draw":stats.get("draw_ms",0.0)}
-            visible = [(name,value) for name,value in timings.items()
-                       if value > 0.0005 and (name!="Depth" or show_depth)
-                       and (name!="Fade" or show_fade) and (name!="Trails" or show_trails)]
-            visible.sort(key=lambda pair:pair[1],reverse=True)
-            for row,(name,value) in enumerate(visible[:height]):
-                label=f"{name}: {value:7.3f} ms"[-width:]
-                for offset,char in enumerate(label):
-                    col=width-len(label)+offset
-                    frame[row][col]=(char,(255,255,255),True,frame_background_rgb)
-
-            render_flags = (
-                ("Shapes", show_shapes),
-                ("Depth", show_depth),
-                ("Fade", show_fade),
-                ("Trails", show_trails),
-                ("Color", show_color),
-            )
-            flag_lines = ["Render"] + [
-                ("\\-" if index == len(render_flags) - 1 else "|-")
-                + f" {name}: {'ON' if enabled else 'OFF'}"
-                for index, (name, enabled) in enumerate(render_flags)
+            visible = [(name, value) for name, value in timings.items()
+                       if value > 0.0005 and (name != "Depth" or show_depth)
+                       and (name != "Fade" or show_fade)
+                       and (name != "Trails" or show_trails)]
+            visible.sort(key=lambda pair: pair[1], reverse=True)
+            timing_lines = [f"{name}: {value:7.3f} ms" for name, value in visible]
+            graph_lines = _frametime_graph(stats.get("frame_times_ms", []), width)
+            flag_lines = [
+                f"Shapes: {'on' if show_shapes else 'off'}",
+                f"Depth: {'on' if show_depth else 'off'}",
+                f"Fade: {'on' if show_fade else 'off'}",
+                f"Trails: {'on' if show_trails else 'off'}",
+                f"Color: {'on' if show_color else 'off'}",
+                f"Stars: {'on' if getattr(config, 'stars', False) else 'off'}",
             ]
-            for row, line in enumerate(flag_lines, start=len(visible)):
-                if row >= height:
-                    break
-                label = line[-width:]
-                for offset, char in enumerate(label):
-                    col = width - len(label) + offset
-                    frame[row][col] = (char, (255, 255, 255), True, frame_background_rgb)
+
+            # Keep the performance panel anchored at the bottom-left. On short
+            # terminals, preserve the flags and graph before dropping timings.
+            fixed_lines = len(graph_lines) + len(flag_lines)
+            timing_limit = max(0, height - len(labels) - fixed_lines)
+            timing_lines = timing_lines[:timing_limit]
+            graph_start = height - len(flag_lines) - len(graph_lines)
+            for index, line in enumerate(timing_lines):
+                row = graph_start - len(timing_lines) + index
+                if row < len(labels):
+                    continue
+                for col, char in enumerate(line[:width]):
+                    frame[row][col] = (char, (255,255,255), True, frame_background_rgb)
+            for index, line in enumerate(graph_lines):
+                row = graph_start + index
+                if row < len(labels) or row >= height - len(flag_lines):
+                    continue
+                for col, char in enumerate(line[:width]):
+                    frame[row][col] = (char, (255,255,255), True, frame_background_rgb)
+            for index, line in enumerate(flag_lines):
+                row = height - len(flag_lines) + index
+                if row < len(labels):
+                    continue
+                for col, char in enumerate(line[:width]):
+                    frame[row][col] = (char, (255,255,255), True, frame_background_rgb)
         else:
             label=f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
             for col,char in enumerate(label[:width]):
@@ -364,6 +399,7 @@ def _visual_flag_for_key(key: str) -> str | None:
         "3": "show_fade", "KEY_KP_3": "show_fade", "KP_3": "show_fade",
         "4": "show_trails", "KEY_KP_4": "show_trails", "KP_4": "show_trails",
         "5": "show_color", "KEY_KP_5": "show_color", "KP_5": "show_color",
+        "6": "stars", "KEY_KP_6": "stars", "KP_6": "stars",
     }
     return flags.get(key)
 
@@ -521,6 +557,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                         "draw_ms": last_draw_ms,
                         "low_fps": low_fps,
                         "frametime_ms": frame_elapsed * 1000.0,
+                        "frame_times_ms": [sample * 1000.0 for sample in frame_times],
                         "destroyed_10s": len(destroyed_times),
                     }
                     animation._ensure_stars(width, height)
