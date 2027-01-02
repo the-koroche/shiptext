@@ -133,20 +133,25 @@ class RenderFlagTests(unittest.TestCase):
         config.show_fade = False
         self.assertIn("X", self.render(config, animation))
 
-    def test_frametime_graph_uses_six_frame_window_and_vertical_half_blocks(self):
-        samples = [1, 8, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1, 1]
-        rows, colors = _frametime_graph(samples, 20)
+    def test_frametime_graph_uses_one_column_per_frame_and_vertical_half_blocks(self):
+        samples = [16.67, 22.22, 30.30, 41.67, 50.0]
+        rows, colors = _frametime_graph(samples, 20, target_fps=60)
         self.assertEqual(len(rows), 8)
         self.assertTrue(all(len(line) <= 20 for line in rows))
-        # The six-frame maximum drops after the spike leaves its window.
-        self.assertEqual(rows[1][:6], "    8│")
-        self.assertEqual(rows[-2][:6], "    1│")
+        # Five input frames produce five adjacent graph columns, without rolling maxima.
+        self.assertEqual(rows[1][:6], "   50│")
+        self.assertEqual(rows[-2][:6], "   17│")
         graph = "".join(rows)
         self.assertTrue(any(glyph in graph for glyph in ("▀", "▄")))
         self.assertNotIn("▌", graph)
         self.assertNotIn("▐", graph)
-        self.assertIn((0, 200, 0), [color for row in colors[1:7] for color in row if color])
-        self.assertIn((255, 0, 0), [color for row in colors[1:7] for color in row if color])
+        column_colors = [colors[1][6 + index] for index in range(len(samples))]
+        self.assertEqual(column_colors[0], (0, 200, 0))
+        self.assertEqual(column_colors[1], (255, 220, 0))
+        self.assertGreater(column_colors[2][1], 0)
+        self.assertGreater(column_colors[2][0], 0)
+        self.assertEqual(column_colors[3], (255, 0, 0))
+        self.assertEqual(column_colors[4], (255, 0, 0))
 
     def test_frametime_graph_uses_integer_milliseconds_and_aligned_baseline(self):
         rows, _ = _frametime_graph([12.2, 12.8, 13.4], 20)
