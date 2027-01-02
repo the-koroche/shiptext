@@ -241,7 +241,7 @@ def _timing_tree_lines(frame_ms: float, target_fps: float,
 def _copy_to_clipboard(value: str) -> None:
     """Copy text through OSC 52, supported by modern terminal emulators."""
     encoded = base64.b64encode(value.encode("utf-8")).decode("ascii")
-    sys.stdout.write(f"\\x1b]52;c;{encoded}\\x07")
+    sys.stdout.write(f"\x1b]52;c;{encoded}\x07")
     sys.stdout.flush()
 
 
@@ -487,6 +487,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
 
     render_ms = (time.perf_counter() - frame_started) * 1000.0
     stats = diagnostics or {}
+    debug_text = ""
     if config.info != "off" and width >= 12 and height:
         if config.info == "detailed":
             labels = [f"shiptext ({__version__})", f"{width}x{height} ({width*height})",
@@ -522,6 +523,14 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             ]
             timing_lines = _timing_tree_lines(stats.get("frametime_ms", 0.0), config.fps, tree)
             graph_lines, graph_colors = _frametime_graph(stats.get("frame_times_ms", []), width, config.fps)
+            flag_segments = [
+                ("Shapes", show_shapes),
+                ("Depth", show_depth),
+                ("Fade", show_fade),
+                ("Trails", show_trails),
+                ("Color", show_color),
+                ("Stars", getattr(config, "stars", False) is True),
+            ]
             enabled_flags = [name for name, enabled in flag_segments if enabled]
             disabled_flags = [name for name, enabled in flag_segments if not enabled]
             frame_ms = stats.get("frametime_ms", 0.0)
@@ -547,14 +556,6 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 f"Disabled: {', '.join(disabled_flags) if disabled_flags else '<none>'}",
             ]
             debug_text = "\\n".join(debug_lines)
-            flag_segments = [
-                ("Shapes", show_shapes),
-                ("Depth", show_depth),
-                ("Fade", show_fade),
-                ("Trails", show_trails),
-                ("Color", show_color),
-                ("Stars", getattr(config, "stars", False) is True),
-            ]
 
             # Keep the graph at the bottom, with the compact flag legend directly
             # above it and timing details above the legend.
