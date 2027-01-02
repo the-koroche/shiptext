@@ -38,7 +38,7 @@ class Config:
     stars_regenerate_on_reset: bool = False
     trail: str = "off"
     trail_alpha: float = 1.0
-    trail_attenuation: float = 0.5
+    trail_attenuation: float = 4.0
     easing: str = "cubic"
     easing_type: str = "inout"
     continue_after_resize: bool = False
