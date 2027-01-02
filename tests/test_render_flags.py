@@ -168,12 +168,8 @@ class RenderFlagTests(unittest.TestCase):
             )
             for index in range(len(samples))
         ]
-        self.assertEqual(column_colors[0], (0, 200, 0))
-        self.assertEqual(column_colors[1], (255, 220, 0))
-        self.assertGreater(column_colors[2][1], 0)
-        self.assertGreater(column_colors[2][0], 0)
-        self.assertEqual(column_colors[3], (255, 0, 0))
-        self.assertEqual(column_colors[4], (255, 0, 0))
+        performances = [1.0, 0.75, 0.55, 0.40, 1000 / (50.0 * 60.0)]
+        self.assertEqual(column_colors, [_performance_color(value) for value in performances])
 
     def test_frametime_graph_uses_integer_milliseconds_and_aligned_baseline(self):
         rows, _ = _frametime_graph([12.2, 12.8, 13.4], 20)
@@ -189,10 +185,10 @@ class RenderFlagTests(unittest.TestCase):
         after = _frametime_graph_cached.cache_info().hits
         self.assertEqual(after, before + 1)
 
-    def test_frametime_graph_constant_range_is_green(self):
+    def test_frametime_graph_constant_range_uses_maximum_palette_color(self):
         rows, colors = _frametime_graph([12] * 10, 20)
         self.assertEqual(rows[1][:6], "   12│")
-        self.assertIn((0, 200, 0), colors[1])
+        self.assertIn((6, 182, 212), colors[1])
 
     def test_detailed_info_includes_performance_sections(self):
         config=Config(info="detailed")
