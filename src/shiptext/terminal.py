@@ -356,9 +356,9 @@ class _FrameBuffer:
         else:
             if background_changed:
                 self.background_rgb = background_rgb
-                blank_background = [background_rgb] * width
-                for row in self.backgrounds:
-                    row[:] = blank_background
+            blank_background = [background_rgb] * width
+            for row in self.backgrounds:
+                row[:] = blank_background
             blank_chars = [" "] * width
             blank_foregrounds = [None] * width
             blank_bolds = [False] * width
@@ -440,7 +440,6 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             if 0 <= particle.x < width and 0 <= py < height:
                 old_char = chars[py][particle.x]
                 old_rgb = foregrounds[py][particle.x]
-                old_bold = bolds[py][particle.x]
                 old_bg = backgrounds[py][particle.x]
                 color_key = (particle.color, particle.trail_alpha, particle.depth, show_color, show_depth)
                 foreground = trail_foreground_cache.get(color_key)
