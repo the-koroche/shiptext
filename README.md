@@ -105,7 +105,7 @@ Controls are available in the default interaction mode.
 
 | Key | Action |
 | --- | --- |
-| `1`–`5` | Toggle render flags independently (number row or numpad with Num Lock enabled) |
+| `1`–`6` | Toggle render flags and stars independently (number row or numpad with Num Lock enabled) |
 | `Q` | Quit |
 | `P` | Pause or resume |
 | `Ctrl+S` / `Ctrl+Q` | Pause / resume |
@@ -121,7 +121,7 @@ Controls are available in the default interaction mode.
 | `2` | Show depth | Toggle depth-based brightness shading on ships and trails. |
 | `3` | Show fade | Toggle edge fading. |
 | `4` | Show trails | Toggle trail/fire visibility without stopping their simulation. |
-| `5` | Show color | Toggle configured colors; when off, the background is black and ships are white. |
+| `5` | Show color | Toggle configured colors; when off, the background is black and ships are white. |\n| `6` | Stars | Toggle the static background star field. |
 
 The flags are independent and can be combined freely. Each has a matching `--show-* [on|off]` CLI option and a boolean setting in
 the `[render]` TOML table. Omitting the CLI value means `on`; for example,
