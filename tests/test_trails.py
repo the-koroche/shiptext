@@ -45,7 +45,7 @@ class TrailTests(unittest.TestCase):
         self.assertEqual(args.trail_width, 9)
 
     def test_ship_shaped_trail_uses_ship_color_and_captured_depth(self):
-        config = Config(trail="trail", lifetime_min=1.0, lifetime_max=1.0,
+        config = Config(trail="trail", spawn_rate=0.0, lifetime_min=1.0, lifetime_max=1.0,
                         fade_in=0.0, fade_out=0.0)
         animation = Animation(config)
         ship = animation.spawn({

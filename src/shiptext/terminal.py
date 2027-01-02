@@ -254,7 +254,11 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 frame[star_y][star_x] = (symbol, star_rgb, False, star_background)
 
     if mode != "fade":
-        for kind, item in animation.visible_objects():
+        if isinstance(animation, Animation):
+            visible_objects = animation.visible_objects()
+        else:
+            visible_objects = (("ship", ship) for ship, _ in animation.visible_ships())
+        for kind, item in visible_objects:
             if kind == "trail":
                 particle = item
                 if not (0 <= particle.x < width and 0 <= particle.y < height):
