@@ -134,12 +134,12 @@ class RenderFlagTests(unittest.TestCase):
         self.assertIn("X", self.render(config, animation))
 
     def test_frametime_graph_scrolls_by_half_cell_with_rolling_five_frame_max(self):
-        samples = [1, 2, 3, 4, 5, 6, 7, 8]
+        samples = [1, 8, 1, 1, 1, 1, 1, 1, 1, 1]
         rows, colors = _frametime_graph(samples, 20)
         self.assertEqual(len(rows), 8)
         self.assertTrue(all(len(line) <= 20 for line in rows))
-        # Rolling maxima: 1, 2, 3, 4, 5, 6, 7, 8. Every sample gets
-        # one half-cell, so the latest four samples occupy the final two cells.
+        # The rolling five-frame maximum falls back to 1 after the 8ms
+        # sample leaves the window. Each input sample still occupies half a cell.
         self.assertEqual(rows[1][:6], "    8│")
         self.assertEqual(rows[-2][:6], "    1│")
         self.assertIn("▌", "".join(rows))
