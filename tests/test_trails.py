@@ -77,21 +77,38 @@ class TrailTests(unittest.TestCase):
         self.assertFalse(animation.ships)
         self.assertTrue(animation.trails)
 
-    def test_fire_creates_configured_flame_and_gray_smoke(self):
+    def test_fire_transitions_from_flame_to_smoke_then_fades(self):
         config = Config(trail="fire", trail_color="#ff0000", trail_width=4,
-                        lifetime_min=1.0, lifetime_max=1.0)
+                        spawn_rate=0.0, lifetime_min=1.0, lifetime_max=1.0)
         animation = Animation(config)
-        animation.spawn({
+        ship = animation.spawn({
             "shape": "=>", "x": 1, "y": 1, "target_x": 10,
             "lifetime": 1.0, "easing": "linear"
         }, 12, 5)
 
         animation.update(0.1, 12, 5)
+        particles = animation.trails
+        self.assertTrue(particles)
+        self.assertTrue(all(p.fire for p in particles))
+        self.assertTrue(all(p.y == ship.y + 2 for p in particles))
+        particle = particles[0]
+        self.assertEqual(particle.rendered_color, (255, 0, 0))
 
-        colors = {particle.color for particle in animation.trails}
-        self.assertIn((255, 0, 0), colors)
-        self.assertIn((128, 128, 128), colors)
-        self.assertTrue(any(p.char == "." for p in animation.trails))
+        particle.age = particle.lifetime * 0.7
+        smoke_y = particle.y
+        self.assertEqual(particle.rendered_color, (128, 128, 128))
+        animation.update(0.1, 12, 5)
+        self.assertGreater(particle.y, smoke_y)
+        self.assertLess(particle.alpha, 0.3)
+
+    def test_trail_brightness_tracks_ship_depth(self):
+        from shiptext.animation import TrailParticle
+        near = TrailParticle(0, 0, "x", (255, 255, 255), 0.0, 2.0)
+        far = TrailParticle(0, 0, "x", (255, 255, 255), 1.0, 2.0)
+        middle = TrailParticle(0, 0, "x", (255, 255, 255), 0.5, 2.0)
+        self.assertEqual(near.brightness, 1.0)
+        self.assertEqual(far.brightness, 0.0)
+        self.assertEqual(middle.brightness, 0.5)
 
     def test_scene_objects_are_sorted_by_depth(self):
         config = Config(trail="trail", lifetime_min=1.0, lifetime_max=5.0)

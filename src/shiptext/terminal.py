@@ -261,22 +261,24 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         for kind, item in visible_objects:
             if kind == "trail":
                 particle = item
-                if not (0 <= particle.x < width and 0 <= particle.y < height):
+                particle_y = round(particle.y)
+                if not (0 <= particle.x < width and 0 <= particle_y < height):
                     continue
                 if depth:
-                    frame[particle.y][particle.x] = (" ", None, False, _depth_rgb(particle.depth))
+                    frame[particle_y][particle.x] = (" ", None, False, _depth_rgb(particle.depth))
                     continue
-                alpha = particle.alpha
+                alpha = particle.alpha * particle.brightness
                 if alpha <= 0.01:
                     continue
-                old_char, old_rgb, old_bold, old_bg = frame[particle.y][particle.x]
+                old_char, old_rgb, old_bold, old_bg = frame[particle_y][particle.x]
                 base_rgb = old_rgb or old_bg or blend_rgb
-                mixed = tuple(round(base * (1.0 - alpha) + foreground * alpha)
-                              for base, foreground in zip(base_rgb, particle.color))
+                foreground = particle.rendered_color
+                mixed = tuple(round(base * (1.0 - alpha) + color * alpha)
+                              for base, color in zip(base_rgb, foreground))
                 if alpha >= 0.5 or old_rgb is None:
-                    frame[particle.y][particle.x] = (particle.char, mixed, bool(sum(mixed) > 128), old_bg)
+                    frame[particle_y][particle.x] = (particle.char, mixed, bool(sum(mixed) > 128), old_bg)
                 else:
-                    frame[particle.y][particle.x] = (old_char, mixed, old_bold, old_bg)
+                    frame[particle_y][particle.x] = (old_char, mixed, old_bold, old_bg)
                 continue
 
             ship = item
