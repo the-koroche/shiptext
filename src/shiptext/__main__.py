@@ -109,8 +109,8 @@ def build_parser() -> argparse.ArgumentParser:
         ("show-color", "use configured ship and background colors"),
     ):
         field = name.replace("-", "_")
-        add_argument(f"--{name}", action=argparse.BooleanOptionalAction, default=None,
-                     help=description, display_default="on" if getattr(defaults, field) else "off")
+        add_argument(f"--{name}", nargs="?", const="on", choices=("on", "off"), default=None,
+                     help=f"{description} (optionally on/off)", display_default="on" if getattr(defaults, field) else "off")
     add_argument("--prefill", action="store_true", help="fill the viewport with ships immediately at startup",
                  display_default="off")
     add_argument("--clear-on-resize", nargs="?", const="on", choices=("on", "off"), default=None,
@@ -156,7 +156,7 @@ def main() -> int:
         for arg_name, config_name in mapping.items():
             value = getattr(args, arg_name)
             if value is not None:
-                setattr(config, config_name, value)
+                setattr(config, config_name, value == "on" if config_name.startswith("show_") else value)
         if args.stars is not None:
             config.stars = args.stars == "on"
         if args.trail is not None:
