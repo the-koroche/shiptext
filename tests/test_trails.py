@@ -150,7 +150,7 @@ class TrailTests(unittest.TestCase):
         with patch.object(sys, "stdout", output):
             _draw(FakeTerminal(), animation, config, 60.0, 8, 3)
         self.assertIn("X", output.getvalue())
-        self.assertIn("<FG:0,102,0>", output.getvalue())
+        self.assertIn("<FG:0,51,0>", output.getvalue())
 
 
 if __name__ == "__main__":
