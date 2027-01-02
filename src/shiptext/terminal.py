@@ -239,7 +239,7 @@ def _timing_tree_lines(frame_ms: float, target_fps: float,
 
 
 def _is_copy_info_key(key: str) -> bool:
-    return key in ("c", "C", "с", "С")
+    return key in ("c", "C")
 
 
 def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
@@ -631,7 +631,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
 
 
 def _is_quit_key(key: str) -> bool:
-    return key in ("q", "Q", "й", "Й")
+    return key in ("q", "Q")
 
 
 
@@ -649,15 +649,15 @@ def _visual_flag_for_key(key: str) -> str | None:
 
 
 def _is_info_key(key: str) -> bool:
-    return key in ("i", "I", "ш", "Ш")
+    return key in ("i", "I")
 
 
 def _is_restart_key(key: str) -> bool:
-    return key in ("r", "R", "к", "К")
+    return key in ("r", "R")
 
 
 def _is_fill_key(key: str) -> bool:
-    return key in ("f", "F", "а", "А")
+    return key in ("f", "F")
 
 
 def _is_pause_key(key: str) -> bool:
@@ -669,7 +669,7 @@ def _is_resume_key(key: str) -> bool:
 
 
 def _is_pause_toggle_key(key: str) -> bool:
-    return key in ("p", "P", "з", "З")
+    return key in ("p", "P")
 
 
 def _read_key(term: Terminal, block: bool) -> str:
