@@ -252,7 +252,6 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             continue
 
         ship = item
-        started = time.perf_counter()
         x = round(ship.x)
         edge_alpha = 1.0
         if show_fade:
@@ -260,6 +259,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             edge_alpha = ship.edge_alpha(width, config.fade_in * ship.fade_in_factor,
                                           config.fade_out * ship.fade_out_factor)
             section_times["Fade"] += time.perf_counter() - fade_started
+        started = time.perf_counter()
         for row_offset, line in enumerate(ship.shape.split("\n")):
             row = ship.y + row_offset
             if not 0 <= row < height:
@@ -295,8 +295,10 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 for col, char in enumerate(label[:width]):
                     frame[row][col] = (char,None if show_depth else (255,255,255),True,frame_background_rgb)
             timings = {"Simulation":stats.get("simulation_ms",0.0),
-                       "Ships":section_times["Ships"], "Depth":section_times["Depth"],
-                       "Fade":section_times["Fade"], "Trails":section_times["Trails"],
+                       "Ships":section_times["Ships"] * 1000.0,
+                       "Depth":section_times["Depth"] * 1000.0,
+                       "Fade":section_times["Fade"] * 1000.0,
+                       "Trails":section_times["Trails"] * 1000.0,
                        "Render":render_ms, "Draw":stats.get("draw_ms",0.0)}
             visible = [(name,value) for name,value in timings.items()
                        if value > 0.0005 and (name!="Depth" or show_depth)
@@ -351,7 +353,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             column=end
     sys.stdout.write("".join(output))
     sys.stdout.flush()
-    return {"Simulation":float(stats.get("simulation_ms",0.0)),**section_times,
+    return {"Simulation":float(stats.get("simulation_ms",0.0)),
+            **{name: value * 1000.0 for name, value in section_times.items()},
             "Render":render_ms,"Draw":(time.perf_counter()-draw_started)*1000.0}
 
 
