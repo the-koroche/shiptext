@@ -7,7 +7,7 @@ from unittest.mock import Mock, call, patch
 
 from shiptext.terminal import (_FrameBuffer, _blend_rgb_batch, _QuitRequested, _handle_quit_signal, _is_quit_key,
                                _is_info_key, _is_restart_key, _is_pause_key, _is_resume_key,
-                               _is_pause_toggle_key, _read_key, _signal_policy,
+                               _is_pause_toggle_key, _is_copy_info_key, _read_key, _signal_policy,
                                _disable_software_flow_control, _draw)
 
 
@@ -128,17 +128,32 @@ class QuitKeyTests(unittest.TestCase):
         self.assertTrue(_is_quit_key("q"))
         self.assertTrue(_is_quit_key("Q"))
 
-    def test_cyrillic_quit_keys(self):
-        self.assertTrue(_is_quit_key("й"))
-        self.assertTrue(_is_quit_key("Й"))
-
     def test_info_toggle_keys(self):
-        for key in ("i", "I", "ш", "Ш"):
+        for key in ("i", "I"):
             self.assertTrue(_is_info_key(key))
 
     def test_restart_keys(self):
-        for key in ("r", "R", "к", "К"):
+        for key in ("r", "R"):
             self.assertTrue(_is_restart_key(key))
+
+
+    def test_keyboard_shortcuts_are_latin_only(self):
+        self.assertTrue(_is_quit_key("q"))
+        self.assertTrue(_is_quit_key("Q"))
+        self.assertTrue(_is_info_key("i"))
+        self.assertTrue(_is_info_key("I"))
+        self.assertTrue(_is_restart_key("r"))
+        self.assertTrue(_is_restart_key("R"))
+        self.assertTrue(_is_copy_info_key("c"))
+        self.assertTrue(_is_copy_info_key("C"))
+        self.assertFalse(_is_copy_info_key("с"))
+        self.assertFalse(_is_copy_info_key("С"))
+        for key in ("й", "Й", "ш", "Ш", "к", "К", "а", "А", "з", "З"):
+            with self.subTest(key=key):
+                self.assertFalse(_is_quit_key(key))
+                self.assertFalse(_is_info_key(key))
+                self.assertFalse(_is_restart_key(key))
+                self.assertFalse(terminal_module._is_fill_key(key))
 
     def test_pause_and_resume_control_keys(self):
         self.assertTrue(_is_pause_key("\x11"))
@@ -146,10 +161,13 @@ class QuitKeyTests(unittest.TestCase):
         self.assertFalse(_is_pause_key("\x13"))
         self.assertFalse(_is_resume_key("\x11"))
 
-    def test_pause_toggle_keys_include_english_and_russian_layouts(self):
-        for key in ("p", "P", "з", "З"):
+    def test_pause_toggle_keys_are_latin_only(self):
+        for key in ("p", "P"):
             with self.subTest(key=key):
                 self.assertTrue(_is_pause_toggle_key(key))
+        for key in ("з", "З"):
+            with self.subTest(key=key):
+                self.assertFalse(_is_pause_toggle_key(key))
 
     def test_unhandled_keys_are_not_pause_controls(self):
         for key in ("a", "я", " ", "", "\x04", "\x12"):
