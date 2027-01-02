@@ -25,7 +25,7 @@ class FakeTerminal:
         return f"<BG:{r},{g},{b}>"
 
 
-class DepthModeTests(unittest.TestCase):
+class DepthRenderFlagTests(unittest.TestCase):
     def test_normalized_depth_maps_to_grayscale(self):
         self.assertEqual(_depth_rgb(0.0), (255, 255, 255))
         self.assertEqual(_depth_rgb(1.0), (0, 0, 0))

@@ -127,7 +127,7 @@ socket = "/tmp/shiptext.sock"
         with self.assertRaisesRegex(ValueError, "startup-only"):
             config.with_settings({"visual.stars.regenerate_on_reset": False})
 
-    def test_cli_uses_canonical_options_and_modes(self):
+    def test_cli_uses_canonical_options_and_render_flags(self):
         args = build_parser().parse_args([
             "--spawn-rate", "12", "--info", "detailed",
             "--interactive", "screensaver", "--no-show-fade", "--show-depth",
