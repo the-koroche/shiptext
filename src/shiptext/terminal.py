@@ -186,23 +186,21 @@ def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
     return tuple(rgb)
 
 
-def _frametime_graph(samples: list[float] | tuple[float, ...], width: int) -> tuple[list[str], list[list[tuple[int, int, int] | None]]]:
-    """Build a cached graph with six-frame rolling maxima and vertical half-blocks."""
-    return _frametime_graph_cached(tuple(samples), width)
+def _frametime_graph(samples: list[float] | tuple[float, ...], width: int,
+                     target_fps: float = 60.0) -> tuple[list[str], list[list[tuple[int, int, int] | None]]]:
+    """Build a cached per-frame graph with FPS-relative green/yellow/red colors."""
+    return _frametime_graph_cached(tuple(samples), width, float(target_fps))
 
 
 @lru_cache(maxsize=8)
-def _frametime_graph_cached(samples: tuple[float, ...], width: int) -> tuple[list[str], list[list[tuple[int, int, int] | None]]]:
+def _frametime_graph_cached(samples: tuple[float, ...], width: int,
+                            target_fps: float) -> tuple[list[str], list[list[tuple[int, int, int] | None]]]:
     plot_width = min(48, max(0, width - 10))
     if plot_width < 1:
         return [], []
 
-    # A new sample contributes exactly one column. The six-frame rolling
-    # maximum smooths short spikes without shifting existing column boundaries.
-    values = [
-        max(max(0.0, value) for value in samples[max(0, index - 5):index + 1])
-        for index in range(len(samples))
-    ][-plot_width:]
+    # Every frame contributes its own column; do not group or smooth samples.
+    values = [max(0.0, value) for value in samples][-plot_width:]
     if not values:
         values = [0.0]
 
@@ -210,10 +208,22 @@ def _frametime_graph_cached(samples: tuple[float, ...], width: int) -> tuple[lis
     maximum = max(values)
     span = maximum - minimum
 
-    def color_for(value: float) -> tuple[int, int, int]:
-        ratio = 0.0 if span <= 0.000001 else (value - minimum) / span
-        ratio = min(1.0, max(0.0, ratio))
-        return (round(255 * ratio), round(200 * (1.0 - ratio)), 0)
+    def color_for(frame_time_ms: float) -> tuple[int, int, int]:
+        if frame_time_ms <= 0.0 or target_fps <= 0.0:
+            performance = 1.0
+        else:
+            performance = 1000.0 / (frame_time_ms * target_fps)
+        if performance >= 1.0:
+            return (0, 200, 0)
+        if performance >= 0.75:
+            amount = (1.0 - performance) / 0.25
+            start, end = (0, 200, 0), (255, 220, 0)
+        elif performance >= 0.40:
+            amount = (0.75 - performance) / 0.35
+            start, end = (255, 220, 0), (255, 0, 0)
+        else:
+            return (255, 0, 0)
+        return tuple(round(a + (b - a) * amount) for a, b in zip(start, end))
 
     padding = plot_width - len(values)
     colors = [None] * padding + [color_for(value) for value in values]
@@ -364,7 +374,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                        and (name != "Trails" or show_trails)]
             visible.sort(key=lambda pair: pair[1], reverse=True)
             timing_lines = [f"{name}: {value:7.3f} ms" for name, value in visible]
-            graph_lines, graph_colors = _frametime_graph(stats.get("frame_times_ms", []), width)
+            graph_lines, graph_colors = _frametime_graph(stats.get("frame_times_ms", []), width, config.fps)
             flag_segments = [
                 ("Shapes", show_shapes),
                 ("Depth", show_depth),
