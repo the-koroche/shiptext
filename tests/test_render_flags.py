@@ -11,7 +11,7 @@ class FakeTerminal:
     does_styling=True
     normal=""
     bold=""
-    italic=""
+    italic="<ITALIC>"
     clear=""
     def move_xy(self,x,y): return ""
     def color_rgb(self,r,g,b): return f"<FG:{r},{g},{b}>"
@@ -164,9 +164,13 @@ class RenderFlagTests(unittest.TestCase):
         output=io.StringIO()
         with patch.object(sys,"stdout",output):
             _draw(FakeTerminal(),animation,config,60.0,100,30,diagnostics={"simulation_ms":3.275,"draw_ms":10.331,"frame_times_ms":list(range(1,16))})
-        for label in ("Simulation:","Render:","Draw:","Shapes: on","Depth: on",
-                      "Fade: on","Trails: on","Color: on","Stars: off","ms","15│","10│","5│","Shapes Depth Fade Trails Color Stars","→ t"):
-            self.assertIn(label,output.getvalue())
+        rendered = output.getvalue()
+        for label in ("Simulation:","Render:","Draw:","Shapes","Depth","Fade","Trails","Color","Stars","ms","15│","9│","1│","→ t"):
+            self.assertIn(label, rendered)
+        self.assertIn("<BG:0,128,0>", rendered)
+        self.assertIn("<BG:0,0,0>", rendered)
+        self.assertIn("<FG:128,128,128>", rendered)
+        self.assertIn("<ITALIC>", rendered)
 
 if __name__=="__main__":
     unittest.main()
