@@ -132,11 +132,26 @@ class RenderFlagTests(unittest.TestCase):
         config.show_fade = False
         self.assertIn("X", self.render(config, animation))
 
-    def test_frametime_graph_uses_half_blocks_and_stays_within_width(self):
-        graph = _frametime_graph([33.0], 12)
-        self.assertEqual(len(graph), 5)
-        self.assertTrue(all(len(line) <= 12 for line in graph))
-        self.assertTrue(all(line.endswith("█") for line in graph[1:4]))
+    def test_frametime_graph_groups_five_frames_and_scales_dynamically(self):
+        rows, colors = _frametime_graph(
+            [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], 20
+        )
+        self.assertEqual(len(rows), 5)
+        self.assertTrue(all(len(line) <= 20 for line in rows))
+        # Three bars: max of each five-frame group (5, 10, 15).
+        self.assertEqual(rows[1][:6], " 15.0│")
+        self.assertEqual(rows[3][:6], "  5.0│")
+        plot = rows[1][6:]
+        self.assertEqual(plot.count("█"), 3)
+        visible_colors = [color for row in colors[1:4] for color in row if color]
+        self.assertIn((0, 200, 0), visible_colors)
+        self.assertIn((255, 0, 0), visible_colors)
+
+    def test_frametime_graph_constant_range_is_green(self):
+        rows, colors = _frametime_graph([12] * 10, 20)
+        self.assertEqual(rows[1][:6], " 12.0│")
+        self.assertIn((0, 200, 0), colors[1])
+
 
     def test_detailed_info_includes_performance_sections(self):
         config=Config(info="detailed")
