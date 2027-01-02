@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 from shiptext.animation import Animation, TrailParticle
 from shiptext.config import Config
-from shiptext.terminal import _draw, _frametime_graph, _frametime_graph_cached, _visual_flag_for_key
+from shiptext.terminal import _draw, _frametime_graph, _frametime_graph_cached, _performance_color, _visual_flag_for_key
 from shiptext.__main__ import build_parser
 
 class FakeTerminal:
