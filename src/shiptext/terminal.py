@@ -208,8 +208,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     show_trails = flag("show_trails", True)
     show_color = flag("show_color", True)
     frame_started = time.perf_counter()
-    frame_background_rgb = background_rgb if show_color else (0, 0, 0)
-    blend_rgb = (blend_background_rgb or background_rgb or (0, 0, 0)) if show_color else (0, 0, 0)
+    frame_background_rgb = background_rgb if show_color and not show_depth else (0, 0, 0)
+    blend_rgb = (blend_background_rgb or background_rgb or (0, 0, 0)) if show_color and not show_depth else (0, 0, 0)
     frame: list[list[tuple[str, tuple[int, int, int] | None, bool, tuple[int, int, int] | None]]] = [
         [(" ", None, False, frame_background_rgb) for _ in range(width)] for _ in range(height)
     ]
