@@ -615,23 +615,39 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     draw_started=time.perf_counter()
     output=[term.clear] if clear_screen else []
     output_runs = 0
+
+    # Italic is only used by a small number of overlay cells. Group columns
+    # once per affected row so the hot path for ordinary rows does no set lookup.
+    italic_columns_by_row: dict[int, set[int]] = {}
+    for italic_row, italic_column in italic_cells:
+        italic_columns_by_row.setdefault(italic_row, set()).add(italic_column)
+
     for row_index,row in enumerate(frame):
         output.append(term.move_xy(origin_x,origin_y+row_index))
+        # Extract characters once per row instead of creating a generator and
+        # joining every individual style run.
+        row_text = "".join(cell[0] for cell in row)
+        italic_columns = italic_columns_by_row.get(row_index)
         column=0
         while column<width:
             output_runs += 1
             char,rgb,bold,bg_rgb=row[column]
-            italic = (row_index, column) in italic_cells
+            italic = italic_columns is not None and column in italic_columns
             end=column+1
-            while (end<width and row[end][1:]==(rgb,bold,bg_rgb)
-                   and ((row_index, end) in italic_cells) == italic):
+            while end<width:
+                next_cell = row[end]
+                if (next_cell[1] != rgb or next_cell[2] != bold
+                        or next_cell[3] != bg_rgb):
+                    break
+                if italic_columns is not None and (end in italic_columns) != italic:
+                    break
                 end+=1
             output.append(term.normal)
             if rgb is not None: output.append(_color_sequence(term,rgb))
             if bg_rgb is not None and term.does_styling: output.append(term.on_color_rgb(*bg_rgb))
             if bold and term.does_styling: output.append(term.bold)
             if italic and term.does_styling: output.append(getattr(term, "italic", ""))
-            output.append("".join(cell[0] for cell in row[column:end]))
+            output.append(row_text[column:end])
             if rgb is not None or bold or bg_rgb is not None: output.append(term.normal)
             column=end
     output_compose_ms = (time.perf_counter() - draw_started) * 1000.0
