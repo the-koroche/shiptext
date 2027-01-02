@@ -269,6 +269,19 @@ def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
     return tuple(rgb)
 
 
+@lru_cache(maxsize=32)
+def _info_text_color(background: tuple[int, int, int]) -> tuple[int, int, int]:
+    """Choose black or white for the greater contrast against an sRGB background."""
+    def linear(channel: int) -> float:
+        value = channel / 255.0
+        return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+    r, g, b = map(linear, background)
+    luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    # Compare contrast against black and white; their ratios intersect here.
+    return (0, 0, 0) if luminance >= (1.05 * 0.05) ** 0.5 - 0.05 else (255, 255, 255)
+
+
 def _frametime_graph(samples: list[float] | tuple[float, ...], width: int,
                      target_fps: float = 60.0) -> tuple[list[str], list[list[tuple[int, int, int] | None]]]:
     """Build a cached per-frame graph with FPS-relative green/yellow/red colors."""
@@ -551,6 +564,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     ui_visible = config.info != "off" and width >= 12 and height > 0
     if ui_visible:
         ui_started = time.perf_counter()
+        info_rgb = _info_text_color(frame_background_rgb if frame_background_rgb is not None else blend_rgb)
         if config.info == "detailed":
             labels = [f"shiptext ({__version__})", f"{width}x{height} ({width*height})",
                       f"FPS: {fps:.0f}", f"FPS 1% low: {stats.get('low_fps',fps):.0f}",
@@ -562,7 +576,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 clear_overlay_row(row, len(label[:width]), frame_background_rgb)
                 for col, char in enumerate(label[:width]):
                     chars[row][col] = char
-                    foregrounds[row][col] = (255,255,255)
+                    foregrounds[row][col] = info_rgb
                     bolds[row][col] = True
 
             simulation_children = [(name, value, [])
@@ -663,7 +677,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             clear_overlay_row(0, len(label[:width]), frame_background_rgb)
             for col,char in enumerate(label[:width]):
                 chars[0][col] = char
-                foregrounds[0][col] = (255,255,255)
+                foregrounds[0][col] = info_rgb
                 bolds[0][col] = True
 
         ui_ms = (time.perf_counter() - ui_started) * 1000.0

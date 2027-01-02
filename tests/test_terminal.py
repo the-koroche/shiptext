@@ -172,6 +172,48 @@ class DrawTests(unittest.TestCase):
         self.assertEqual(timings["Masking overlay"], 0)
         self.assertEqual(buffer.backgrounds[0][1], (255, 0, 0))
 
+    def test_info_text_contrasts_with_effective_background(self):
+        from shiptext.animation import Animation
+        from shiptext.config import Config
+
+        term = Mock()
+        term.normal = ""
+        term.move_xy.return_value = ""
+        term.does_styling = False
+        config = Config()
+        animation = Animation(config)
+        buffer = _FrameBuffer()
+        black, white = (0, 0, 0), (255, 255, 255)
+        cases = [
+            (white, None, True, black),
+            ((240, 230, 120), None, True, black),
+            ((0, 255, 0), None, True, black),
+            ((118, 118, 118), None, True, black),
+            ((100, 100, 100), None, True, white),
+            ((0, 0, 255), None, True, white),
+            (black, None, True, white),
+            (None, white, True, black),  # Detected default terminal background.
+            (None, black, True, white),
+            (white, white, False, white),  # Show color off forces black.
+        ]
+        for mode in ("simple", "detailed"):
+            for bg, detected, show_color, expected in cases:
+                with self.subTest(mode=mode, bg=bg, detected=detected, show_color=show_color):
+                    config.info = mode
+                    config.show_color = show_color
+                    with patch("shiptext.terminal.sys.stdout.write"), patch("shiptext.terminal.sys.stdout.flush"):
+                        _draw(term, animation, config, 27, 100, 30, background_rgb=bg,
+                              blend_background_rgb=detected, frame_buffer=buffer)
+                    rows = 8 if mode == "detailed" else 1
+                    for row in range(rows):
+                        self.assertTrue(all(
+                            color == expected for char, color in zip(buffer.chars[row], buffer.foregrounds[row])
+                            if char != " "
+                        ))
+                    if mode == "detailed":
+                        self.assertEqual(buffer.backgrounds[29][0], black)
+                        self.assertEqual(buffer.foregrounds[29][0], white)
+
     def test_detailed_info_is_rendered_with_particle_count(self):
         term = Mock()
         term.move_xy.side_effect = lambda x, y: f"<{x},{y}>"
