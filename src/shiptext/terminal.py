@@ -180,7 +180,7 @@ def _blend_rgb_batch(base_rgb: tuple[int, int, int],
                      foreground_rgb: tuple[int, int, int],
                      alpha: float, count: int) -> np.ndarray:
     """Blend one RGB color over many cells using NumPy's vectorized ufuncs."""
-    base = np.asarray(base_rgb, dtype=np.float32)
+    base = np.asarray(base_rgb, dtype=np.float64)
     foreground = np.asarray(foreground_rgb, dtype=np.float32)
     mixed = base * (1.0 - alpha) + foreground * alpha
     return np.broadcast_to(np.rint(mixed).astype(np.uint8), (count, 3))
