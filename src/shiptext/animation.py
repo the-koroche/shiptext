@@ -663,8 +663,20 @@ class Animation:
             yield ship, round(ship.x)
 
     def visible_objects(self):
-        """Yield ships and persistent trail particles from farthest to nearest."""
-        objects = [(ship.depth, 1, "ship", ship) for ship in self.ships]
-        objects.extend((particle.depth, 0, "trail", particle) for particle in self.trails)
-        for _, _, kind, item in sorted(objects, key=lambda entry: (entry[0], entry[1]), reverse=True):
-            yield kind, item
+        """Yield ships and trail particles by depth without sorting every particle."""
+        ships_by_depth = {}
+        for ship in self.ships:
+            ships_by_depth.setdefault(ship.depth, []).append(ship)
+
+        trails_by_depth = {}
+        for particle in self.trails:
+            trails_by_depth.setdefault(particle.depth, []).append(particle)
+
+        depths = sorted(ships_by_depth.keys() | trails_by_depth.keys(), reverse=True)
+        for depth in depths:
+            # Preserve the previous tie-breaker: ships render before trails
+            # at the same depth, while insertion order remains stable.
+            for ship in ships_by_depth.get(depth, ()):
+                yield "ship", ship
+            for particle in trails_by_depth.get(depth, ()):
+                yield "trail", particle
