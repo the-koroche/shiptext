@@ -547,18 +547,19 @@ class Animation:
             return
 
         flame_color = self._color(self.config.trail_color)
-        _, shape_height = shape_dimensions(ship.shape)
-        # Spawn immediately below the ship's last occupied row.
-        flame_y = ship.y + shape_height
+        # Fire originates from every occupied cell along the ship's rear edge,
+        # using exactly the same rows as the ship-shaped trail.
         for sample_x in samples:
-            for _ in range(self.config.trail_width):
-                spread = random.randint(0, self.config.trail_width - 1)
-                flame_x = sample_x - spread if ship.go_right else sample_x + spread
-                self.trails.append(TrailParticle(
-                    flame_x, flame_y, random.choice(("~", "*", "^")),
-                    flame_color, ship.depth, 1.8, fire=True, fall_speed=2.0,
-                    attenuation=self.config.trail_attenuation
-                ))
+            for row, _ in tail_cells:
+                for _ in range(self.config.trail_width):
+                    spread = random.randint(0, self.config.trail_width - 1)
+                    flame_x = (sample_x + tail_column - spread if ship.go_right
+                               else sample_x + tail_column + spread)
+                    self.trails.append(TrailParticle(
+                        flame_x, ship.y + row, random.choice(("~", "*", "^")),
+                        flame_color, ship.depth, 1.8, fire=True, fall_speed=2.0,
+                        attenuation=self.config.trail_attenuation
+                    ))
 
     def update(self, dt: float, width: int, height: int) -> list[Ship]:
         self._ensure_stars(width, height)

@@ -95,7 +95,7 @@ class TrailTests(unittest.TestCase):
         particles = animation.trails
         self.assertTrue(particles)
         self.assertTrue(all(p.fire for p in particles))
-        self.assertTrue(all(p.y == ship.y + 1 for p in particles))
+        self.assertEqual({p.y for p in particles}, {ship.y})
         particle = particles[0]
         self.assertEqual(particle.rendered_color, (255, 0, 0))
 
@@ -105,6 +105,20 @@ class TrailTests(unittest.TestCase):
         animation.update(0.1, 12, 5)
         self.assertGreater(particle.y, smoke_y)
         self.assertLess(particle.alpha, 0.4)
+
+    def test_fire_uses_each_occupied_rear_row_of_multiline_ships(self):
+        config = Config(trail="fire", trail_width=1, spawn_rate=0.0,
+                        lifetime_min=1.0, lifetime_max=1.0)
+        animation = Animation(config)
+        ship = animation.spawn({
+            "shape": "AB\n C", "x": 1, "y": 2, "target_x": 10,
+            "lifetime": 1.0, "easing": "linear"
+        }, 12, 6)
+
+        animation.update(0.1, 12, 6)
+
+        self.assertEqual({p.y for p in animation.trails}, {ship.y, ship.y + 1})
+        self.assertTrue(all(p.fire for p in animation.trails))
 
     def test_trail_attenuation_fades_smoothly_per_second(self):
         from shiptext.animation import TrailParticle
