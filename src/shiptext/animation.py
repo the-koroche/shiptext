@@ -258,6 +258,8 @@ class Animation:
         self.elapsed = 0.0
         self._next_id = 1
         self._last_width: int | None = None
+        self.last_update_profile: list[tuple[str, float]] = []
+        self.last_visible_profile: list[tuple[str, float]] = []
 
 
     def _id(self) -> str:
@@ -553,6 +555,8 @@ class Animation:
                 ))
 
     def update(self, dt: float, width: int, height: int) -> list[Ship]:
+        profile = []
+        started = time.perf_counter()
         self._ensure_stars(width, height)
         dt = min(max(dt, 0.0), 0.1)
         self.elapsed += dt
@@ -565,6 +569,9 @@ class Animation:
             while self.spawn_clock >= interval:
                 self.spawn_clock -= interval
                 self._spawn(width, height)
+        profile.append(("World preparation", (time.perf_counter() - started) * 1000.0))
+
+        started = time.perf_counter()
         previous_positions = {ship.id: ship.x for ship in self.ships}
         for ship in self.ships:
             previous_x = ship.x
@@ -579,13 +586,24 @@ class Animation:
                 ship.x = ship.start_x + (ship.target_x - ship.start_x) * eased
                 if dt > 0.0:
                     ship.velocity = (ship.x - previous_x) / dt
+        profile.append(("Ships update", (time.perf_counter() - started) * 1000.0))
+
+        started = time.perf_counter()
         if self.config.trail != "off":
             for ship in self.ships:
                 self._emit_trail_particles(ship, previous_positions[ship.id], width)
+        profile.append(("Emit particles", (time.perf_counter() - started) * 1000.0))
+
+        started = time.perf_counter()
         for particle in self.trails:
             particle.age += dt
-        self.trails = [particle for particle in self.trails if particle.alpha > 0.0]
+        profile.append(("Particles update", (time.perf_counter() - started) * 1000.0))
 
+        started = time.perf_counter()
+        self.trails = [particle for particle in self.trails if particle.alpha > 0.0]
+        profile.append(("Particles cleanup", (time.perf_counter() - started) * 1000.0))
+
+        started = time.perf_counter()
         survivors = []
         destroyed = []
         for ship in self.ships:
@@ -595,6 +613,8 @@ class Animation:
                 alive = ship.age < ship.lifetime
             (survivors if alive else destroyed).append(ship)
         self.ships = survivors
+        profile.append(("Ships cleanup", (time.perf_counter() - started) * 1000.0))
+        self.last_update_profile = profile
         return destroyed
 
     def _continue_ships_after_resize(self, old_width: int, new_width: int) -> None:
@@ -664,6 +684,7 @@ class Animation:
 
     def visible_objects(self):
         """Yield ships and trail particles by depth without sorting every particle."""
+        started = time.perf_counter()
         ships_by_depth = {}
         for ship in self.ships:
             ships_by_depth.setdefault(ship.depth, []).append(ship)
@@ -671,8 +692,12 @@ class Animation:
         trails_by_depth = {}
         for particle in self.trails:
             trails_by_depth.setdefault(particle.depth, []).append(particle)
+        grouping_ms = (time.perf_counter() - started) * 1000.0
 
+        started = time.perf_counter()
         depths = sorted(ships_by_depth.keys() | trails_by_depth.keys(), reverse=True)
+        sorting_ms = (time.perf_counter() - started) * 1000.0
+        self.last_visible_profile = [("Group objects", grouping_ms), ("Sort depths", sorting_ms)]
         for depth in depths:
             # Preserve the previous tie-breaker: ships render before trails
             # at the same depth, while insertion order remains stable.
