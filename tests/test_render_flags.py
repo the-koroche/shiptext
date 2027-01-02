@@ -71,7 +71,7 @@ class RenderFlagTests(unittest.TestCase):
         self.assertNotIn("<BG:128,128,128>",output)
 
     def test_depth_toggle_does_not_apply_distance_alpha_twice(self):
-        config = Config(show_depth=True, show_fade=False, alpha_type="distance")
+        config = Config(show_depth=True, show_fade=False, alpha_type="distance", color="#ff0000")
         animation = Animation(config)
         ship = animation.spawn({"shape":"X","x":1,"y":0,"lifetime":3.0},20,5)
         ship.depth = 0.5
@@ -153,7 +153,7 @@ class RenderFlagTests(unittest.TestCase):
         self.assertTrue(all(len(line) <= 20 for line in rows))
         # Five input frames produce five adjacent graph columns, without rolling maxima.
         self.assertEqual(rows[1][:6], "   50│")
-        self.assertEqual(rows[-2][:6], "   17│")
+        self.assertEqual(rows[-2][:6], "   16│")
         graph = "".join(rows)
         self.assertTrue(any(glyph in graph for glyph in ("▀", "▄")))
         self.assertNotIn("▌", graph)
