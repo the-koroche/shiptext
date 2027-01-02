@@ -113,11 +113,11 @@ are supported where applicable. The background setting also accepts
 | `height` | `--height` | `"height"` | Viewport height. |
 | `fps` | `--fps` | `60` | Target frame rate; range 1–240. |
 | `clear_on_resize` | `--clear-on-resize` | `false` | Clear the terminal when its dimensions change. |
-| `show_shapes` | `--show-shapes` / `--no-show-shapes` | `true` | Show ship characters instead of solid blocks. |
-| `show_depth` | `--show-depth` / `--no-show-depth` | `false` | Render depth as grayscale blocks. |
-| `show_fade` | `--show-fade` / `--no-show-fade` | `true` | Apply edge fading. |
-| `show_trails` | `--show-trails` / `--no-show-trails` | `true` | Render trail and fire particles; disabling display does not stop simulation. |
-| `show_color` | `--show-color` / `--no-show-color` | `true` | Use configured ship and background colors; when disabled, the background is black and ships are white. |
+| `show_shapes` | `--show-shapes [on\|off]` | `true` | Show ship characters instead of solid blocks; omitting the CLI value means `on`. |
+| `show_depth` | `--show-depth [on\|off]` | `true` | Render depth as grayscale blocks; enabled by default, and omitting the CLI value means `on`. |
+| `show_fade` | `--show-fade [on\|off]` | `true` | Apply edge fading; omitting the CLI value means `on`. |
+| `show_trails` | `--show-trails [on\|off]` | `true` | Render trail and fire particles; disabling display does not stop simulation. Omitting the CLI value means `on`. |
+| `show_color` | `--show-color [on\|off]` | `true` | Use configured ship and background colors; when disabled, the background is black and ships are white. Omitting the CLI value means `on`. |
 
 Viewport values may be numeric or expressions. Expressions support `+`,
 `-`, `*`, `/`, `//`, `%`, parentheses, and unary signs. Variables:
@@ -144,7 +144,8 @@ Info levels:
   breakdown. The breakdown reports Simulation, Ships, Depth (when enabled),
   Fade (when enabled), Trails (when visible), Render, and Draw in descending
   time order. Draw is displayed from the preceding frame because its duration
-  is only known after terminal output has completed.
+  is only known after terminal output has completed. A Render block below the
+  timings lists the current Shapes, Depth, Fade, Trails, and Color flag states.
 
 The 1% low FPS value is calculated from frame-time samples in a rolling
 window. The destruction count covers a rolling 10-second window. Render
@@ -183,7 +184,7 @@ belonging to one of the four persistent configuration namespaces.
 
 ### Visual flag combinations
 
-The five render flags are independent. `show_shapes = false` replaces ship
+The five render flags are independent. Each CLI option accepts an optional `on` or `off` value (for example, `--show-depth off`); omitting the value means `on`. There are no `--no-show-*` aliases. `show_shapes = false` replaces ship
 characters with blocks. `show_depth = true` renders grayscale depth blocks.
 `show_fade = false` disables edge fading. `show_trails = false` hides trail
 particles while their simulation continues. `show_color = false` forces a
@@ -239,7 +240,7 @@ height = "height"
 fps = 60
 clear_on_resize = false
 show_shapes = true
-show_depth = false
+show_depth = true
 show_fade = true
 show_trails = true
 show_color = true
