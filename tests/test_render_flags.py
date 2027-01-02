@@ -106,10 +106,11 @@ class RenderFlagTests(unittest.TestCase):
     def test_depth_and_fade_remain_effective_without_color(self):
         config=Config(show_color=False,show_depth=True,show_fade=True,fade_in=0.5,fade_out=0.0)
         animation=Animation(config)
-        animation.spawn({"shape":"X","x":0,"y":0,"lifetime":3.0},20,5)
+        ship=animation.spawn({"shape":"X","x":5,"y":0,"lifetime":3.0},20,5)
+        ship.depth=0.5
         output=self.render(config,animation)
         self.assertIn("<BG:0,0,0>",output)
-        self.assertIn("<FG:255,255,255>",output)
+        self.assertIn("<FG:64,64,64>",output)
 
     def test_hidden_trails_still_exist_but_are_not_rendered(self):
         config=Config(trail="trail",show_trails=False,show_shapes=False,spawn_rate=0.0)
