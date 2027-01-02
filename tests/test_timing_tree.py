@@ -1,4 +1,10 @@
-from shiptext.terminal import _performance_color, _timing_tree_lines
+from shiptext.terminal import (
+    _copy_to_clipboard,
+    _interpolate_palette,
+    _performance_color,
+    _timing_color,
+    _timing_tree_lines,
+)
 
 
 def test_timing_tree_preserves_order_and_uses_branch_connectors():
@@ -24,7 +30,28 @@ def test_timing_tree_preserves_order_and_uses_branch_connectors():
     assert rendered[8].startswith("└─ Draw:")
 
 
-def test_performance_gradient_includes_purple_and_dark_purple():
-    assert _performance_color(0.40) == (255, 0, 0)
-    assert _performance_color(0.15) == (180, 0, 220)
-    assert _performance_color(0.0) == (35, 0, 55)
+def test_performance_palette_matches_requested_hex_stops():
+    assert _interpolate_palette(1.0) == (6, 182, 212)
+    assert _interpolate_palette(0.9) == (16, 185, 129)
+    assert _interpolate_palette(0.6) == (250, 204, 21)
+    assert _interpolate_palette(0.3) == (239, 68, 68)
+    assert _interpolate_palette(0.0) == (147, 51, 234)
+    assert _performance_color(0.0) == (147, 51, 234)
+    assert _performance_color(1.0) == (6, 182, 212)
+
+
+def test_timing_color_uses_purple_at_or_beyond_full_frame_budget():
+    assert _timing_color(0.0) == (6, 182, 212)
+    assert _timing_color(1.0) == (147, 51, 234)
+    assert _timing_color(1.5) == (147, 51, 234)
+
+
+def test_copy_to_clipboard_uses_osc52(monkeypatch):
+    output = []
+    monkeypatch.setattr("sys.stdout.write", output.append)
+    monkeypatch.setattr("sys.stdout.flush", lambda: None)
+
+    _copy_to_clipboard("shiptext debug")
+
+    assert output[0].startswith("\\x1b]52;c;")
+    assert output[0].endswith("\\x07")
