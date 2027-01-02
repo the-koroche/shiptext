@@ -130,14 +130,14 @@ socket = "/tmp/shiptext.sock"
     def test_cli_uses_canonical_options_and_render_flags(self):
         args = build_parser().parse_args([
             "--spawn-rate", "12", "--info", "detailed",
-            "--interactive", "screensaver", "--no-show-fade", "--show-depth",
+            "--interactive", "screensaver", "--show-fade", "off", "--show-depth",
             "--stars", "on", "--stars-color", "cyan", "--stars-density", "0.02",
         ])
         self.assertEqual(args.spawn_rate, 12)
         self.assertEqual(args.info, "detailed")
         self.assertEqual(args.interactive, "screensaver")
-        self.assertFalse(args.show_fade)
-        self.assertTrue(args.show_depth)
+        self.assertEqual(args.show_fade, "off")
+        self.assertEqual(args.show_depth, "on")
         self.assertEqual(args.stars, "on")
         self.assertEqual(args.stars_color, "cyan")
         self.assertEqual(args.stars_density, 0.02)
