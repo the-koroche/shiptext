@@ -27,6 +27,7 @@ class FakeTerminal:
 
 class TrailTests(unittest.TestCase):
     def test_trail_configuration_accepts_modes_and_validates_alpha(self):
+        self.assertEqual(Config().trail_attenuation, 4.0)
         for mode in ("off", "trail"):
             config = Config(trail=mode)
             config.validate()
