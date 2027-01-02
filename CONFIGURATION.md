@@ -124,7 +124,7 @@ are supported where applicable. The background setting also accepts
 | `show_shapes` | `--show-shapes [on\|off]` | `true` | Show ship characters instead of solid blocks; omitting the CLI value means `on`. |
 | `show_depth` | `--show-depth [on\|off]` | `true` | Apply depth-based brightness shading to ships and trails; disabled means depth does not dim objects. Enabled by default; omitting the CLI value means `on`. |
 | `show_fade` | `--show-fade [on\|off]` | `true` | Apply spatial edge fading to ships and emitted trail particles; omitting the CLI value means `on`. |
-| `show_trails` | `--show-trails [on\|off]` | `true` | Render trail and fire particles; disabling display does not stop simulation. Omitting the CLI value means `on`. |
+| `show_trails` | `--show-trails [on\|off]` | `true` | Render trail particles; disabling display does not stop simulation. Omitting the CLI value means `on`. |
 | `show_color` | `--show-color [on\|off]` | `true` | Use configured ship and background colors; when disabled, the background is black and ships are white. Omitting the CLI value means `on`. |
 
 Viewport values may be numeric or expressions. Expressions support `+`,
