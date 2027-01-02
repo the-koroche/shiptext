@@ -241,6 +241,20 @@ def _timing_tree_lines(frame_ms: float, target_fps: float,
 def _is_copy_info_key(key: str) -> bool:
     return key in ("c", "C")
 
+def _write_debug_report(term: Terminal, report: str) -> None:
+    """Write the report to the normal screen when stderr is the terminal."""
+    restore_fullscreen = sys.stdout.isatty() and sys.stderr.isatty()
+    if restore_fullscreen:
+        sys.stdout.write(term.exit_fullscreen)
+        sys.stdout.flush()
+    try:
+        sys.stderr.write(report + "\n")
+        sys.stderr.flush()
+    finally:
+        if restore_fullscreen:
+            sys.stdout.write(term.enter_fullscreen)
+            sys.stdout.flush()
+
 
 def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
     try:
@@ -722,8 +736,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     config.info = {"off": "simple", "simple": "detailed", "detailed": "off"}[config.info]
                 elif _is_copy_info_key(key) and config.info == "detailed":
                     if last_debug_text:
-                        sys.stderr.write(last_debug_text + "\n")
-                        sys.stderr.flush()
+                        _write_debug_report(term, last_debug_text)
                         redraw_requested = True
                 elif _is_restart_key(key):
                     previous_animation = animation
