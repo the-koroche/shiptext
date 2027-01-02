@@ -59,8 +59,8 @@ Each table below is the reference for its namespace, including the default value
 | `lifetime_min` | `--lifetime-min` | `2.0` | Minimum ship lifetime in seconds. |
 | `lifetime_max` | `--lifetime-max` | `5.0` | Maximum ship lifetime in seconds. |
 | `direction` | `--direction` | `1.0` | Probability that a spawned ship travels right: 0 means all left, 1 means all right, and 0.5 means an even mix. Accepts `left` and `right` as aliases for 0 and 1. |
-| `easing` | `--easing` | `cubic` | Movement curve: `linear`, `quad`, `cubic`, `exponential` (or `exp`), or `sine` (or `sin`). |
-| `easing_type` | `--easing-type` | `inout` | Curve direction: `in`, `out`, or `inout` (also `in-out`). |
+| `easing` | `--easing` | `cubic` | Movement curve: `linear` (`off`), `quad`, `cubic`, `quart`, `quint`, `exponential` (`exp`), `sine` (`sin`), `circular` (`circ`), `back`, `elastic`, or `bounce`. |
+| `easing_type` | `--easing-type` | `inout` | Curve direction: `in`, `out`, or `inout` (also `in-out` or `both`). |
 | `continue_after_resize` | — | `false` | Continue existing right-moving ships to the new edge at their current speed and scale all existing ships' depth proportionally when the viewport width increases (automatically generated distance alpha follows the new depth). TOML-only and read at startup. When disabled, existing ships keep their target coordinates and depth values after a viewport width increase. |
 
 Lifetime values must be positive and cannot exceed 86400 seconds. If the

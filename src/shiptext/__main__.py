@@ -84,9 +84,9 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("-C", "--color", help="ship color: ANSI names, #RGB/#RRGGBB, rgb(R,G,B), ansi256(N), random, randombright",
                  display_default=defaults.color)
     add_argument("-bg", "--background-color", help="terminal background color", display_default=defaults.background_color)
-    add_argument("-e", "--easing", type=str.lower, choices=("linear", "quad", "cubic", "exponential", "exp", "sine", "sin"),
+    add_argument("-e", "--easing", type=str.lower, choices=("linear", "off", "quad", "cubic", "quart", "quint", "exponential", "exp", "sine", "sin", "circular", "circ", "back", "elastic", "bounce"),
                  help="movement interpolation curve", display_default=defaults.easing)
-    add_argument("-et", "--easing-type", type=str.lower, choices=("in", "out", "inout", "in-out"),
+    add_argument("-et", "--easing-type", type=str.lower, choices=("in", "out", "inout", "in-out", "both"),
                  help="curve direction", display_default=defaults.easing_type)
     add_argument("-fi", "--fade-in", type=float, help="fade distance at the starting edge (0–1)",
                  display_default=f"{defaults.fade_in:g}")

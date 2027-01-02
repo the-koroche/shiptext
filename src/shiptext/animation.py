@@ -120,6 +120,34 @@ def ease(progress: float, kind: str, easing_type: str) -> float:
         if easing_type == "out":
             return math.sin(t * math.pi / 2.0)
         return -(math.cos(math.pi * t) - 1.0) / 2.0
+    if kind in {"quart", "quint", "circular", "back", "elastic", "bounce"}:
+        def curve(x: float) -> float:
+            if x == 0.0 or x == 1.0:
+                return x
+            if kind == "quart":
+                return x ** 4
+            if kind == "quint":
+                return x ** 5
+            if kind == "circular":
+                return 1.0 - math.sqrt(1.0 - x * x)
+            if kind == "back":
+                return 2.70158 * x ** 3 - 1.70158 * x * x
+            if kind == "elastic":
+                return -(2.0 ** (10.0 * x - 10.0)) * math.sin((10.0 * x - 10.75) * 2.0 * math.pi / 3.0)
+            u = 1.0 - x
+            if u < 1.0 / 2.75:
+                return 1.0 - 7.5625 * u * u
+            if u < 2.0 / 2.75:
+                return 1.0 - (7.5625 * (u - 1.5 / 2.75) ** 2 + 0.75)
+            if u < 2.5 / 2.75:
+                return 1.0 - (7.5625 * (u - 2.25 / 2.75) ** 2 + 0.9375)
+            return 1.0 - (7.5625 * (u - 2.625 / 2.75) ** 2 + 0.984375)
+
+        if easing_type == "in":
+            return curve(t)
+        if easing_type == "out":
+            return 1.0 - curve(1.0 - t)
+        return curve(2.0 * t) / 2.0 if t < 0.5 else 1.0 - curve(2.0 - 2.0 * t) / 2.0
     raise ValueError(f"unknown easing kind: {kind}")
 
 
@@ -354,9 +382,9 @@ class Animation:
         easing_type = values.get("easing_type", self.config.easing_type)
         if not isinstance(easing_name, str) or not isinstance(easing_type, str):
             raise ValueError("easing and easing_type must be strings")
-        easing_name = {"exp": "exponential", "sin": "sine"}.get(easing_name.lower(), easing_name.lower())
-        easing_type = easing_type.lower().replace("in-out", "inout")
-        if easing_name not in {"linear", "quad", "cubic", "exponential", "sine"}:
+        easing_name = {"exp": "exponential", "sin": "sine", "circ": "circular", "off": "linear"}.get(easing_name.lower(), easing_name.lower())
+        easing_type = easing_type.lower().replace("in-out", "inout").replace("both", "inout")
+        if easing_name not in {"linear", "quad", "cubic", "quart", "quint", "exponential", "sine", "circular", "back", "elastic", "bounce"}:
             raise ValueError("unsupported easing")
         if easing_type not in {"in", "out", "inout"}:
             raise ValueError("easing_type must be in, out, or inout")

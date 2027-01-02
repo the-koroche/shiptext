@@ -139,8 +139,8 @@ class Config:
         for name in ("color", "background_color", "stars_color", "easing", "easing_type", "fade_type", "alpha_type"):
             if not isinstance(getattr(self, name), str):
                 raise ValueError(f"{name} must be a string")
-        self.easing = {"exp": "exponential", "sin": "sine"}.get(self.easing.lower(), self.easing.lower())
-        self.easing_type = self.easing_type.lower().replace("in-out", "inout")
+        self.easing = {"exp": "exponential", "sin": "sine", "circ": "circular", "off": "linear"}.get(self.easing.lower(), self.easing.lower())
+        self.easing_type = self.easing_type.lower().replace("in-out", "inout").replace("both", "inout")
         self.fade_type = self.fade_type.lower()
         self.alpha_type = self.alpha_type.lower()
         self.color = self.color.lower()
@@ -168,8 +168,8 @@ class Config:
             except ValueError as error: raise ValueError(f"color: {error}") from None
         try: parse_color(self.stars_color)
         except ValueError as error: raise ValueError(f"stars_color: {error}") from None
-        if self.easing not in {"linear", "quad", "cubic", "exponential", "sine"}:
-            raise ValueError("easing must be linear, quad, cubic, exponential, or sine")
+        if self.easing not in {"linear", "quad", "cubic", "quart", "quint", "exponential", "sine", "circular", "back", "elastic", "bounce"}:
+            raise ValueError("unsupported easing curve")
         if self.easing_type not in {"in", "out", "inout"}:
             raise ValueError("easing_type must be in, out, or inout")
         if not 0 <= self.fade_in <= 1 or not 0 <= self.fade_out <= 1:
