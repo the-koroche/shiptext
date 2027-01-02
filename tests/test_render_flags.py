@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 from shiptext.animation import Animation, TrailParticle
 from shiptext.config import Config
-from shiptext.terminal import _draw, _visual_flag_for_key
+from shiptext.terminal import _draw, _frametime_graph, _visual_flag_for_key
 from shiptext.__main__ import build_parser
 
 class FakeTerminal:
@@ -131,6 +131,12 @@ class RenderFlagTests(unittest.TestCase):
         self.assertNotIn("X", self.render(config, animation))
         config.show_fade = False
         self.assertIn("X", self.render(config, animation))
+
+    def test_frametime_graph_uses_half_blocks_and_stays_within_width(self):
+        graph = _frametime_graph([33.0], 12)
+        self.assertEqual(len(graph), 5)
+        self.assertTrue(all(len(line) <= 12 for line in graph))
+        self.assertTrue(all(line.endswith("█") for line in graph[1:4]))
 
     def test_detailed_info_includes_performance_sections(self):
         config=Config(info="detailed")
