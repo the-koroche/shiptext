@@ -159,9 +159,9 @@ class RenderFlagTests(unittest.TestCase):
         animation.spawn({"shape":"X","x":1,"y":0,"lifetime":3.0},20,5)
         output=io.StringIO()
         with patch.object(sys,"stdout",output):
-            _draw(FakeTerminal(),animation,config,60.0,100,30,diagnostics={"simulation_ms":3.275,"draw_ms":10.331,"frame_times_ms":[8,16,33,12,25]})
+            _draw(FakeTerminal(),animation,config,60.0,100,30,diagnostics={"simulation_ms":3.275,"draw_ms":10.331,"frame_times_ms":list(range(1,16))})
         for label in ("Simulation:","Render:","Draw:","Shapes: on","Depth: on",
-                      "Fade: on","Trails: on","Color: on","Stars: off","ms","33│","16│"," 8│","→ t"):
+                      "Fade: on","Trails: on","Color: on","Stars: off","ms","15.0│","10.0│","5.0│","→ t"):
             self.assertIn(label,output.getvalue())
 
 if __name__=="__main__":
