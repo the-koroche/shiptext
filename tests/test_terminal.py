@@ -5,7 +5,7 @@ import shiptext.terminal as terminal_module
 
 from unittest.mock import Mock, call, patch
 
-from shiptext.terminal import (_FrameBuffer, _QuitRequested, _handle_quit_signal, _is_quit_key,
+from shiptext.terminal import (_FrameBuffer, _blend_rgb_batch, _QuitRequested, _handle_quit_signal, _is_quit_key,
                                _is_info_key, _is_restart_key, _is_pause_key, _is_resume_key,
                                _is_pause_toggle_key, _read_key, _signal_policy,
                                _disable_software_flow_control, _draw)
@@ -67,6 +67,22 @@ class DrawTests(unittest.TestCase):
             with self.subTest(row=row):
                 self.assertIn(f"<0,{row}>{label}", output)
 
+
+
+class NumpyBlendTests(unittest.TestCase):
+    def test_batch_blending_matches_python_rounding(self):
+        for base, foreground, alpha in [
+            ((0, 0, 0), (255, 128, 32), 0.5),
+            ((12, 34, 56), (200, 150, 100), 0.25),
+            ((255, 255, 255), (0, 0, 0), 1.0),
+            ((0, 0, 0), (255, 255, 255), 0.0),
+        ]:
+            with self.subTest(base=base, foreground=foreground, alpha=alpha):
+                expected = tuple(round(bg * (1.0 - alpha) + fg * alpha)
+                                 for bg, fg in zip(base, foreground))
+                actual = _blend_rgb_batch(base, foreground, alpha, 20)
+                self.assertEqual(actual.shape, (20, 3))
+                self.assertTrue(all(tuple(map(int, row)) == expected for row in actual))
 
 
 class FrameBufferTests(unittest.TestCase):
