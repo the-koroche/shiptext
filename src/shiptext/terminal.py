@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import signal
 import sys
+from functools import lru_cache
 import time
 from collections import deque
 from contextlib import contextmanager
@@ -185,21 +186,26 @@ def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
     return tuple(rgb)
 
 
-def _frametime_graph(samples: list[float], width: int) -> tuple[list[str], list[list[tuple[int, int, int] | None]]]:
-    """Build a half-cell-scrolling graph using a rolling five-frame maximum."""
+def _frametime_graph(samples: list[float] | tuple[float, ...], width: int) -> tuple[list[str], list[list[tuple[int, int, int] | None]]]:
+    """Build a cached graph with six-frame rolling maxima and vertical half-blocks."""
+    return _frametime_graph_cached(tuple(samples), width)
+
+
+@lru_cache(maxsize=8)
+def _frametime_graph_cached(samples: tuple[float, ...], width: int) -> tuple[list[str], list[list[tuple[int, int, int] | None]]]:
     plot_width = min(48, max(0, width - 10))
     if plot_width < 1:
         return [], []
 
-    # Each new frame contributes one half-cell. The five-frame window overlaps,
-    # so appending a sample never changes the alignment of earlier points.
-    rolling_max = [
-        max(max(0.0, value) for value in samples[max(0, index - 4):index + 1])
+    # A new sample contributes exactly one column. The six-frame rolling
+    # maximum smooths short spikes without shifting existing column boundaries.
+    values = [
+        max(max(0.0, value) for value in samples[max(0, index - 5):index + 1])
         for index in range(len(samples))
-    ]
-    values = rolling_max[-plot_width * 2:]
+    ][-plot_width:]
     if not values:
         values = [0.0]
+
     minimum = min(values)
     maximum = max(values)
     span = maximum - minimum
@@ -209,12 +215,11 @@ def _frametime_graph(samples: list[float], width: int) -> tuple[list[str], list[
         ratio = min(1.0, max(0.0, ratio))
         return (round(255 * ratio), round(200 * (1.0 - ratio)), 0)
 
-    padding = plot_width * 2 - len(values)
-    values = [None] * padding + values
-    colors = [None] * padding + [color_for(value) for value in values[padding:]]
+    padding = plot_width - len(values)
+    colors = [None] * padding + [color_for(value) for value in values]
     levels = [0] * padding + [
-        6 if span <= 0.000001 else 1 + round((value - minimum) / span * 5)
-        for value in values[padding:]
+        12 if span <= 0.000001 else 1 + round((value - minimum) / span * 11)
+        for value in values
     ]
 
     def axis(value: float) -> str:
@@ -222,30 +227,24 @@ def _frametime_graph(samples: list[float], width: int) -> tuple[list[str], list[
 
     rows = ["ms"]
     color_rows: list[list[tuple[int, int, int] | None]] = [[None] * (6 + plot_width)]
-    # Six terminal rows double the previous graph's vertical resolution.
+
+    # Six terminal rows provide twelve vertical sub-rows via ▀ and ▄.
     for row_index in range(6):
-        threshold = 6 - row_index
         glyphs = []
         row_colors: list[tuple[int, int, int] | None] = [None] * 6
-        for column in range(plot_width):
-            offset = column * 2
-            left_level, right_level = levels[offset], levels[offset + 1]
-            left = left_level >= threshold
-            right = right_level >= threshold
-            glyphs.append("█" if left and right else "▌" if left else "▐" if right else " ")
-            left_color, right_color = colors[offset], colors[offset + 1]
-            if left and right:
-                row_colors.append(tuple(round((a + b) / 2) for a, b in zip(left_color, right_color)))
-            elif left:
-                row_colors.append(left_color)
-            elif right:
-                row_colors.append(right_color)
-            else:
-                row_colors.append(None)
+        upper_threshold = 12 - row_index * 2
+        lower_threshold = upper_threshold - 1
+        for column, level in enumerate(levels):
+            upper = level >= upper_threshold
+            lower = level >= lower_threshold
+            glyphs.append("█" if upper and lower else "▀" if upper else "▄" if lower else " ")
+            row_colors.append(colors[column] if upper or lower else None)
         label_value = maximum - (span * row_index / 5 if span > 0.000001 else 0)
         rows.append(axis(label_value) + "".join(glyphs))
         color_rows.append(row_colors)
-    rows.append("      └" + "─" * plot_width + "→ t")
+
+    # The vertical axis occupies column 5; the horizontal baseline starts there.
+    rows.append("     └" + "─" * plot_width + "→ t")
     color_rows.append([None] * len(rows[-1]))
     return rows, color_rows
 
