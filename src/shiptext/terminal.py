@@ -339,7 +339,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 if show_depth:
                     brightness = 1.0 - min(max(ship.depth, 0.0), 1.0)
                     foreground = tuple(round(channel * brightness) for channel in foreground)
-                alpha = ship.alpha * edge_alpha
+                # distance alpha is itself derived from lifetime/depth. Depth
+                # is shaded through RGB below, so using both cues double-applies it.
+                alpha = (1.0 if config.alpha_type == "distance" else ship.alpha) * edge_alpha
                 output_char = char if show_shapes else " "
                 mixed = tuple(round(bg*(1.0-alpha)+fg*alpha) for bg,fg in zip(blend_rgb,foreground))
                 frame[row][col] = (output_char,
