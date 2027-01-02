@@ -62,7 +62,7 @@ class TrailTests(unittest.TestCase):
         self.assertTrue(any(p.char == "A" for p in animation.trails))
 
     def test_trail_survives_the_ship_that_created_it(self):
-        config = Config(trail="trail", lifetime_min=1.0, lifetime_max=1.0,
+        config = Config(trail="trail", spawn_rate=0.0, lifetime_min=1.0, lifetime_max=1.0,
                         fade_in=0.0, fade_out=0.0)
         animation = Animation(config)
         animation.spawn({
