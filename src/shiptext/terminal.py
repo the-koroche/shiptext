@@ -634,9 +634,12 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             output.append("".join(cell[0] for cell in row[column:end]))
             if rgb is not None or bold or bg_rgb is not None: output.append(term.normal)
             column=end
-    output_build_ms = (time.perf_counter() - draw_started) * 1000.0
+    output_compose_ms = (time.perf_counter() - draw_started) * 1000.0
+    join_started = time.perf_counter()
     output_text = "".join(output)
+    output_join_ms = (time.perf_counter() - join_started) * 1000.0
     output_characters = len(output_text)
+    output_bytes = len(output_text.encode("utf-8"))
     output_fragments = len(output)
     output_started = time.perf_counter()
     sys.stdout.write(output_text)
@@ -646,11 +649,13 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         debug_text += ("\n\nTerminal output:\n"
                        f"Output fragments: {output_fragments}\n"
                        f"Style runs: {output_runs}\n"
-                       f"Output characters: {output_characters}")
+                       f"Output characters: {output_characters}\n"
+                       f"Output bytes (UTF-8): {output_bytes}\n"
+                       f"Join time: {output_join_ms:.3f} ms")
     return {"Simulation":float(stats.get("simulation_ms",0.0)),
             **{name: value * 1000.0 for name, value in section_times.items()},
-            "Render":render_ms,"Draw":output_build_ms + output_ms,
-            "Draw composition":output_build_ms,"Terminal output":output_ms,
+            "Render":render_ms,"Draw":output_compose_ms + output_join_ms + output_ms,
+            "Draw composition":output_compose_ms + output_join_ms,"Terminal output":output_ms,
             "debug_text":debug_text if config.info == "detailed" else ""}
 
 
