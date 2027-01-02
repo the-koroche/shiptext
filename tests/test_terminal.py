@@ -144,6 +144,8 @@ class QuitKeyTests(unittest.TestCase):
         self.assertTrue(_is_info_key("I"))
         self.assertTrue(_is_restart_key("r"))
         self.assertTrue(_is_restart_key("R"))
+        self.assertTrue(terminal_module._is_fill_key("f"))
+        self.assertTrue(terminal_module._is_fill_key("F"))
         self.assertTrue(_is_copy_info_key("c"))
         self.assertTrue(_is_copy_info_key("C"))
         self.assertFalse(_is_copy_info_key("с"))
