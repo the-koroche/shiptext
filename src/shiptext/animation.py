@@ -548,9 +548,8 @@ class Animation:
 
         flame_color = self._color(self.config.trail_color)
         _, shape_height = shape_dimensions(ship.shape)
-        # Keep the flame glyphs together: they turn into gray, drifting smoke
-        # before fading completely into the background.
-        flame_y = ship.y + shape_height + 1
+        # Spawn immediately below the ship's last occupied row.
+        flame_y = ship.y + shape_height
         for sample_x in samples:
             for _ in range(self.config.trail_width):
                 spread = random.randint(0, self.config.trail_width - 1)

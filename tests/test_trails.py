@@ -95,7 +95,7 @@ class TrailTests(unittest.TestCase):
         particles = animation.trails
         self.assertTrue(particles)
         self.assertTrue(all(p.fire for p in particles))
-        self.assertTrue(all(p.y == ship.y + 2 for p in particles))
+        self.assertTrue(all(p.y == ship.y + 1 for p in particles))
         particle = particles[0]
         self.assertEqual(particle.rendered_color, (255, 0, 0))
 
