@@ -131,39 +131,51 @@ class NumpyBlendTests(unittest.TestCase):
 
 
 class FrameBufferTests(unittest.TestCase):
-    def test_prepare_reuses_rows_and_resets_previous_frame(self):
+    def test_prepare_reuses_planes_and_resets_previous_frame(self):
         buffer = _FrameBuffer()
-        rows, italic = buffer.prepare(3, 2, (0, 0, 0))
-        first_row = rows[0]
-        rows[0][0] = ("X", (255, 0, 0), True, (0, 0, 0))
+        chars, foregrounds, bolds, backgrounds, italic = buffer.prepare(3, 2, (0, 0, 0))
+        first_row = chars[0]
+        chars[0][0] = "X"
+        foregrounds[0][0] = (255, 0, 0)
+        bolds[0][0] = True
+        backgrounds[0][0] = (1, 2, 3)
         italic.add((0, 0))
 
-        next_rows, next_italic = buffer.prepare(3, 2, (0, 0, 0))
+        next_chars, next_foregrounds, next_bolds, next_backgrounds, next_italic = buffer.prepare(
+            3, 2, (0, 0, 0)
+        )
 
-        self.assertIs(next_rows[0], first_row)
-        self.assertEqual(next_rows[0], [(" ", None, False, (0, 0, 0))] * 3)
+        self.assertIs(next_chars[0], first_row)
+        self.assertEqual(next_chars[0], [" "] * 3)
+        self.assertEqual(next_foregrounds[0], [None] * 3)
+        self.assertEqual(next_bolds[0], [False] * 3)
+        self.assertEqual(next_backgrounds[0], [(0, 0, 0)] * 3)
         self.assertIs(next_italic, italic)
         self.assertEqual(next_italic, set())
 
     def test_prepare_rebuilds_storage_when_dimensions_change(self):
         buffer = _FrameBuffer()
-        rows, _ = buffer.prepare(2, 2, None)
-        previous_row = rows[0]
+        chars, _, _, _, _ = buffer.prepare(2, 2, None)
+        previous_row = chars[0]
 
-        resized_rows, _ = buffer.prepare(4, 1, None)
+        resized_chars, resized_foregrounds, resized_bolds, resized_backgrounds, _ = buffer.prepare(
+            4, 1, None
+        )
 
-        self.assertEqual((len(resized_rows), len(resized_rows[0])), (1, 4))
-        self.assertIsNot(resized_rows[0], previous_row)
+        self.assertEqual((len(resized_chars), len(resized_chars[0])), (1, 4))
+        self.assertEqual((len(resized_foregrounds[0]), len(resized_bolds[0]),
+                          len(resized_backgrounds[0])), (4, 4, 4))
+        self.assertIsNot(resized_chars[0], previous_row)
 
     def test_prepare_updates_background_for_reused_storage(self):
         buffer = _FrameBuffer()
-        rows, _ = buffer.prepare(2, 1, (0, 0, 0))
-        previous_row = rows[0]
+        _, _, _, backgrounds, _ = buffer.prepare(2, 1, (0, 0, 0))
+        previous_row = backgrounds[0]
 
-        next_rows, _ = buffer.prepare(2, 1, (12, 34, 56))
+        _, _, _, next_backgrounds, _ = buffer.prepare(2, 1, (12, 34, 56))
 
-        self.assertIs(next_rows[0], previous_row)
-        self.assertEqual(next_rows[0], [(" ", None, False, (12, 34, 56))] * 2)
+        self.assertIs(next_backgrounds[0], previous_row)
+        self.assertEqual(next_backgrounds[0], [(12, 34, 56)] * 2)
 
 
 class QuitKeyTests(unittest.TestCase):

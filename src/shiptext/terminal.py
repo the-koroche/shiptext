@@ -330,14 +330,16 @@ def _frametime_graph_cached(samples: tuple[float, ...], width: int,
     return rows, color_rows
 
 class _FrameBuffer:
-    """Reusable render buffer whose row storage survives between frames."""
+    """Reusable frame storage with characters and styles kept in separate planes."""
 
     def __init__(self) -> None:
         self.width = 0
         self.height = 0
         self.background_rgb = None
-        self.blank_row = []
-        self.rows = []
+        self.chars = []
+        self.foregrounds = []
+        self.bolds = []
+        self.backgrounds = []
         self.italic_cells: set[tuple[int, int]] = set()
 
     def prepare(self, width: int, height: int,
@@ -347,18 +349,28 @@ class _FrameBuffer:
         if dimensions_changed:
             self.width, self.height = width, height
             self.background_rgb = background_rgb
-            blank_cell = (" ", None, False, background_rgb)
-            self.blank_row = [blank_cell] * width
-            self.rows = [self.blank_row.copy() for _ in range(height)]
+            self.chars = [[" "] * width for _ in range(height)]
+            self.foregrounds = [[None] * width for _ in range(height)]
+            self.bolds = [[False] * width for _ in range(height)]
+            self.backgrounds = [[background_rgb] * width for _ in range(height)]
         else:
             if background_changed:
                 self.background_rgb = background_rgb
-                blank_cell = (" ", None, False, background_rgb)
-                self.blank_row[:] = [blank_cell] * width
-            for row in self.rows:
-                row[:] = self.blank_row
+            blank_background = [background_rgb] * width
+            for row in self.backgrounds:
+                row[:] = blank_background
+            blank_chars = [" "] * width
+            blank_foregrounds = [None] * width
+            blank_bolds = [False] * width
+            for row in self.chars:
+                row[:] = blank_chars
+            for row in self.foregrounds:
+                row[:] = blank_foregrounds
+            for row in self.bolds:
+                row[:] = blank_bolds
         self.italic_cells.clear()
-        return self.rows, self.italic_cells
+        return (self.chars, self.foregrounds, self.bolds,
+                self.backgrounds, self.italic_cells)
 
 
 def _draw(term: Terminal, animation: Animation, config: Config,
@@ -384,19 +396,24 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     frame_background_rgb = background_rgb if show_color else (0, 0, 0)
     blend_rgb = (blend_background_rgb or background_rgb or (0, 0, 0)) if show_color else (0, 0, 0)
     if frame_buffer is None:
-        frame: list[list[tuple[str, tuple[int, int, int] | None, bool, tuple[int, int, int] | None]]] = [
-            [(" ", None, False, frame_background_rgb) for _ in range(width)] for _ in range(height)
-        ]
+        chars = [[" "] * width for _ in range(height)]
+        foregrounds = [[None] * width for _ in range(height)]
+        bolds = [[False] * width for _ in range(height)]
+        backgrounds = [[frame_background_rgb] * width for _ in range(height)]
         italic_cells: set[tuple[int, int]] = set()
     else:
-        frame, italic_cells = frame_buffer.prepare(width, height, frame_background_rgb)
+        chars, foregrounds, bolds, backgrounds, italic_cells = frame_buffer.prepare(
+            width, height, frame_background_rgb
+        )
     section_times = {"Ships": 0.0, "Depth": 0.0, "Fade": 0.0, "Trails": 0.0}
     stars_started = time.perf_counter()
     if getattr(config, "stars", False) is True:
         star_rgb = parse_color(config.stars_color) if show_color else (255, 255, 255)
         for star_x, star_y, symbol in animation.stars:
             if 0 <= star_x < width and 0 <= star_y < height:
-                frame[star_y][star_x] = (symbol, star_rgb, False, frame_background_rgb)
+                chars[star_y][star_x] = symbol
+                foregrounds[star_y][star_x] = star_rgb
+                bolds[star_y][star_x] = False
     stars_ms = (time.perf_counter() - stars_started) * 1000.0
 
     # Most particles emitted by one ship share the same color/depth settings.
@@ -421,7 +438,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             particle = item
             py = round(particle.y)
             if 0 <= particle.x < width and 0 <= py < height:
-                old_char, old_rgb, old_bold, old_bg = frame[py][particle.x]
+                old_rgb = foregrounds[py][particle.x]
+                old_bg = backgrounds[py][particle.x]
                 color_key = (particle.color, particle.trail_alpha, particle.depth, show_color, show_depth)
                 foreground = trail_foreground_cache.get(color_key)
                 if foreground is None:
@@ -438,9 +456,11 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                     mixed = tuple(round(bg * (1.0-alpha) + fg*alpha)
                                   for bg, fg in zip(base, foreground))
                     if alpha >= 0.5 or old_rgb is None:
-                        frame[py][particle.x] = (char, mixed, bool(sum(mixed)>128), old_bg)
+                        chars[py][particle.x] = char
+                        foregrounds[py][particle.x] = mixed
+                        bolds[py][particle.x] = bool(sum(mixed)>128)
                     else:
-                        frame[py][particle.x] = (old_char, mixed, old_bold, old_bg)
+                        foregrounds[py][particle.x] = mixed
             continue
 
         ship = item
@@ -475,18 +495,18 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 mixed_colors = _blend_rgb_batch(blend_rgb, foreground, alpha, len(columns))
                 for col, output_char, mixed_array in zip(columns, output_characters, mixed_colors):
                     mixed = tuple(int(channel) for channel in mixed_array)
-                    frame[row][col] = (output_char,
-                        mixed if output_char != " " else None,
-                        bool(sum(mixed)>128) if output_char != " " else False,
-                        mixed if output_char == " " else frame_background_rgb)
+                    chars[row][col] = output_char
+                    foregrounds[row][col] = mixed if output_char != " " else None
+                    bolds[row][col] = bool(sum(mixed)>128) if output_char != " " else False
+                    backgrounds[row][col] = mixed if output_char == " " else frame_background_rgb
             else:
                 for col, output_char in zip(columns, output_characters):
                     mixed = tuple(round(bg*(1.0-alpha)+fg*alpha)
                                   for bg, fg in zip(blend_rgb, foreground))
-                    frame[row][col] = (output_char,
-                        mixed if output_char != " " else None,
-                        bool(sum(mixed)>128) if output_char != " " else False,
-                        mixed if output_char == " " else frame_background_rgb)
+                    chars[row][col] = output_char
+                    foregrounds[row][col] = mixed if output_char != " " else None
+                    bolds[row][col] = bool(sum(mixed)>128) if output_char != " " else False
+                    backgrounds[row][col] = mixed if output_char == " " else frame_background_rgb
     if current_kind == "trail":
         section_times["Trails"] += time.perf_counter() - segment_started
     elif current_kind == "ship":
@@ -505,7 +525,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                       f"Ships destroyed: {stats.get('destroyed_10s',0)}/10s"]
             for row, label in enumerate(labels[:height]):
                 for col, char in enumerate(label[:width]):
-                    frame[row][col] = (char, (255,255,255), True, frame_background_rgb)
+                    chars[row][col] = char
+                    foregrounds[row][col] = (255,255,255)
+                    bolds[row][col] = True
 
             simulation_children = [(name, value, [])
                                    for name, value in stats.get("simulation_profile", [])]
@@ -580,7 +602,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                     continue
                 line_text, line_color = line
                 for col, char in enumerate(line_text[:width]):
-                    frame[row][col] = (char, line_color, True, frame_background_rgb)
+                    chars[row][col] = char
+                    foregrounds[row][col] = line_color
+                    bolds[row][col] = True
 
             if flag_row >= len(labels) and flag_row < height:
                 column = 0
@@ -590,12 +614,18 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                     for char in label:
                         if column >= width:
                             break
-                        frame[flag_row][column] = (char, foreground, enabled, background)
+                        chars[flag_row][column] = char
+                        foregrounds[flag_row][column] = foreground
+                        bolds[flag_row][column] = enabled
+                        backgrounds[flag_row][column] = background
                         if not enabled:
                             italic_cells.add((flag_row, column))
                         column += 1
                     if index < len(flag_segments) - 1 and column < width:
-                        frame[flag_row][column] = (" ", (128, 128, 128), False, (0, 0, 0))
+                        chars[flag_row][column] = " "
+                        foregrounds[flag_row][column] = (128, 128, 128)
+                        bolds[flag_row][column] = False
+                        backgrounds[flag_row][column] = (0, 0, 0)
                         italic_cells.add((flag_row, column))
                         column += 1
 
@@ -605,12 +635,16 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                     continue
                 for col, char in enumerate(line[:width]):
                     color = graph_colors[index][col] if col < len(graph_colors[index]) else None
-                    frame[row][col] = (char, color or (255,255,255), True, frame_background_rgb)
+                    chars[row][col] = char
+                    foregrounds[row][col] = color or (255,255,255)
+                    bolds[row][col] = True
 
         else:
             label=f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
             for col,char in enumerate(label[:width]):
-                frame[0][col]=(char,(255,255,255),True,frame_background_rgb)
+                chars[0][col] = char
+                foregrounds[0][col] = (255,255,255)
+                bolds[0][col] = True
 
     draw_started=time.perf_counter()
     output=[term.clear] if clear_screen else []
@@ -622,26 +656,28 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     for italic_row, italic_column in italic_cells:
         italic_columns_by_row.setdefault(italic_row, set()).add(italic_column)
 
-    for row_index,row in enumerate(frame):
-        output.append(term.move_xy(origin_x,origin_y+row_index))
-        # Extract characters once per row instead of creating a generator and
-        # joining every individual style run.
-        row_text = "".join(cell[0] for cell in row)
+    for row_index, row_chars in enumerate(chars):
+        output.append(term.move_xy(origin_x, origin_y + row_index))
+        row_text = "".join(row_chars)
+        row_foregrounds = foregrounds[row_index]
+        row_bolds = bolds[row_index]
+        row_backgrounds = backgrounds[row_index]
         italic_columns = italic_columns_by_row.get(row_index)
-        column=0
-        while column<width:
+        column = 0
+        while column < width:
             output_runs += 1
-            char,rgb,bold,bg_rgb=row[column]
+            rgb = row_foregrounds[column]
+            bold = row_bolds[column]
+            bg_rgb = row_backgrounds[column]
             italic = italic_columns is not None and column in italic_columns
-            end=column+1
-            while end<width:
-                next_cell = row[end]
-                if (next_cell[1] != rgb or next_cell[2] != bold
-                        or next_cell[3] != bg_rgb):
+            end = column + 1
+            while end < width:
+                if (row_foregrounds[end] != rgb or row_bolds[end] != bold
+                        or row_backgrounds[end] != bg_rgb):
                     break
                 if italic_columns is not None and (end in italic_columns) != italic:
                     break
-                end+=1
+                end += 1
             output.append(term.normal)
             if rgb is not None: output.append(_color_sequence(term,rgb))
             if bg_rgb is not None and term.does_styling: output.append(term.on_color_rgb(*bg_rgb))
