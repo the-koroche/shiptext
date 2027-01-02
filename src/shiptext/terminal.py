@@ -405,12 +405,18 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         chars, foregrounds, bolds, backgrounds, italic_cells = frame_buffer.prepare(
             width, height, frame_background_rgb
         )
+    overlay_mask_ms = 0.0
+
     def clear_overlay_row(row: int) -> None:
+        nonlocal overlay_mask_ms
+        mask_started = time.perf_counter()
         chars[row][:] = [" "] * width
         foregrounds[row][:] = [None] * width
         bolds[row][:] = [False] * width
-        backgrounds[row][:] = [frame_background_rgb] * width
+        # Information rows are opaque: never let ship blocks show through.
+        backgrounds[row][:] = [(0, 0, 0)] * width
         italic_cells.difference_update((row, col) for col in range(width))
+        overlay_mask_ms += (time.perf_counter() - mask_started) * 1000.0
 
     section_times = {"Ships": 0.0, "Depth": 0.0, "Fade": 0.0, "Trails": 0.0}
     stars_started = time.perf_counter()
@@ -543,6 +549,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                                getattr(animation, "last_visible_profile", [])]
                               if isinstance(animation, Animation) else [])
             render_children = [("Stars", stars_ms, [])]
+            if overlay_mask_ms > 0:
+                render_children.append(("Overlay masking", overlay_mask_ms, []))
             if section_times["Ships"] > 0:
                 render_children.append(("Ships", section_times["Ships"] * 1000.0, []))
             if show_depth and section_times["Depth"] > 0:
