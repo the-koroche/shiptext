@@ -144,7 +144,7 @@ Info levels:
   breakdown with a rolling frametime graph. The breakdown reports Simulation, Ships, Depth (when enabled),
   Fade (when enabled), Trails (when visible), Render, and Draw in descending
   time order. Draw is displayed from the preceding frame because its duration
-  is only known after terminal output has completed. The frametime graph appears below the timing breakdown, followed by the current Shapes, Depth, Fade, Trails, Color, and Stars states.
+  is only known after terminal output has completed. The frametime graph appears below the timing breakdown, followed by the current Shapes, Depth, Fade, Trails, Color, and Stars states. Each bar represents the maximum frametime of five consecutive frames; the visible history determines the dynamic vertical scale, with green marking the lowest value and red the highest.
 
 The 1% low FPS value is calculated from frame-time samples in a rolling
 window. The destruction count covers a rolling 10-second window. Render
