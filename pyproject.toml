@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["blessed>=1.26.0"]
+dependencies = ["blessed>=1.26.0", "numpy>=2.0.0"]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]

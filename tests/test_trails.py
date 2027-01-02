@@ -142,6 +142,27 @@ class TrailTests(unittest.TestCase):
         self.assertEqual(far_ship.depth, 1.0)
         self.assertEqual(near_ship.depth, 0.0)
 
+    def test_scene_objects_group_particles_by_depth_preserving_draw_order(self):
+        from shiptext.animation import TrailParticle
+        config = Config(trail="trail", lifetime_min=1.0, lifetime_max=5.0)
+        animation = Animation(config)
+        far_ship = animation.spawn({"shape": "F", "x": 1, "y": 0, "lifetime": 5.0}, 10, 2)
+        near_ship = animation.spawn({"shape": "N", "x": 1, "y": 1, "lifetime": 1.0}, 10, 2)
+        far_particle_a = TrailParticle(1, 0, "a", (255, 255, 255), far_ship.depth, 2.0)
+        far_particle_b = TrailParticle(2, 0, "b", (255, 255, 255), far_ship.depth, 2.0)
+        middle_particle = TrailParticle(3, 0, "m", (255, 255, 255), 0.5, 2.0)
+        animation.trails.extend([far_particle_a, far_particle_b, middle_particle])
+
+        objects = list(animation.visible_objects())
+
+        self.assertEqual(objects, [
+            ("ship", far_ship),
+            ("trail", far_particle_a),
+            ("trail", far_particle_b),
+            ("trail", middle_particle),
+            ("ship", near_ship),
+        ])
+
     def test_renderer_draws_persistent_trail_particles(self):
         config = Config(trail="trail", trail_alpha=0.4, info="off")
         animation = Animation(config)

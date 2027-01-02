@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import signal
 import sys
+from datetime import datetime
 from functools import lru_cache
 import time
 from collections import deque
+
+import numpy as np
 from contextlib import contextmanager
 
 try:
@@ -171,8 +174,86 @@ def _dispatch(request: dict, config: Config, control: ControlServer,
     return False
 
 
+_NUMPY_BLEND_THRESHOLD = 16
+
+
+def _blend_rgb_batch(base_rgb: tuple[int, int, int],
+                     foreground_rgb: tuple[int, int, int],
+                     alpha: float, count: int) -> np.ndarray:
+    """Blend one RGB color over many cells using NumPy's vectorized ufuncs."""
+    base = np.asarray(base_rgb, dtype=np.float64)
+    foreground = np.asarray(foreground_rgb, dtype=np.float32)
+    mixed = base * (1.0 - alpha) + foreground * alpha
+    return np.broadcast_to(np.rint(mixed).astype(np.uint8), (count, 3))
+
+
 def _color_sequence(term: Terminal, rgb: tuple[int, int, int]) -> str:
     return term.color_rgb(*rgb) if term.does_styling else ""
+
+
+def _interpolate_palette(value: float) -> tuple[int, int, int]:
+    """Interpolate the shared performance palette at a 0..1 ratio."""
+    stops = ((0.0, (147, 51, 234)), (0.30, (239, 68, 68)),
+             (0.60, (250, 204, 21)), (0.90, (16, 185, 129)),
+             (1.0, (6, 182, 212)))
+    value = min(max(value, 0.0), 1.0)
+    for index in range(1, len(stops)):
+        upper, upper_color = stops[index]
+        lower, lower_color = stops[index - 1]
+        if value <= upper:
+            amount = (value - lower) / (upper - lower)
+            return tuple(round(a + (b - a) * amount)
+                         for a, b in zip(lower_color, upper_color))
+    return stops[-1][1]
+
+
+def _timing_color(ratio: float) -> tuple[int, int, int]:
+    """Color a timing by the remaining fraction of the target frame budget."""
+    return _interpolate_palette(1.0 - max(0.0, ratio))
+
+
+def _performance_color(performance: float) -> tuple[int, int, int]:
+    """Map achieved FPS relative to target FPS to the shared color palette."""
+    return _interpolate_palette(performance)
+
+
+def _timing_tree_lines(frame_ms: float, target_fps: float,
+                       sections: list[tuple[str, float, list]]) -> list[tuple[str, tuple[int, int, int]]]:
+    """Format ordered, recursively nested timings as a colored branch tree."""
+    budget_ms = 1000.0 / target_fps if target_fps > 0 else 0.0
+    performance = (1000.0 / frame_ms / target_fps) if frame_ms > 0 and target_fps > 0 else 1.0
+    lines = [(f"Frame: {frame_ms:7.3f} ms", _performance_color(performance))]
+
+    def append_nodes(nodes: list, prefix: str = "") -> None:
+        for index, (name, elapsed_ms, children) in enumerate(nodes):
+            last = index == len(nodes) - 1
+            connector = "└─ " if last else "├─ "
+            ratio = elapsed_ms / budget_ms if budget_ms > 0 else 0.0
+            lines.append((f"{prefix}{connector}{name}: {elapsed_ms:7.3f} ms",
+                          _timing_color(ratio)))
+            if children:
+                append_nodes(children, prefix + ("   " if last else "│  "))
+
+    append_nodes(sections)
+    return lines
+
+
+def _is_copy_info_key(key: str) -> bool:
+    return key in ("c", "C")
+
+def _write_debug_report(term: Terminal, report: str) -> None:
+    """Write the report to the normal screen when stderr is the terminal."""
+    restore_fullscreen = sys.stdout.isatty() and sys.stderr.isatty()
+    if restore_fullscreen:
+        sys.stdout.write(term.exit_fullscreen)
+        sys.stdout.flush()
+    try:
+        sys.stderr.write(report + "\n")
+        sys.stderr.flush()
+    finally:
+        if restore_fullscreen:
+            sys.stdout.write(term.enter_fullscreen)
+            sys.stdout.flush()
 
 
 def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
@@ -213,17 +294,7 @@ def _frametime_graph_cached(samples: tuple[float, ...], width: int,
             performance = 1.0
         else:
             performance = 1000.0 / (frame_time_ms * target_fps)
-        if performance >= 1.0:
-            return (0, 200, 0)
-        if performance >= 0.75:
-            amount = (1.0 - performance) / 0.25
-            start, end = (0, 200, 0), (255, 220, 0)
-        elif performance >= 0.40:
-            amount = (0.75 - performance) / 0.35
-            start, end = (255, 220, 0), (255, 0, 0)
-        else:
-            return (255, 0, 0)
-        return tuple(round(a + (b - a) * amount) for a, b in zip(start, end))
+        return _performance_color(performance)
 
     padding = plot_width - len(values)
     colors = [None] * padding + [color_for(value) for value in values]
@@ -258,12 +329,45 @@ def _frametime_graph_cached(samples: tuple[float, ...], width: int,
     color_rows.append([None] * len(rows[-1]))
     return rows, color_rows
 
+class _FrameBuffer:
+    """Reusable render buffer whose row storage survives between frames."""
+
+    def __init__(self) -> None:
+        self.width = 0
+        self.height = 0
+        self.background_rgb = None
+        self.blank_row = []
+        self.rows = []
+        self.italic_cells: set[tuple[int, int]] = set()
+
+    def prepare(self, width: int, height: int,
+                background_rgb: tuple[int, int, int] | None):
+        dimensions_changed = (width != self.width or height != self.height)
+        background_changed = background_rgb != self.background_rgb
+        if dimensions_changed:
+            self.width, self.height = width, height
+            self.background_rgb = background_rgb
+            blank_cell = (" ", None, False, background_rgb)
+            self.blank_row = [blank_cell] * width
+            self.rows = [self.blank_row.copy() for _ in range(height)]
+        else:
+            if background_changed:
+                self.background_rgb = background_rgb
+                blank_cell = (" ", None, False, background_rgb)
+                self.blank_row[:] = [blank_cell] * width
+            for row in self.rows:
+                row[:] = self.blank_row
+        self.italic_cells.clear()
+        return self.rows, self.italic_cells
+
+
 def _draw(term: Terminal, animation: Animation, config: Config,
           fps: float, width: int, height: int,
           background_rgb: tuple[int, int, int] | None = None,
           blend_background_rgb: tuple[int, int, int] | None = None,
           origin_x: int = 0, origin_y: int = 0,
-          clear_screen: bool = False, diagnostics: dict | None = None) -> dict[str, float]:
+          clear_screen: bool = False, diagnostics: dict | None = None,
+          frame_buffer: _FrameBuffer | None = None) -> dict[str, object]:
     if width <= 0 or height <= 0:
         return {}
 
@@ -279,33 +383,54 @@ def _draw(term: Terminal, animation: Animation, config: Config,
     frame_started = time.perf_counter()
     frame_background_rgb = background_rgb if show_color else (0, 0, 0)
     blend_rgb = (blend_background_rgb or background_rgb or (0, 0, 0)) if show_color else (0, 0, 0)
-    italic_cells: set[tuple[int, int]] = set()
-    frame: list[list[tuple[str, tuple[int, int, int] | None, bool, tuple[int, int, int] | None]]] = [
-        [(" ", None, False, frame_background_rgb) for _ in range(width)] for _ in range(height)
-    ]
+    if frame_buffer is None:
+        frame: list[list[tuple[str, tuple[int, int, int] | None, bool, tuple[int, int, int] | None]]] = [
+            [(" ", None, False, frame_background_rgb) for _ in range(width)] for _ in range(height)
+        ]
+        italic_cells: set[tuple[int, int]] = set()
+    else:
+        frame, italic_cells = frame_buffer.prepare(width, height, frame_background_rgb)
     section_times = {"Ships": 0.0, "Depth": 0.0, "Fade": 0.0, "Trails": 0.0}
-
+    stars_started = time.perf_counter()
     if getattr(config, "stars", False) is True:
         star_rgb = parse_color(config.stars_color) if show_color else (255, 255, 255)
         for star_x, star_y, symbol in animation.stars:
             if 0 <= star_x < width and 0 <= star_y < height:
                 frame[star_y][star_x] = (symbol, star_rgb, False, frame_background_rgb)
+    stars_ms = (time.perf_counter() - stars_started) * 1000.0
 
+    # Most particles emitted by one ship share the same color/depth settings.
+    # Cache their depth/alpha-adjusted foreground RGB instead of rebuilding it
+    # for every particle on every frame.
+    trail_foreground_cache = {}
     visible_objects = (animation.visible_objects() if isinstance(animation, Animation)
                        else (("ship", ship) for ship, _ in animation.visible_ships()))
+    current_kind = None
+    segment_started = time.perf_counter()
     for kind, item in visible_objects:
+        if kind != current_kind:
+            if current_kind == "trail":
+                section_times["Trails"] += time.perf_counter() - segment_started
+            elif current_kind == "ship":
+                section_times["Depth" if show_depth else "Ships"] += time.perf_counter() - segment_started
+            current_kind = kind
+            segment_started = time.perf_counter()
         if kind == "trail":
             if not show_trails:
                 continue
-            started = time.perf_counter()
             particle = item
             py = round(particle.y)
             if 0 <= particle.x < width and 0 <= py < height:
                 old_char, old_rgb, old_bold, old_bg = frame[py][particle.x]
-                foreground = particle.color if show_color else (255, 255, 255)
-                foreground = tuple(round(channel * particle.trail_alpha) for channel in foreground)
-                if show_depth:
-                    foreground = tuple(round(channel * particle.brightness) for channel in foreground)
+                color_key = (particle.color, particle.trail_alpha, particle.depth, show_color, show_depth)
+                foreground = trail_foreground_cache.get(color_key)
+                if foreground is None:
+                    foreground = particle.color if show_color else (255, 255, 255)
+                    foreground = tuple(round(channel * particle.trail_alpha) for channel in foreground)
+                    if show_depth:
+                        brightness = 1.0 - min(max(particle.depth, 0.0), 1.0)
+                        foreground = tuple(round(channel * brightness) for channel in foreground)
+                    trail_foreground_cache[color_key] = foreground
                 char = particle.char
                 alpha = particle.alpha * (particle.fade_alpha if show_fade else 1.0)
                 if alpha > 0.01:
@@ -316,67 +441,94 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                         frame[py][particle.x] = (char, mixed, bool(sum(mixed)>128), old_bg)
                     else:
                         frame[py][particle.x] = (old_char, mixed, old_bold, old_bg)
-            section_times["Trails"] += time.perf_counter() - started
             continue
 
         ship = item
         x = round(ship.x)
         edge_alpha = 1.0
         if show_fade:
-            fade_started = time.perf_counter()
             edge_alpha = ship.edge_alpha(width, config.fade_in * ship.fade_in_factor,
                                           config.fade_out * ship.fade_out_factor)
-            section_times["Fade"] += time.perf_counter() - fade_started
-        started = time.perf_counter()
         for row_offset, line in enumerate(ship.shape.split("\n")):
             row = ship.y + row_offset
             if not 0 <= row < height:
                 continue
+            foreground = ship.color if show_color else (255, 255, 255)
+            if show_depth:
+                brightness = 1.0 - min(max(ship.depth, 0.0), 1.0)
+                foreground = tuple(round(channel * brightness) for channel in foreground)
+            # distance alpha is itself derived from lifetime/depth. Depth
+            # is shaded through RGB below, so using both cues double-applies it.
+            alpha = (1.0 if config.alpha_type == "distance" else ship.alpha) * edge_alpha
+            output_characters = []
+            columns = []
             for col_offset, char in enumerate(line):
                 col = x + col_offset
-                if not 0 <= col < width or char == " ":
-                    continue
-                foreground = ship.color if show_color else (255, 255, 255)
-                if show_depth:
-                    brightness = 1.0 - min(max(ship.depth, 0.0), 1.0)
-                    foreground = tuple(round(channel * brightness) for channel in foreground)
-                # distance alpha is itself derived from lifetime/depth. Depth
-                # is shaded through RGB below, so using both cues double-applies it.
-                alpha = (1.0 if config.alpha_type == "distance" else ship.alpha) * edge_alpha
-                output_char = char if show_shapes else " "
-                mixed = tuple(round(bg*(1.0-alpha)+fg*alpha) for bg,fg in zip(blend_rgb,foreground))
-                frame[row][col] = (output_char,
-                    mixed if output_char != " " else None,
-                    bool(sum(mixed)>128) if output_char != " " else False,
-                    mixed if output_char == " " else frame_background_rgb)
-        ship_elapsed = time.perf_counter() - started
-        section_times["Depth" if show_depth else "Ships"] += ship_elapsed
+                if 0 <= col < width and char != " ":
+                    columns.append(col)
+                    output_characters.append(char if show_shapes else " ")
+
+            if not columns:
+                continue
+
+            if len(columns) >= _NUMPY_BLEND_THRESHOLD:
+                mixed_colors = _blend_rgb_batch(blend_rgb, foreground, alpha, len(columns))
+                for col, output_char, mixed_array in zip(columns, output_characters, mixed_colors):
+                    mixed = tuple(int(channel) for channel in mixed_array)
+                    frame[row][col] = (output_char,
+                        mixed if output_char != " " else None,
+                        bool(sum(mixed)>128) if output_char != " " else False,
+                        mixed if output_char == " " else frame_background_rgb)
+            else:
+                for col, output_char in zip(columns, output_characters):
+                    mixed = tuple(round(bg*(1.0-alpha)+fg*alpha)
+                                  for bg, fg in zip(blend_rgb, foreground))
+                    frame[row][col] = (output_char,
+                        mixed if output_char != " " else None,
+                        bool(sum(mixed)>128) if output_char != " " else False,
+                        mixed if output_char == " " else frame_background_rgb)
+    if current_kind == "trail":
+        section_times["Trails"] += time.perf_counter() - segment_started
+    elif current_kind == "ship":
+        section_times["Depth" if show_depth else "Ships"] += time.perf_counter() - segment_started
 
     render_ms = (time.perf_counter() - frame_started) * 1000.0
     stats = diagnostics or {}
+    debug_text = ""
     if config.info != "off" and width >= 12 and height:
         if config.info == "detailed":
             labels = [f"shiptext ({__version__})", f"{width}x{height} ({width*height})",
                       f"FPS: {fps:.0f}", f"FPS 1% low: {stats.get('low_fps',fps):.0f}",
                       f"Frame time: {stats.get('frametime_ms',0.0):.2f} ms",
                       f"Ships count: {len(animation.ships)}",
+                      f"Trails count: {len(animation.trails)}",
                       f"Ships destroyed: {stats.get('destroyed_10s',0)}/10s"]
             for row, label in enumerate(labels[:height]):
                 for col, char in enumerate(label[:width]):
                     frame[row][col] = (char, (255,255,255), True, frame_background_rgb)
 
-            timings = {"Simulation":stats.get("simulation_ms",0.0),
-                       "Ships":section_times["Ships"] * 1000.0,
-                       "Depth":section_times["Depth"] * 1000.0,
-                       "Fade":section_times["Fade"] * 1000.0,
-                       "Trails":section_times["Trails"] * 1000.0,
-                       "Render":render_ms, "Draw":stats.get("draw_ms",0.0)}
-            visible = [(name, value) for name, value in timings.items()
-                       if value > 0.0005 and (name != "Depth" or show_depth)
-                       and (name != "Fade" or show_fade)
-                       and (name != "Trails" or show_trails)]
-            visible.sort(key=lambda pair: pair[1], reverse=True)
-            timing_lines = [f"{name}: {value:7.3f} ms" for name, value in visible]
+            simulation_children = [(name, value, [])
+                                   for name, value in stats.get("simulation_profile", [])]
+            depth_children = ([(name, value, []) for name, value in
+                               getattr(animation, "last_visible_profile", [])]
+                              if isinstance(animation, Animation) else [])
+            render_children = [("Stars", stars_ms, [])]
+            if section_times["Ships"] > 0:
+                render_children.append(("Ships", section_times["Ships"] * 1000.0, []))
+            if show_depth and section_times["Depth"] > 0:
+                render_children.append(("Depth shading / ships", section_times["Depth"] * 1000.0, []))
+            if show_trails and (section_times["Trails"] > 0 or depth_children):
+                trails_children = [(name, value, []) for name, value, _ in depth_children]
+                trails_children.append(("Particle compositing", section_times["Trails"] * 1000.0, []))
+                trails_ms = sum(value for _, value, _ in trails_children)
+                render_children.append(("Trails pipeline", trails_ms, trails_children))
+            tree = [
+                ("Simulation", stats.get("simulation_ms", 0.0), simulation_children),
+                ("Render", render_ms, render_children),
+                ("Draw", stats.get("draw_ms", 0.0),
+                 [(name, value, []) for name, value in stats.get("draw_profile", [])]),
+            ]
+            timing_lines = _timing_tree_lines(stats.get("frametime_ms", 0.0), config.fps, tree)
             graph_lines, graph_colors = _frametime_graph(stats.get("frame_times_ms", []), width, config.fps)
             flag_segments = [
                 ("Shapes", show_shapes),
@@ -386,6 +538,34 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 ("Color", show_color),
                 ("Stars", getattr(config, "stars", False) is True),
             ]
+            enabled_flags = [name for name, enabled in flag_segments if enabled]
+            disabled_flags = [name for name, enabled in flag_segments if not enabled]
+            frame_ms = stats.get("frametime_ms", 0.0)
+            generated_at = datetime.now().astimezone()
+            debug_lines = [
+                "# Debug statistics info",
+                "",
+                f"Version: shiptext ({__version__})",
+                f"Timestamp: {int(generated_at.timestamp())}",
+                f"Date/time: {generated_at.isoformat(timespec='seconds')}",
+                "",
+                f"Resolution: {width}x{height} ({width * height})",
+                "",
+                f"FPS: {fps:.0f}",
+                f"FPS 1% low: {stats.get('low_fps', fps):.0f}",
+                f"Frame time: {frame_ms:.2f} ms",
+                "",
+                f"Ships count: {len(animation.ships)}",
+                f"Trails count: {len(animation.trails)}",
+                f"Ships destroyed: {stats.get('destroyed_10s', 0)}/10s",
+                "",
+                "Profiling:",
+                *(line for line, _ in timing_lines),
+                "",
+                f"Enabled: {', '.join(enabled_flags) if enabled_flags else '<none>'}",
+                f"Disabled: {', '.join(disabled_flags) if disabled_flags else '<none>'}",
+            ]
+            debug_text = "\n".join(debug_lines)
 
             # Keep the graph at the bottom, with the compact flag legend directly
             # above it and timing details above the legend.
@@ -398,8 +578,9 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 row = flag_row - len(timing_lines) + index
                 if row < len(labels):
                     continue
-                for col, char in enumerate(line[:width]):
-                    frame[row][col] = (char, (255,255,255), True, frame_background_rgb)
+                line_text, line_color = line
+                for col, char in enumerate(line_text[:width]):
+                    frame[row][col] = (char, line_color, True, frame_background_rgb)
 
             if flag_row >= len(labels) and flag_row < height:
                 column = 0
@@ -425,6 +606,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 for col, char in enumerate(line[:width]):
                     color = graph_colors[index][col] if col < len(graph_colors[index]) else None
                     frame[row][col] = (char, color or (255,255,255), True, frame_background_rgb)
+
         else:
             label=f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
             for col,char in enumerate(label[:width]):
@@ -432,33 +614,69 @@ def _draw(term: Terminal, animation: Animation, config: Config,
 
     draw_started=time.perf_counter()
     output=[term.clear] if clear_screen else []
+    output_runs = 0
+
+    # Italic is only used by a small number of overlay cells. Group columns
+    # once per affected row so the hot path for ordinary rows does no set lookup.
+    italic_columns_by_row: dict[int, set[int]] = {}
+    for italic_row, italic_column in italic_cells:
+        italic_columns_by_row.setdefault(italic_row, set()).add(italic_column)
+
     for row_index,row in enumerate(frame):
         output.append(term.move_xy(origin_x,origin_y+row_index))
+        # Extract characters once per row instead of creating a generator and
+        # joining every individual style run.
+        row_text = "".join(cell[0] for cell in row)
+        italic_columns = italic_columns_by_row.get(row_index)
         column=0
         while column<width:
+            output_runs += 1
             char,rgb,bold,bg_rgb=row[column]
-            italic = (row_index, column) in italic_cells
+            italic = italic_columns is not None and column in italic_columns
             end=column+1
-            while (end<width and row[end][1:]==(rgb,bold,bg_rgb)
-                   and ((row_index, end) in italic_cells) == italic):
+            while end<width:
+                next_cell = row[end]
+                if (next_cell[1] != rgb or next_cell[2] != bold
+                        or next_cell[3] != bg_rgb):
+                    break
+                if italic_columns is not None and (end in italic_columns) != italic:
+                    break
                 end+=1
             output.append(term.normal)
             if rgb is not None: output.append(_color_sequence(term,rgb))
             if bg_rgb is not None and term.does_styling: output.append(term.on_color_rgb(*bg_rgb))
             if bold and term.does_styling: output.append(term.bold)
             if italic and term.does_styling: output.append(getattr(term, "italic", ""))
-            output.append("".join(cell[0] for cell in row[column:end]))
+            output.append(row_text[column:end])
             if rgb is not None or bold or bg_rgb is not None: output.append(term.normal)
             column=end
-    sys.stdout.write("".join(output))
+    output_compose_ms = (time.perf_counter() - draw_started) * 1000.0
+    join_started = time.perf_counter()
+    output_text = "".join(output)
+    output_join_ms = (time.perf_counter() - join_started) * 1000.0
+    output_characters = len(output_text)
+    output_bytes = len(output_text.encode("utf-8"))
+    output_fragments = len(output)
+    output_started = time.perf_counter()
+    sys.stdout.write(output_text)
     sys.stdout.flush()
+    output_ms = (time.perf_counter() - output_started) * 1000.0
+    if debug_text:
+        debug_text += ("\n\nTerminal output:\n"
+                       f"Output fragments: {output_fragments}\n"
+                       f"Style runs: {output_runs}\n"
+                       f"Output characters: {output_characters}\n"
+                       f"Output bytes (UTF-8): {output_bytes}\n"
+                       f"Join time: {output_join_ms:.3f} ms")
     return {"Simulation":float(stats.get("simulation_ms",0.0)),
             **{name: value * 1000.0 for name, value in section_times.items()},
-            "Render":render_ms,"Draw":(time.perf_counter()-draw_started)*1000.0}
+            "Render":render_ms,"Draw":output_compose_ms + output_join_ms + output_ms,
+            "Draw composition":output_compose_ms + output_join_ms,"Terminal output":output_ms,
+            "debug_text":debug_text if config.info == "detailed" else ""}
 
 
 def _is_quit_key(key: str) -> bool:
-    return key in ("q", "Q", "й", "Й")
+    return key in ("q", "Q")
 
 
 
@@ -476,15 +694,15 @@ def _visual_flag_for_key(key: str) -> str | None:
 
 
 def _is_info_key(key: str) -> bool:
-    return key in ("i", "I", "ш", "Ш")
+    return key in ("i", "I")
 
 
 def _is_restart_key(key: str) -> bool:
-    return key in ("r", "R", "к", "К")
+    return key in ("r", "R")
 
 
 def _is_fill_key(key: str) -> bool:
-    return key in ("f", "F", "а", "А")
+    return key in ("f", "F")
 
 
 def _is_pause_key(key: str) -> bool:
@@ -496,7 +714,7 @@ def _is_resume_key(key: str) -> bool:
 
 
 def _is_pause_toggle_key(key: str) -> bool:
-    return key in ("p", "P", "з", "З")
+    return key in ("p", "P")
 
 
 def _read_key(term: Terminal, block: bool) -> str:
@@ -518,6 +736,8 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
     destroyed_times = deque()
     state = {"paused": False, "stop": False}
     last_draw_ms = 0.0
+    last_draw_profile = []
+    last_debug_text = ""
     background_name = None
     background_rgb = None
     blend_background_rgb = (0, 0, 0)
@@ -526,6 +746,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
     last_viewport = (0, 0, max(1, initial_width), max(1, initial_height))
 
     simulation_ms = 0.0
+    frame_buffer = _FrameBuffer()
     with ControlServer(config.socket) as control:
         while not state["stop"]:
             key = _read_key(term, block)
@@ -544,6 +765,10 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     setattr(config, visual_flag, not getattr(config, visual_flag))
                 elif _is_info_key(key):
                     config.info = {"off": "simple", "simple": "detailed", "detailed": "off"}[config.info]
+                elif _is_copy_info_key(key) and config.info == "detailed":
+                    if last_debug_text:
+                        _write_debug_report(term, last_debug_text)
+                        redraw_requested = True
                 elif _is_restart_key(key):
                     previous_animation = animation
                     animation = Animation(config, *(ship_shapes or (None, None)), star_types=star_types)
@@ -625,7 +850,9 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                         low_fps = fps
                     diagnostics = {
                         "simulation_ms": simulation_ms if not state["paused"] else 0.0,
+                        "simulation_profile": list(animation.last_update_profile) if not state["paused"] else [],
                         "draw_ms": last_draw_ms,
+                        "draw_profile": last_draw_profile,
                         "low_fps": low_fps,
                         "frametime_ms": frame_elapsed * 1000.0,
                         "frame_times_ms": [sample * 1000.0 for sample in frame_times],
@@ -633,8 +860,12 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     }
                     animation._ensure_stars(width, height)
                     timings = _draw(term, animation, config, fps, width, height, background_rgb,
-                                    blend_background_rgb, origin_x, origin_y, clear_screen, diagnostics)
+                                    blend_background_rgb, origin_x, origin_y, clear_screen, diagnostics,
+                                    frame_buffer)
                     last_draw_ms = timings.get("Draw", last_draw_ms)
+                    last_draw_profile = [("Compose terminal output", timings.get("Draw composition", 0.0)),
+                                         ("Write and flush", timings.get("Terminal output", 0.0))]
+                    last_debug_text = timings.get("debug_text", last_debug_text)
                     redraw_requested = False
                 except Exception:
                     if not ignore_runtime_exceptions:

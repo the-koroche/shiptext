@@ -55,11 +55,11 @@ class AnimationPrefillTests(unittest.TestCase):
         self.assertEqual(animation.fill(0, 5), [])
         self.assertEqual(animation.ships, [])
 
-    def test_fill_key_supports_english_and_russian_layouts(self):
-        for key in ("f", "F", "а", "А"):
+    def test_fill_key_is_latin_only(self):
+        for key in ("f", "F"):
             with self.subTest(key=key):
                 self.assertTrue(_is_fill_key(key))
-        for key in ("r", "R", "ф", "я"):
+        for key in ("а", "А", "r", "R", "ф", "я"):
             with self.subTest(key=key):
                 self.assertFalse(_is_fill_key(key))
 

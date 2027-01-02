@@ -1,14 +1,57 @@
 import signal
+import sys
 import unittest
 
 import shiptext.terminal as terminal_module
 
 from unittest.mock import Mock, call, patch
 
-from shiptext.terminal import (_QuitRequested, _handle_quit_signal, _is_quit_key,
+from shiptext.terminal import (_FrameBuffer, _blend_rgb_batch, _QuitRequested, _handle_quit_signal, _is_quit_key,
                                _is_info_key, _is_restart_key, _is_pause_key, _is_resume_key,
-                               _is_pause_toggle_key, _read_key, _signal_policy,
-                               _disable_software_flow_control, _draw)
+                               _is_pause_toggle_key, _is_copy_info_key, _read_key, _signal_policy,
+                               _disable_software_flow_control, _draw, _write_debug_report)
+
+
+
+class DebugReportTests(unittest.TestCase):
+    def test_report_is_written_on_normal_screen_and_fullscreen_is_restored(self):
+        events = []
+        stdout = Mock()
+        stderr = Mock()
+        stdout.isatty.return_value = True
+        stderr.isatty.return_value = True
+        stdout.write.side_effect = lambda value: events.append(("stdout", value))
+        stderr.write.side_effect = lambda value: events.append(("stderr", value))
+        term = Mock()
+        term.exit_fullscreen = "<exit-fullscreen>"
+        term.enter_fullscreen = "<enter-fullscreen>"
+
+        with patch("shiptext.terminal.sys.stdout", stdout), \
+             patch("shiptext.terminal.sys.stderr", stderr):
+            _write_debug_report(term, "debug report")
+
+        self.assertEqual(events, [
+            ("stdout", "<exit-fullscreen>"),
+            ("stderr", "debug report\n"),
+            ("stdout", "<enter-fullscreen>"),
+        ])
+        self.assertEqual(stdout.flush.call_count, 2)
+        stderr.flush.assert_called_once_with()
+
+    def test_redirected_stderr_does_not_leave_fullscreen(self):
+        stdout = Mock()
+        stderr = Mock()
+        stdout.isatty.return_value = True
+        stderr.isatty.return_value = False
+        term = Mock()
+
+        with patch("shiptext.terminal.sys.stdout", stdout), \
+             patch("shiptext.terminal.sys.stderr", stderr):
+            _write_debug_report(term, "debug report")
+
+        stdout.write.assert_not_called()
+        stderr.write.assert_called_once_with("debug report\n")
+        stderr.flush.assert_called_once_with()
 
 
 class DrawTests(unittest.TestCase):
@@ -34,7 +77,7 @@ class DrawTests(unittest.TestCase):
 
 
 
-    def test_detailed_info_is_rendered_as_seven_rows(self):
+    def test_detailed_info_is_rendered_with_particle_count(self):
         term = Mock()
         term.move_xy.side_effect = lambda x, y: f"<{x},{y}>"
         term.normal = ""
@@ -42,6 +85,7 @@ class DrawTests(unittest.TestCase):
         animation = Mock()
         animation.visible_ships.return_value = []
         animation.ships = [object(), object()]
+        animation.trails = [object(), object(), object()]
         config = Mock()
         config.info = "detailed"
         config.show_shapes = True
@@ -61,6 +105,7 @@ class DrawTests(unittest.TestCase):
             "FPS 1% low: 42",
             "Frame time: 16.67 ms",
             "Ships count: 2",
+            "Trails count: 3",
             "Ships destroyed: 7/10s",
         ]
         for row, label in enumerate(expected):
@@ -68,22 +113,92 @@ class DrawTests(unittest.TestCase):
                 self.assertIn(f"<0,{row}>{label}", output)
 
 
+
+class NumpyBlendTests(unittest.TestCase):
+    def test_batch_blending_matches_python_rounding(self):
+        for base, foreground, alpha in [
+            ((0, 0, 0), (255, 128, 32), 0.5),
+            ((12, 34, 56), (200, 150, 100), 0.25),
+            ((255, 255, 255), (0, 0, 0), 1.0),
+            ((0, 0, 0), (255, 255, 255), 0.0),
+        ]:
+            with self.subTest(base=base, foreground=foreground, alpha=alpha):
+                expected = tuple(round(bg * (1.0 - alpha) + fg * alpha)
+                                 for bg, fg in zip(base, foreground))
+                actual = _blend_rgb_batch(base, foreground, alpha, 20)
+                self.assertEqual(actual.shape, (20, 3))
+                self.assertTrue(all(tuple(map(int, row)) == expected for row in actual))
+
+
+class FrameBufferTests(unittest.TestCase):
+    def test_prepare_reuses_rows_and_resets_previous_frame(self):
+        buffer = _FrameBuffer()
+        rows, italic = buffer.prepare(3, 2, (0, 0, 0))
+        first_row = rows[0]
+        rows[0][0] = ("X", (255, 0, 0), True, (0, 0, 0))
+        italic.add((0, 0))
+
+        next_rows, next_italic = buffer.prepare(3, 2, (0, 0, 0))
+
+        self.assertIs(next_rows[0], first_row)
+        self.assertEqual(next_rows[0], [(" ", None, False, (0, 0, 0))] * 3)
+        self.assertIs(next_italic, italic)
+        self.assertEqual(next_italic, set())
+
+    def test_prepare_rebuilds_storage_when_dimensions_change(self):
+        buffer = _FrameBuffer()
+        rows, _ = buffer.prepare(2, 2, None)
+        previous_row = rows[0]
+
+        resized_rows, _ = buffer.prepare(4, 1, None)
+
+        self.assertEqual((len(resized_rows), len(resized_rows[0])), (1, 4))
+        self.assertIsNot(resized_rows[0], previous_row)
+
+    def test_prepare_updates_background_for_reused_storage(self):
+        buffer = _FrameBuffer()
+        rows, _ = buffer.prepare(2, 1, (0, 0, 0))
+        previous_row = rows[0]
+
+        next_rows, _ = buffer.prepare(2, 1, (12, 34, 56))
+
+        self.assertIs(next_rows[0], previous_row)
+        self.assertEqual(next_rows[0], [(" ", None, False, (12, 34, 56))] * 2)
+
+
 class QuitKeyTests(unittest.TestCase):
     def test_english_quit_keys(self):
         self.assertTrue(_is_quit_key("q"))
         self.assertTrue(_is_quit_key("Q"))
 
-    def test_cyrillic_quit_keys(self):
-        self.assertTrue(_is_quit_key("й"))
-        self.assertTrue(_is_quit_key("Й"))
-
     def test_info_toggle_keys(self):
-        for key in ("i", "I", "ш", "Ш"):
+        for key in ("i", "I"):
             self.assertTrue(_is_info_key(key))
 
     def test_restart_keys(self):
-        for key in ("r", "R", "к", "К"):
+        for key in ("r", "R"):
             self.assertTrue(_is_restart_key(key))
+
+
+    def test_keyboard_shortcuts_are_latin_only(self):
+        self.assertTrue(_is_quit_key("q"))
+        self.assertTrue(_is_quit_key("Q"))
+        self.assertTrue(_is_info_key("i"))
+        self.assertTrue(_is_info_key("I"))
+        self.assertTrue(_is_restart_key("r"))
+        self.assertTrue(_is_restart_key("R"))
+        self.assertTrue(terminal_module._is_fill_key("f"))
+        self.assertTrue(terminal_module._is_fill_key("F"))
+        self.assertTrue(_is_copy_info_key("c"))
+        self.assertTrue(_is_copy_info_key("C"))
+        self.assertFalse(_is_copy_info_key("с"))
+        self.assertFalse(_is_copy_info_key("С"))
+        for key in ("й", "Й", "ш", "Ш", "к", "К", "а", "А", "з", "З"):
+            with self.subTest(key=key):
+                self.assertFalse(_is_quit_key(key))
+                self.assertFalse(_is_info_key(key))
+                self.assertFalse(_is_restart_key(key))
+                self.assertFalse(terminal_module._is_fill_key(key))
 
     def test_pause_and_resume_control_keys(self):
         self.assertTrue(_is_pause_key("\x11"))
@@ -91,10 +206,13 @@ class QuitKeyTests(unittest.TestCase):
         self.assertFalse(_is_pause_key("\x13"))
         self.assertFalse(_is_resume_key("\x11"))
 
-    def test_pause_toggle_keys_include_english_and_russian_layouts(self):
-        for key in ("p", "P", "з", "З"):
+    def test_pause_toggle_keys_are_latin_only(self):
+        for key in ("p", "P"):
             with self.subTest(key=key):
                 self.assertTrue(_is_pause_toggle_key(key))
+        for key in ("з", "З"):
+            with self.subTest(key=key):
+                self.assertFalse(_is_pause_toggle_key(key))
 
     def test_unhandled_keys_are_not_pause_controls(self):
         for key in ("a", "я", " ", "", "\x04", "\x12"):
