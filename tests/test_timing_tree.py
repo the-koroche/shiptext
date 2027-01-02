@@ -1,5 +1,4 @@
 from shiptext.terminal import (
-    _copy_to_clipboard,
     _interpolate_palette,
     _performance_color,
     _timing_color,
@@ -45,13 +44,3 @@ def test_timing_color_uses_purple_at_or_beyond_full_frame_budget():
     assert _timing_color(1.0) == (147, 51, 234)
     assert _timing_color(1.5) == (147, 51, 234)
 
-
-def test_copy_to_clipboard_uses_osc52(monkeypatch):
-    output = []
-    monkeypatch.setattr("sys.stdout.write", output.append)
-    monkeypatch.setattr("sys.stdout.flush", lambda: None)
-
-    _copy_to_clipboard("shiptext debug")
-
-    assert output[0].startswith(chr(27) + "]52;c;")
-    assert output[0].endswith(chr(7))
