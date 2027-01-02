@@ -428,6 +428,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                       f"FPS: {fps:.0f}", f"FPS 1% low: {stats.get('low_fps',fps):.0f}",
                       f"Frame time: {stats.get('frametime_ms',0.0):.2f} ms",
                       f"Ships count: {len(animation.ships)}",
+                      f"Trails count: {len(animation.trails)}",
                       f"Ships destroyed: {stats.get('destroyed_10s',0)}/10s"]
             for row, label in enumerate(labels[:height]):
                 for col, char in enumerate(label[:width]):
