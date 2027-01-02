@@ -185,27 +185,55 @@ def _terminal_background_rgb(term: Terminal) -> tuple[int, int, int]:
     return tuple(rgb)
 
 
-def _frametime_graph(samples: list[float], width: int) -> list[str]:
-    """Build a compact six-half-cell frametime history graph."""
-    plot_width = min(48, max(0, width - 6))
+def _frametime_graph(samples: list[float], width: int) -> tuple[list[str], list[list[tuple[int, int, int] | None]]]:
+    """Build a rolling max-per-five-frames graph with a dynamic green-to-red scale."""
+    plot_width = min(48, max(0, width - 10))
     if plot_width < 1:
-        return []
-    values = samples[-plot_width:]
-    values = [0.0] * (plot_width - len(values)) + values
-    columns = []
-    for value in values:
-        level = min(6, max(0, round(max(0.0, value) / 33.0 * 6)))
-        pairs = []
-        for lower_level in (4, 2, 0):
-            upper = level >= lower_level + 2
-            lower = level >= lower_level + 1
-            pairs.append("█" if upper and lower else "▀" if upper else "▄" if lower else " ")
-        columns.append(pairs)
+        return [], []
+
+    grouped = [
+        max(max(0.0, value) for value in samples[index:index + 5])
+        for index in range(0, len(samples), 5)
+        if samples[index:index + 5]
+    ]
+    values = grouped[-plot_width:]
+    if not values:
+        values = [0.0]
+    minimum = min(values)
+    maximum = max(values)
+    span = maximum - minimum
+
+    def color_for(value: float) -> tuple[int, int, int]:
+        ratio = 0.0 if span <= 0.000001 else (value - minimum) / span
+        ratio = min(1.0, max(0.0, ratio))
+        return (round(0 + 255 * ratio), round(200 * (1.0 - ratio)), 0)
+
+    padding = plot_width - len(values)
+    colors = [None] * padding + [color_for(value) for value in values]
+    levels = [0] * padding + [
+        6 if span <= 0.000001 else 1 + round((value - minimum) / span * 5)
+        for value in values
+    ]
+
+    def axis(value: float) -> str:
+        return f"{value:5.1f}│"
+
+    middle = (minimum + maximum) / 2.0
     rows = ["ms"]
-    for label, pair_index in (("33", 0), ("16", 1), (" 8", 2)):
-        rows.append(f"{label}│" + "".join(column[pair_index] for column in columns))
-    rows.append("  └" + "─" * plot_width + "→ t")
-    return rows
+    color_rows: list[list[tuple[int, int, int] | None]] = [[None] * (6 + plot_width)]
+    for label, half_start in ((maximum, 4), (middle, 2), (minimum, 0)):
+        glyphs = []
+        row_colors: list[tuple[int, int, int] | None] = [None] * 6
+        for level, color in zip(levels, colors):
+            upper = level >= half_start + 2
+            lower = level >= half_start + 1
+            glyphs.append("█" if upper and lower else "▀" if upper else "▄" if lower else " ")
+            row_colors.append(color if upper or lower else None)
+        rows.append(axis(label) + "".join(glyphs))
+        color_rows.append(row_colors)
+    rows.append("      └" + "─" * plot_width + "→ t")
+    color_rows.append([None] * len(rows[-1]))
+    return rows, color_rows
 
 
 def _draw(term: Terminal, animation: Animation, config: Config,
@@ -323,7 +351,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                        and (name != "Trails" or show_trails)]
             visible.sort(key=lambda pair: pair[1], reverse=True)
             timing_lines = [f"{name}: {value:7.3f} ms" for name, value in visible]
-            graph_lines = _frametime_graph(stats.get("frame_times_ms", []), width)
+            graph_lines, graph_colors = _frametime_graph(stats.get("frame_times_ms", []), width)
             flag_lines = [
                 f"Shapes: {'on' if show_shapes else 'off'}",
                 f"Depth: {'on' if show_depth else 'off'}",
@@ -350,7 +378,8 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 if row < len(labels) or row >= height - len(flag_lines):
                     continue
                 for col, char in enumerate(line[:width]):
-                    frame[row][col] = (char, (255,255,255), True, frame_background_rgb)
+                    color = graph_colors[index][col] if col < len(graph_colors[index]) else None
+                    frame[row][col] = (char, color or (255,255,255), True, frame_background_rgb)
             for index, line in enumerate(flag_lines):
                 row = height - len(flag_lines) + index
                 if row < len(labels):
