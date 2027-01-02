@@ -43,12 +43,12 @@ class RenderFlagTests(unittest.TestCase):
             parser.parse_args(["--no-show-depth"])
 
     def test_number_keys_map_to_independent_flags(self):
-        expected={"1":"show_shapes","2":"show_depth","3":"show_fade","4":"show_trails","5":"show_color"}
+        expected={"1":"show_shapes","2":"show_depth","3":"show_fade","4":"show_trails","5":"show_color","6":"stars"}
         for key,flag in expected.items():
             self.assertEqual(_visual_flag_for_key(key),flag)
             self.assertEqual(_visual_flag_for_key("KEY_KP_"+key),flag)
             self.assertEqual(_visual_flag_for_key("KP_"+key),flag)
-        for key in ("","0","6","7","q","KEY_UP"):
+        for key in ("","0","7","q","KEY_UP"):
             self.assertIsNone(_visual_flag_for_key(key))
 
     def test_shapes_off_renders_blocks(self):
@@ -138,9 +138,9 @@ class RenderFlagTests(unittest.TestCase):
         animation.spawn({"shape":"X","x":1,"y":0,"lifetime":3.0},20,5)
         output=io.StringIO()
         with patch.object(sys,"stdout",output):
-            _draw(FakeTerminal(),animation,config,60.0,100,30,diagnostics={"simulation_ms":3.275,"draw_ms":10.331})
-        for label in ("Simulation:","Render:","Draw:","|- Shapes: ON","|- Depth: ON",
-                      "|- Fade: ON","|- Trails: ON","\\- Color: ON"):
+            _draw(FakeTerminal(),animation,config,60.0,100,30,diagnostics={"simulation_ms":3.275,"draw_ms":10.331,"frame_times_ms":[8,16,33,12,25]})
+        for label in ("Simulation:","Render:","Draw:","Shapes: on","Depth: on",
+                      "Fade: on","Trails: on","Color: on","Stars: off","ms","33│","16│"," 8│","→ t"):
             self.assertIn(label,output.getvalue())
 
 if __name__=="__main__":
