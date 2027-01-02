@@ -83,6 +83,7 @@ class DrawTests(unittest.TestCase):
         term.normal = ""
         term.bold = ""
         term.does_styling = True
+        term.color_rgb.side_effect = lambda r, g, b: f"<fg:{r},{g},{b}>"
         term.on_color_rgb.side_effect = lambda r, g, b: f"<bg:{r},{g},{b}>"
 
         ship = Mock()
