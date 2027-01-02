@@ -35,7 +35,7 @@ The top-level namespaces are `simulation`, `visual`, `render`, and
 | `visual.alpha` | Ship opacity, including distance-based and random opacity |
 | `visual.stars` | Static background stars |
 | `visual.background` | Terminal background color |
-| `render` | Render viewport, frame rate, and rendering mode |
+| `render` | Render viewport, frame rate, and independent visual flags |
 | `runtime` | Diagnostics, socket control, and application interaction mode |
 
 ## Configuration reference
@@ -113,7 +113,11 @@ are supported where applicable. The background setting also accepts
 | `height` | `--height` | `"height"` | Viewport height. |
 | `fps` | `--fps` | `60` | Target frame rate; range 1–240. |
 | `clear_on_resize` | `--clear-on-resize` | `false` | Clear the terminal when its dimensions change. |
-| `visual_mode` | `--visual-mode` | `normal` | Select one of six render modes: `normal`, `no-shape`, `depth`, `no-depth`, `color`, or `fade`. |
+| `show_shapes` | `--show-shapes` / `--no-show-shapes` | `true` | Show ship characters instead of solid blocks. |
+| `show_depth` | `--show-depth` / `--no-show-depth` | `false` | Render depth as grayscale blocks. |
+| `show_fade` | `--show-fade` / `--no-show-fade` | `true` | Apply edge fading. |
+| `show_trails` | `--show-trails` / `--no-show-trails` | `true` | Render trail and fire particles; disabling display does not stop simulation. |
+| `show_color` | `--show-color` / `--no-show-color` | `true` | Use configured ship and background colors; when disabled, the background is black and ships are white. |
 
 Viewport values may be numeric or expressions. Expressions support `+`,
 `-`, `*`, `/`, `//`, `%`, parentheses, and unary signs. Variables:
@@ -136,7 +140,11 @@ Info levels:
 - `simple`: an overlay showing FPS and active ship count.
 - `detailed`: all simple information plus 1% low FPS, the count of ships
   destroyed in the last 10 seconds, render resolution in terminal cells and
-  its cell-count product, and the shiptext version.
+  its cell-count product, the shiptext version, and a top-right performance
+  breakdown. The breakdown reports Simulation, Ships, Depth (when enabled),
+  Fade (when enabled), Trails (when visible), Render, and Draw in descending
+  time order. Draw is displayed from the preceding frame because its duration
+  is only known after terminal output has completed.
 
 The 1% low FPS value is calculated from frame-time samples in a rolling
 window. The destruction count covers a rolling 10-second window. Render
@@ -154,7 +162,7 @@ Normal keyboard shortcuts in `default` mode:
 
 - Q: quit.
 - P: toggle pause; Ctrl+S pauses and Ctrl+Q resumes.
-- 1–6 (number row or numpad with Num Lock enabled): select Normal, No Shape, Depth, No Depth, Color, or Fade render mode.
+- 1–5 (number row or numpad with Num Lock enabled): independently toggle Show shapes, Show depth, Show fade, Show trails, and Show color.
 - I: cycle diagnostic overlay levels.
 - R: restart with an empty scene.
 - F: reset and prefill the scene.
@@ -173,19 +181,13 @@ belonging to one of the four persistent configuration namespaces.
 | `--help` | — | — | Show CLI help. |
 | `--version` | — | — | Show the version. |
 
-### Render modes
+### Visual flag combinations
 
-- `normal`: ship glyphs with the configured opacity and edge-fade effects.
-- `no-shape`: colored blocks in place of glyphs; all Normal opacity and
-  edge-fade effects remain active.
-- `depth`: grayscale blocks representing each ship's depth.
-- `no-depth`: ship glyphs with edge fading, but without lifetime-derived
-  depth opacity. Random opacity remains active when `alpha_type = "random"`.
-- `color`: solid blocks in each ship's original color, without opacity,
-  edge-fade, or depth effects.
-- `fade`: a full-viewport horizontal fade-in/fade-out combined with a
-  vertical depth gradient. The static gradient is cached and rebuilt when
-  viewport dimensions or any gradient input changes.
+The five render flags are independent. `show_shapes = false` replaces ship
+characters with blocks. `show_depth = true` renders grayscale depth blocks.
+`show_fade = false` disables edge fading. `show_trails = false` hides trail
+particles while their simulation continues. `show_color = false` forces a
+black background and white ships; depth and edge fading still apply.
 
 ## TOML configuration
 
@@ -236,7 +238,11 @@ width = "width"
 height = "height"
 fps = 60
 clear_on_resize = false
-visual_mode = "normal"
+show_shapes = true
+show_depth = false
+show_fade = true
+show_trails = true
+show_color = true
 
 [runtime]
 info = "off"
@@ -335,7 +341,7 @@ Socket setting names are fully qualified TOML paths:
     "visual.fade.fade_in": 0.2,
     "visual.stars.enabled": true,
     "visual.stars.density": 0.02,
-    "render.visual_mode": "depth",
+    "render.show_depth": true,
     "runtime.info": "detailed"
   }
 }

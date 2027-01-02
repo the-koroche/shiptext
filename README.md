@@ -10,12 +10,12 @@
 
 **Animated ASCII ships for your terminal.**
 
-shiptext fills your terminal with small ships that drift across the screen. Tune their speed, lifetime, direction, colors, opacity, and fading—or switch between six render modes while the animation is running.
+shiptext fills your terminal with small ships that drift across the screen. Tune their speed, lifetime, direction, colors, opacity, and fading—or combine five independent render flags while the animation is running.
 
 - Adjustable spawn rate, lifetime range, direction, and movement easing.
 - ANSI, RGB, hexadecimal, and randomized colors.
 - Depth-aware opacity and configurable edge fading.
-- Six render modes, switchable at runtime.
+- Five independent render flags, switchable at runtime.
 - Custom ship shapes and weighted star symbols loaded from JSON.
 - Optional static background stars with configurable density and color.
 - TOML startup configuration and an optional JSON control socket.
@@ -105,7 +105,7 @@ Controls are available in the default interaction mode.
 
 | Key | Action |
 | --- | --- |
-| `1`–`6` | Select a render mode (number row or numpad with Num Lock enabled) |
+| `1`–`5` | Toggle render flags independently (number row or numpad with Num Lock enabled) |
 | `Q` | Quit |
 | `P` | Pause or resume |
 | `Ctrl+S` / `Ctrl+Q` | Pause / resume |
@@ -113,18 +113,19 @@ Controls are available in the default interaction mode.
 | `R` | Restart with an empty scene |
 | `F` | Fill the viewport with ships immediately |
 
-### Render modes
+### Render flags
 
-| Key | Mode | What it does |
+| Key | Flag | What it does |
 | --- | --- | --- |
-| `1` | Normal | Ship characters with configured colors, opacity, and edge fading. |
-| `2` | No Shape | Colored blocks instead of ship characters; other Normal effects remain. |
-| `3` | Depth | Grayscale blocks representing ship depth. |
-| `4` | No Depth | Ship characters without lifetime-derived opacity; edge fading remains. |
-| `5` | Color | Solid blocks in each ship's original color, without opacity or fading. |
-| `6` | Fade | A full-viewport fade field with a vertical depth gradient. |
+| `1` | Show shapes | Toggle ship characters versus solid blocks. |
+| `2` | Show depth | Toggle grayscale depth rendering. |
+| `3` | Show fade | Toggle edge fading. |
+| `4` | Show trails | Toggle trail/fire visibility without stopping their simulation. |
+| `5` | Show color | Toggle configured colors; when off, the background is black and ships are white. |
 
-The initial mode can be selected with `--visual-mode`.
+The flags are independent and can be combined freely. Each has a matching
+`--show-*` / `--no-show-*` CLI option and a boolean setting in the
+`[render]` TOML table. Defaults reproduce the regular colored ship view.
 
 ## Configuration
 
@@ -165,7 +166,11 @@ regenerate_on_reset = false
 
 [render]
 fps = 60
-visual_mode = "normal"
+show_shapes = true
+show_depth = false
+show_fade = true
+show_trails = true
+show_color = true
 
 [runtime]
 info = "simple"

@@ -535,26 +535,29 @@ class Animation:
                     for column, char in enumerate(line) if char != " "]
         if not occupied:
             return
-        tail_column = (min if ship.go_right else max)(column for _, column, _ in occupied)
-        tail_cells = [(row, char) for row, column, char in occupied if column == tail_column]
+        tail_cells = []
+        for row, line in enumerate(ship.shape.split("\n")):
+            columns = [column for column, char in enumerate(line) if char != " "]
+            if columns:
+                column = min(columns) if ship.go_right else max(columns)
+                tail_cells.append((row, column, line[column]))
         if self.config.trail == "trail":
             lifetime = max(0.25, self.config.lifetime_max)
             for sample_x in samples:
-                for row, char in tail_cells:
-                    self.trails.append(TrailParticle(sample_x + tail_column, ship.y + row,
+                for row, column, char in tail_cells:
+                    self.trails.append(TrailParticle(sample_x + column, ship.y + row,
                                                      char, ship.color, ship.depth, lifetime,
-                                                      attenuation=self.config.trail_attenuation))
+                                                     attenuation=self.config.trail_attenuation))
             return
 
         flame_color = self._color(self.config.trail_color)
-        # Fire originates from every occupied cell along the ship's rear edge,
-        # using exactly the same rows as the ship-shaped trail.
+        # Fire originates from the rear-most occupied cell of every ship row.
         for sample_x in samples:
-            for row, _ in tail_cells:
+            for row, column, _ in tail_cells:
                 for _ in range(self.config.trail_width):
                     spread = random.randint(0, self.config.trail_width - 1)
-                    flame_x = (sample_x + tail_column - spread if ship.go_right
-                               else sample_x + tail_column + spread)
+                    flame_x = (sample_x + column - spread if ship.go_right
+                               else sample_x + column + spread)
                     self.trails.append(TrailParticle(
                         flame_x, ship.y + row, random.choice(("~", "*", "^")),
                         flame_color, ship.depth, 1.8, fire=True, fall_speed=2.0,

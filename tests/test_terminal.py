@@ -44,7 +44,7 @@ class DrawTests(unittest.TestCase):
         animation.ships = [object(), object()]
         config = Mock()
         config.info = "detailed"
-        config.visual_mode = "normal"
+        config.show_shapes = True
 
         with patch("shiptext.terminal.sys.stdout.write") as write, \
              patch("shiptext.terminal.sys.stdout.flush"):

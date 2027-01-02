@@ -3,7 +3,6 @@ from __future__ import annotations
 import signal
 import sys
 import time
-from functools import lru_cache
 from collections import deque
 from contextlib import contextmanager
 
@@ -190,170 +189,148 @@ def _depth_rgb(depth: float) -> tuple[int, int, int]:
     value = round((1.0 - min(max(depth, 0.0), 1.0)) * 255)
     return (value, value, value)
 
-def _fade_rgb(x: int, y: int, width: int, height: int,
-              color: tuple[int, int, int], background: tuple[int, int, int],
-              fade_in: float, fade_out: float) -> tuple[int, int, int]:
-    """Render the global horizontal fade and vertical depth gradient."""
-    fade_in_px = fade_in * width
-    fade_out_px = fade_out * width
-    horizontal = 1.0
-    if fade_in_px > 0.0:
-        horizontal = min(horizontal, max(0.0, x / fade_in_px))
-    if fade_out_px > 0.0:
-        horizontal = min(horizontal, max(0.0, (width - 1 - x) / fade_out_px))
-    vertical = 1.0 if height <= 1 else 1.0 - y / (height - 1)
-    factor = min(max(horizontal * vertical, 0.0), 1.0)
-    return tuple(round(bg * (1.0 - factor) + fg * factor)
-                 for fg, bg in zip(color, background))
-
-
-@lru_cache(maxsize=4)
-def _fade_frame(width: int, height: int, color: tuple[int, int, int],
-                background: tuple[int, int, int], fade_in: float,
-                fade_out: float) -> tuple[tuple[tuple[int, int, int], ...], ...]:
-    """Build and cache the static full-viewport fade background."""
-    return tuple(
-        tuple(_fade_rgb(x, y, width, height, color, background, fade_in, fade_out)
-              for x in range(width))
-        for y in range(height)
-    )
-
-
 def _draw(term: Terminal, animation: Animation, config: Config,
           fps: float, width: int, height: int,
           background_rgb: tuple[int, int, int] | None = None,
           blend_background_rgb: tuple[int, int, int] | None = None,
           origin_x: int = 0, origin_y: int = 0,
-          clear_screen: bool = False, diagnostics: dict | None = None) -> None:
+          clear_screen: bool = False, diagnostics: dict | None = None) -> dict[str, float]:
     if width <= 0 or height <= 0:
-        return
-    mode = config.visual_mode
-    depth = mode == "depth"
-    no_shape = mode == "no-shape"
-    no_depth = mode == "no-depth"
-    color_only = mode == "color"
-    frame_background_rgb = (0, 0, 0) if depth else background_rgb
+        return {}
+
+    def flag(name: str, default: bool) -> bool:
+        value = getattr(config, name, default)
+        return value if isinstance(value, bool) else default
+
+    show_shapes = flag("show_shapes", True)
+    show_depth = flag("show_depth", False)
+    show_fade = flag("show_fade", True)
+    show_trails = flag("show_trails", True)
+    show_color = flag("show_color", True)
+    frame_started = time.perf_counter()
+    frame_background_rgb = background_rgb if show_color else (0, 0, 0)
+    blend_rgb = (blend_background_rgb or background_rgb or (0, 0, 0)) if show_color else (0, 0, 0)
     frame: list[list[tuple[str, tuple[int, int, int] | None, bool, tuple[int, int, int] | None]]] = [
         [(" ", None, False, frame_background_rgb) for _ in range(width)] for _ in range(height)
     ]
-    blend_rgb = blend_background_rgb or background_rgb or (0, 0, 0)
+    section_times = {"Ships": 0.0, "Depth": 0.0, "Fade": 0.0, "Trails": 0.0}
 
-    if mode == "fade":
-        base_rgb = (255, 255, 255) if config.color in {"random", "randombright"} else parse_color(config.color)
-        fade_rows = _fade_frame(width, height, base_rgb, blend_rgb,
-                                config.fade_in, config.fade_out)
-        for row_index, row in enumerate(fade_rows):
-            for column, rgb in enumerate(row):
-                frame[row_index][column] = (" ", None, False, rgb)
-
-    if config.stars is True and mode not in {"depth", "fade"}:
-        star_rgb = parse_color(config.stars_color)
+    if getattr(config, "stars", False) is True and not show_depth:
+        star_rgb = parse_color(config.stars_color) if show_color else (255, 255, 255)
         for star_x, star_y, symbol in animation.stars:
             if 0 <= star_x < width and 0 <= star_y < height:
-                star_background = frame[star_y][star_x][3] if mode == "fade" else frame_background_rgb
-                frame[star_y][star_x] = (symbol, star_rgb, False, star_background)
+                frame[star_y][star_x] = (symbol, star_rgb, False, frame_background_rgb)
 
-    if mode != "fade":
-        if isinstance(animation, Animation):
-            visible_objects = animation.visible_objects()
-        else:
-            visible_objects = (("ship", ship) for ship, _ in animation.visible_ships())
-        for kind, item in visible_objects:
-            if kind == "trail":
-                particle = item
-                particle_y = round(particle.y)
-                if not (0 <= particle.x < width and 0 <= particle_y < height):
-                    continue
-                if depth:
-                    frame[particle_y][particle.x] = (" ", None, False, _depth_rgb(particle.depth))
-                    continue
-                alpha = particle.alpha * particle.brightness
-                if alpha <= 0.01:
-                    continue
-                old_char, old_rgb, old_bold, old_bg = frame[particle_y][particle.x]
-                base_rgb = old_rgb or old_bg or blend_rgb
-                foreground = particle.rendered_color
-                mixed = tuple(round(base * (1.0 - alpha) + color * alpha)
-                              for base, color in zip(base_rgb, foreground))
-                if alpha >= 0.5 or old_rgb is None:
-                    frame[particle_y][particle.x] = (particle.char, mixed, bool(sum(mixed) > 128), old_bg)
+    visible_objects = (animation.visible_objects() if isinstance(animation, Animation)
+                       else (("ship", ship) for ship, _ in animation.visible_ships()))
+    for kind, item in visible_objects:
+        if kind == "trail":
+            if not show_trails:
+                continue
+            started = time.perf_counter()
+            particle = item
+            py = round(particle.y)
+            if 0 <= particle.x < width and 0 <= py < height:
+                old_char, old_rgb, old_bold, old_bg = frame[py][particle.x]
+                if show_depth:
+                    foreground, char = _depth_rgb(particle.depth), " "
                 else:
-                    frame[particle_y][particle.x] = (old_char, mixed, old_bold, old_bg)
-                continue
+                    foreground = particle.rendered_color if show_color else (255, 255, 255)
+                    char = particle.char
+                alpha = particle.alpha
+                if alpha > 0.01:
+                    base = old_rgb or old_bg or blend_rgb
+                    mixed = tuple(round(bg * (1.0-alpha) + fg*alpha)
+                                  for bg, fg in zip(base, foreground))
+                    if alpha >= 0.5 or old_rgb is None:
+                        frame[py][particle.x] = (char, mixed, bool(sum(mixed)>128), old_bg)
+                    else:
+                        frame[py][particle.x] = (old_char, mixed, old_bold, old_bg)
+            section_times["Trails"] += time.perf_counter() - started
+            continue
 
-            ship = item
-            x = round(ship.x)
-            if depth:
-                depth_rgb = _depth_rgb(ship.depth)
-                for row_offset, line in enumerate(ship.shape.split("\n")):
-                    row_index = ship.y + row_offset
-                    if 0 <= row_index < height:
-                        for column_offset, char in enumerate(line):
-                            column = x + column_offset
-                            if 0 <= column < width and char != " ":
-                                frame[row_index][column] = (" ", None, False, depth_rgb)
+        ship = item
+        started = time.perf_counter()
+        x = round(ship.x)
+        edge_alpha = 1.0
+        if show_fade:
+            fade_started = time.perf_counter()
+            edge_alpha = ship.edge_alpha(width, config.fade_in * ship.fade_in_factor,
+                                          config.fade_out * ship.fade_out_factor)
+            section_times["Fade"] += time.perf_counter() - fade_started
+        for row_offset, line in enumerate(ship.shape.split("\n")):
+            row = ship.y + row_offset
+            if not 0 <= row < height:
                 continue
-            if color_only:
-                rgb = ship.color
-            else:
-                rgb = ship.rendered_color(width, config, blend_rgb, ignore_depth_alpha=no_depth)
-            bold = bool(sum(rgb) > 128)
-            for row_offset, line in enumerate(ship.shape.split("\n")):
-                row_index = ship.y + row_offset
-                if 0 <= row_index < height:
-                    for column_offset, char in enumerate(line):
-                        column = x + column_offset
-                        if 0 <= column < width and char != " ":
-                            if no_shape or color_only:
-                                frame[row_index][column] = (" ", None, False, rgb)
-                            else:
-                                frame[row_index][column] = (char, rgb, bold, frame_background_rgb)
+            for col_offset, char in enumerate(line):
+                col = x + col_offset
+                if not 0 <= col < width or char == " ":
+                    continue
+                if show_depth:
+                    foreground, alpha, output_char = _depth_rgb(ship.depth), edge_alpha, " "
+                else:
+                    foreground = ship.color if show_color else (255, 255, 255)
+                    alpha = ship.alpha * edge_alpha
+                    output_char = char if show_shapes else " "
+                mixed = tuple(round(bg*(1.0-alpha)+fg*alpha) for bg,fg in zip(blend_rgb,foreground))
+                frame[row][col] = (output_char,
+                    mixed if output_char != " " else None,
+                    bool(sum(mixed)>128) if output_char != " " else False,
+                    mixed if output_char == " " else frame_background_rgb)
+        ship_elapsed = time.perf_counter() - started
+        section_times["Depth" if show_depth else "Ships"] += ship_elapsed
 
+    render_ms = (time.perf_counter() - frame_started) * 1000.0
+    stats = diagnostics or {}
     if config.info != "off" and width >= 12 and height:
-        stats = diagnostics or {}
         if config.info == "detailed":
-            labels = [
-                f"shiptext ({__version__})",
-                f"{width}x{height} ({width * height})",
-                f"FPS: {fps:.0f}",
-                f"FPS 1% low: {stats.get('low_fps', fps):.0f}",
-                f"Frame time: {stats.get('frametime_ms', 0.0):.2f} ms",
-                f"Ships count: {len(animation.ships)}",
-                f"Ships destroyed: {stats.get('destroyed_10s', 0)}/10s",
-            ]
+            labels = [f"shiptext ({__version__})", f"{width}x{height} ({width*height})",
+                      f"FPS: {fps:.0f}", f"FPS 1% low: {stats.get('low_fps',fps):.0f}",
+                      f"Frame time: {stats.get('frametime_ms',0.0):.2f} ms",
+                      f"Ships count: {len(animation.ships)}",
+                      f"Ships destroyed: {stats.get('destroyed_10s',0)}/10s"]
+            for row, label in enumerate(labels[:height]):
+                for col, char in enumerate(label[:width]):
+                    frame[row][col] = (char,(255,255,255),True,frame_background_rgb)
+            timings = {"Simulation":stats.get("simulation_ms",0.0),
+                       "Ships":section_times["Ships"], "Depth":section_times["Depth"],
+                       "Fade":section_times["Fade"], "Trails":section_times["Trails"],
+                       "Render":render_ms, "Draw":stats.get("draw_ms",0.0)}
+            visible = [(name,value) for name,value in timings.items()
+                       if value > 0.0005 and (name!="Depth" or show_depth)
+                       and (name!="Fade" or show_fade) and (name!="Trails" or show_trails)]
+            visible.sort(key=lambda pair:pair[1],reverse=True)
+            for row,(name,value) in enumerate(visible[:height]):
+                label=f"{name}: {value:7.3f} ms"[-width:]
+                for offset,char in enumerate(label):
+                    col=width-len(label)+offset
+                    frame[row][col]=(char,(255,255,255),True,frame_background_rgb)
         else:
-            labels = [f"FPS {fps:3.0f}  Ships {len(animation.ships)}"]
-        mode_labels = {"no-shape": "No Shape", "depth": "Depth", "no-depth": "No Depth",
-                       "color": "Color", "fade": "Fade"}
-        if mode in mode_labels:
-            labels[0] += f" ({mode_labels[mode]})"
-        for row_index, label in enumerate(labels[:height]):
-            for column, char in enumerate(label[:width]):
-                overlay_background = frame[row_index][column][3] if mode == "fade" else frame_background_rgb
-                frame[row_index][column] = (char, None if depth else (255, 255, 255), True, overlay_background)
+            label=f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
+            for col,char in enumerate(label[:width]):
+                frame[0][col]=(char,(255,255,255),True,frame_background_rgb)
 
-    output = [term.clear] if clear_screen else []
-    for row_index, row in enumerate(frame):
-        output.append(term.move_xy(origin_x, origin_y + row_index))
-        column = 0
-        while column < width:
-            char, rgb, bold, bg_rgb = row[column]
-            end = column + 1
-            while end < width and row[end][1:] == (rgb, bold, bg_rgb):
-                end += 1
+    draw_started=time.perf_counter()
+    output=[term.clear] if clear_screen else []
+    for row_index,row in enumerate(frame):
+        output.append(term.move_xy(origin_x,origin_y+row_index))
+        column=0
+        while column<width:
+            char,rgb,bold,bg_rgb=row[column]
+            end=column+1
+            while end<width and row[end][1:]==(rgb,bold,bg_rgb):
+                end+=1
             output.append(term.normal)
-            if rgb is not None:
-                output.append(_color_sequence(term, rgb))
-            if bg_rgb is not None and term.does_styling:
-                output.append(term.on_color_rgb(*bg_rgb))
-            if bold and term.does_styling:
-                output.append(term.bold)
+            if rgb is not None: output.append(_color_sequence(term,rgb))
+            if bg_rgb is not None and term.does_styling: output.append(term.on_color_rgb(*bg_rgb))
+            if bold and term.does_styling: output.append(term.bold)
             output.append("".join(cell[0] for cell in row[column:end]))
-            if rgb is not None or bold or bg_rgb is not None:
-                output.append(term.normal)
-            column = end
+            if rgb is not None or bold or bg_rgb is not None: output.append(term.normal)
+            column=end
     sys.stdout.write("".join(output))
     sys.stdout.flush()
+    return {"Simulation":float(stats.get("simulation_ms",0.0)),**section_times,
+            "Render":render_ms,"Draw":(time.perf_counter()-draw_started)*1000.0}
 
 
 def _is_quit_key(key: str) -> bool:
@@ -361,17 +338,16 @@ def _is_quit_key(key: str) -> bool:
 
 
 
-def _visual_mode_for_key(key: str) -> str | None:
-    """Return a render mode for number-row and common keypad key names."""
-    modes = {
-        "1": "normal", "KEY_KP_1": "normal", "KP_1": "normal",
-        "2": "no-shape", "KEY_KP_2": "no-shape", "KP_2": "no-shape",
-        "3": "depth", "KEY_KP_3": "depth", "KP_3": "depth",
-        "4": "no-depth", "KEY_KP_4": "no-depth", "KP_4": "no-depth",
-        "5": "color", "KEY_KP_5": "color", "KP_5": "color",
-        "6": "fade", "KEY_KP_6": "fade", "KP_6": "fade",
+def _visual_flag_for_key(key: str) -> str | None:
+    """Return the render flag toggled by a number-row or keypad key."""
+    flags = {
+        "1": "show_shapes", "KEY_KP_1": "show_shapes", "KP_1": "show_shapes",
+        "2": "show_depth", "KEY_KP_2": "show_depth", "KP_2": "show_depth",
+        "3": "show_fade", "KEY_KP_3": "show_fade", "KP_3": "show_fade",
+        "4": "show_trails", "KEY_KP_4": "show_trails", "KP_4": "show_trails",
+        "5": "show_color", "KEY_KP_5": "show_color", "KP_5": "show_color",
     }
-    return modes.get(key)
+    return flags.get(key)
 
 
 def _is_info_key(key: str) -> bool:
@@ -416,6 +392,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
     frame_times = deque(maxlen=600)
     destroyed_times = deque()
     state = {"paused": False, "stop": False}
+    last_draw_ms = 0.0
     background_name = None
     background_rgb = None
     blend_background_rgb = (0, 0, 0)
@@ -423,6 +400,7 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
     previous_terminal_size = (initial_width, initial_height)
     last_viewport = (0, 0, max(1, initial_width), max(1, initial_height))
 
+    simulation_ms = 0.0
     with ControlServer(config.socket) as control:
         while not state["stop"]:
             key = _read_key(term, block)
@@ -437,8 +415,8 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     state["paused"] = False
                 elif _is_pause_toggle_key(key):
                     state["paused"] = not state["paused"]
-                elif _visual_mode_for_key(key) is not None:
-                    config.visual_mode = _visual_mode_for_key(key)
+                elif (visual_flag := _visual_flag_for_key(key)) is not None:
+                    setattr(config, visual_flag, not getattr(config, visual_flag))
                 elif _is_info_key(key):
                     config.info = {"off": "simple", "simple": "detailed", "detailed": "off"}[config.info]
                 elif _is_restart_key(key):
@@ -501,7 +479,9 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
             if not state["paused"] or resized or redraw_requested:
                 try:
                     if not state["paused"]:
+                        simulation_started = time.perf_counter()
                         destroyed_ships = animation.update(dt, width, height)
+                        simulation_ms = (time.perf_counter() - simulation_started) * 1000.0
                         destroyed_times.extend(now for _ in destroyed_ships)
                         frame_times.append(frame_elapsed)
                         while destroyed_times and destroyed_times[0] < now - 10.0:
@@ -519,13 +499,16 @@ def _run_loop(term: Terminal, config: Config, ship_shapes=None, star_types=None,
                     else:
                         low_fps = fps
                     diagnostics = {
+                        "simulation_ms": simulation_ms if not state["paused"] else 0.0,
+                        "draw_ms": last_draw_ms,
                         "low_fps": low_fps,
                         "frametime_ms": frame_elapsed * 1000.0,
                         "destroyed_10s": len(destroyed_times),
                     }
                     animation._ensure_stars(width, height)
-                    _draw(term, animation, config, fps, width, height, background_rgb,
-                          blend_background_rgb, origin_x, origin_y, clear_screen, diagnostics)
+                    timings = _draw(term, animation, config, fps, width, height, background_rgb,
+                                    blend_background_rgb, origin_x, origin_y, clear_screen, diagnostics)
+                    last_draw_ms = timings.get("Draw", last_draw_ms)
                     redraw_requested = False
                 except Exception:
                     if not ignore_runtime_exceptions:

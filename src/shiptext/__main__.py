@@ -101,8 +101,16 @@ def build_parser() -> argparse.ArgumentParser:
                  help="diagnostic overlay level", display_default=defaults.info)
     add_argument("--interactive", choices=("default", "screensaver", "block"),
                  help="application interaction mode", display_default=defaults.interactive)
-    add_argument("--visual-mode", choices=("normal", "no-shape", "depth", "no-depth", "color", "fade"), help="rendering mode",
-                 display_default=defaults.visual_mode)
+    for name, description in (
+        ("show-shapes", "render ship characters instead of solid blocks"),
+        ("show-depth", "render depth as grayscale blocks"),
+        ("show-fade", "apply edge fading"),
+        ("show-trails", "render trail and fire particles"),
+        ("show-color", "use configured ship and background colors"),
+    ):
+        field = name.replace("-", "_")
+        add_argument(f"--{name}", action=argparse.BooleanOptionalAction, default=None,
+                     help=description, display_default="on" if getattr(defaults, field) else "off")
     add_argument("--prefill", action="store_true", help="fill the viewport with ships immediately at startup",
                  display_default="off")
     add_argument("--clear-on-resize", nargs="?", const="on", choices=("on", "off"), default=None,
@@ -142,6 +150,8 @@ def main() -> int:
             "trail_attenuation": "trail_attenuation",
             "socket": "socket", "x": "x", "y": "y",
             "width": "width", "height": "height",
+            "show_shapes": "show_shapes", "show_depth": "show_depth",
+            "show_fade": "show_fade", "show_trails": "show_trails", "show_color": "show_color",
         }
         for arg_name, config_name in mapping.items():
             value = getattr(args, arg_name)
@@ -155,8 +165,6 @@ def main() -> int:
             config.info = args.info
         if args.interactive is not None:
             config.interactive = args.interactive
-        if args.visual_mode is not None:
-            config.visual_mode = args.visual_mode
         if args.clear_on_resize is not None:
             config.clear_on_resize = args.clear_on_resize == "on"
         if config.interactive == "block" and not config.socket:

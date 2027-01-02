@@ -41,7 +41,8 @@ color = "#101018"
 
 [render]
 fps = 75
-visual_mode = "depth"
+show_depth = true
+show_shapes = false
 width = "width-10"
 
 [runtime]
@@ -64,7 +65,8 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(config.stars_density, 0.02)
         self.assertFalse(config.stars_regenerate_on_reset)
         self.assertEqual(config.fps, 75)
-        self.assertEqual(config.visual_mode, "depth")
+        self.assertTrue(config.show_depth)
+        self.assertFalse(config.show_shapes)
         self.assertEqual(config.info, "detailed")
         self.assertEqual(config.interactive, "block")
         self.assertEqual(config.socket, "/tmp/shiptext.sock")
@@ -102,7 +104,7 @@ socket = "/tmp/shiptext.sock"
             "visual.alpha.alpha_type": "random",
             "visual.fade.fade_in": 0.2,
             "visual.background.color": "#101018",
-            "render.visual_mode": "depth",
+            "render.show_depth": True, "render.show_shapes": False,
             "runtime.info": "detailed",
         })
         self.assertEqual(updated.spawn_rate, 30)
@@ -110,7 +112,8 @@ socket = "/tmp/shiptext.sock"
         self.assertEqual(updated.alpha_type, "random")
         self.assertEqual(updated.fade_in, 0.2)
         self.assertEqual(updated.background_color, "#101018")
-        self.assertEqual(updated.visual_mode, "depth")
+        self.assertTrue(updated.show_depth)
+        self.assertFalse(updated.show_shapes)
         self.assertEqual(updated.info, "detailed")
         stars_updated = config.with_settings({"visual.stars.enabled": True, "visual.stars.density": 0.02})
         self.assertTrue(stars_updated.stars)
@@ -127,19 +130,20 @@ socket = "/tmp/shiptext.sock"
     def test_cli_uses_canonical_options_and_modes(self):
         args = build_parser().parse_args([
             "--spawn-rate", "12", "--info", "detailed",
-            "--interactive", "screensaver", "--visual-mode", "fade",
+            "--interactive", "screensaver", "--no-show-fade", "--show-depth",
             "--stars", "on", "--stars-color", "cyan", "--stars-density", "0.02",
         ])
         self.assertEqual(args.spawn_rate, 12)
         self.assertEqual(args.info, "detailed")
         self.assertEqual(args.interactive, "screensaver")
-        self.assertEqual(args.visual_mode, "fade")
+        self.assertFalse(args.show_fade)
+        self.assertTrue(args.show_depth)
         self.assertEqual(args.stars, "on")
         self.assertEqual(args.stars_color, "cyan")
         self.assertEqual(args.stars_density, 0.02)
 
     def test_replaced_cli_options_are_rejected(self):
-        for option in ("--spawnrate", "--depth", "--block", "--screensaver", "--ships-file", "--art-file"):
+        for option in ("--spawnrate", "--depth", "--block", "--screensaver", "--ships-file", "--art-file", "--visual-mode"):
             with self.subTest(option=option), self.assertRaises(SystemExit):
                 build_parser().parse_args([option])
 
