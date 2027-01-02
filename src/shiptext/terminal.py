@@ -5,6 +5,8 @@ import sys
 from functools import lru_cache
 import time
 from collections import deque
+
+import numpy as np
 from contextlib import contextmanager
 
 try:
@@ -169,6 +171,19 @@ def _dispatch(request: dict, config: Config, control: ControlServer,
     except Exception as error:
         control.send_error(request_id, "INTERNAL_ERROR", str(error))
     return False
+
+
+_NUMPY_BLEND_THRESHOLD = 16
+
+
+def _blend_rgb_batch(base_rgb: tuple[int, int, int],
+                     foreground_rgb: tuple[int, int, int],
+                     alpha: float, count: int) -> np.ndarray:
+    """Blend one RGB color over many cells using NumPy's vectorized ufuncs."""
+    base = np.asarray(base_rgb, dtype=np.float32)
+    foreground = np.asarray(foreground_rgb, dtype=np.float32)
+    mixed = base * (1.0 - alpha) + foreground * alpha
+    return np.broadcast_to(np.rint(mixed).astype(np.uint8), (count, 3))
 
 
 def _color_sequence(term: Terminal, rgb: tuple[int, int, int]) -> str:
@@ -368,23 +383,40 @@ def _draw(term: Terminal, animation: Animation, config: Config,
             row = ship.y + row_offset
             if not 0 <= row < height:
                 continue
+            foreground = ship.color if show_color else (255, 255, 255)
+            if show_depth:
+                brightness = 1.0 - min(max(ship.depth, 0.0), 1.0)
+                foreground = tuple(round(channel * brightness) for channel in foreground)
+            # distance alpha is itself derived from lifetime/depth. Depth
+            # is shaded through RGB below, so using both cues double-applies it.
+            alpha = (1.0 if config.alpha_type == "distance" else ship.alpha) * edge_alpha
+            output_characters = []
+            columns = []
             for col_offset, char in enumerate(line):
                 col = x + col_offset
-                if not 0 <= col < width or char == " ":
-                    continue
-                foreground = ship.color if show_color else (255, 255, 255)
-                if show_depth:
-                    brightness = 1.0 - min(max(ship.depth, 0.0), 1.0)
-                    foreground = tuple(round(channel * brightness) for channel in foreground)
-                # distance alpha is itself derived from lifetime/depth. Depth
-                # is shaded through RGB below, so using both cues double-applies it.
-                alpha = (1.0 if config.alpha_type == "distance" else ship.alpha) * edge_alpha
-                output_char = char if show_shapes else " "
-                mixed = tuple(round(bg*(1.0-alpha)+fg*alpha) for bg,fg in zip(blend_rgb,foreground))
-                frame[row][col] = (output_char,
-                    mixed if output_char != " " else None,
-                    bool(sum(mixed)>128) if output_char != " " else False,
-                    mixed if output_char == " " else frame_background_rgb)
+                if 0 <= col < width and char != " ":
+                    columns.append(col)
+                    output_characters.append(char if show_shapes else " ")
+
+            if not columns:
+                continue
+
+            if len(columns) >= _NUMPY_BLEND_THRESHOLD:
+                mixed_colors = _blend_rgb_batch(blend_rgb, foreground, alpha, len(columns))
+                for col, output_char, mixed_array in zip(columns, output_characters, mixed_colors):
+                    mixed = tuple(int(channel) for channel in mixed_array)
+                    frame[row][col] = (output_char,
+                        mixed if output_char != " " else None,
+                        bool(sum(mixed)>128) if output_char != " " else False,
+                        mixed if output_char == " " else frame_background_rgb)
+            else:
+                for col, output_char in zip(columns, output_characters):
+                    mixed = tuple(round(bg*(1.0-alpha)+fg*alpha)
+                                  for bg, fg in zip(blend_rgb, foreground))
+                    frame[row][col] = (output_char,
+                        mixed if output_char != " " else None,
+                        bool(sum(mixed)>128) if output_char != " " else False,
+                        mixed if output_char == " " else frame_background_rgb)
         ship_elapsed = time.perf_counter() - started
         section_times["Depth" if show_depth else "Ships"] += ship_elapsed
 
