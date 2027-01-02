@@ -104,7 +104,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("show-shapes", "render ship characters instead of solid blocks"),
         ("show-depth", "apply depth-based brightness shading to ships and trails"),
         ("show-fade", "apply edge fading"),
-        ("show-trails", "render trail and fire particles"),
+        ("show-trails", "render trail particles"),
         ("show-color", "use configured ship and background colors"),
     ):
         field = name.replace("-", "_")
