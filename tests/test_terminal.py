@@ -101,6 +101,10 @@ class DrawTests(unittest.TestCase):
             })
 
         self.assertIn(call(0, 0, 0), term.on_color_rgb.call_args_list)
+        # Overlay masking must stop at the label width, not black out the row.
+        output = write.call_args.args[0]
+        self.assertIn("<bg:0,0,0>shiptext", output)
+        self.assertIn("<bg:0,0,0>", output)
         self.assertIn("Overlay masking", timings["debug_text"])
         self.assertIn("Overlay masking", timings["debug_text"].split("Profiling:", 1)[1])
 
