@@ -35,14 +35,19 @@ class TrailTests(unittest.TestCase):
             Config(trail="smoke").validate()
         with self.assertRaisesRegex(ValueError, "trail_width"):
             Config(trail_width=0).validate()
+        with self.assertRaisesRegex(ValueError, "trail_attenuation"):
+            Config(trail_attenuation=-0.1).validate()
+        Config(trail_attenuation=2.5).validate()
 
     def test_trail_cli_options_are_available(self):
         args = build_parser().parse_args([
-            "--trail", "fire", "--trail-color", "#ff3300", "--trail-width", "9"
+            "--trail", "fire", "--trail-color", "#ff3300", "--trail-width", "9",
+            "--trail-attenuation", "1.25"
         ])
         self.assertEqual(args.trail, "fire")
         self.assertEqual(args.trail_color, "#ff3300")
         self.assertEqual(args.trail_width, 9)
+        self.assertEqual(args.trail_attenuation, 1.25)
 
     def test_ship_shaped_trail_uses_ship_color_and_captured_depth(self):
         config = Config(trail="trail", spawn_rate=0.0, lifetime_min=1.0, lifetime_max=1.0,
@@ -100,6 +105,18 @@ class TrailTests(unittest.TestCase):
         animation.update(0.1, 12, 5)
         self.assertGreater(particle.y, smoke_y)
         self.assertLess(particle.alpha, 0.3)
+
+    def test_trail_attenuation_fades_smoothly_per_second(self):
+        from shiptext.animation import TrailParticle
+        particle = TrailParticle(0, 0, "x", (255, 255, 255), 0.0, 5.0,
+                                attenuation=0.25)
+        self.assertEqual(particle.alpha, 1.0)
+        particle.age = 1.0
+        self.assertAlmostEqual(particle.alpha, 0.75)
+        particle.age = 2.0
+        self.assertAlmostEqual(particle.alpha, 0.5)
+        particle.age = 4.0
+        self.assertEqual(particle.alpha, 0.0)
 
     def test_trail_brightness_tracks_ship_depth(self):
         from shiptext.animation import TrailParticle

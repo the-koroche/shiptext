@@ -158,10 +158,11 @@ class TrailParticle:
     age: float = 0.0
     fire: bool = False
     fall_speed: float = 0.0
+    attenuation: float = 0.5
 
     @property
     def alpha(self) -> float:
-        return max(0.0, 1.0 - self.age / self.lifetime)
+        return max(0.0, 1.0 - self.age * self.attenuation)
 
     @property
     def brightness(self) -> float:
@@ -541,7 +542,8 @@ class Animation:
             for sample_x in samples:
                 for row, char in tail_cells:
                     self.trails.append(TrailParticle(sample_x + tail_column, ship.y + row,
-                                                     char, ship.color, ship.depth, lifetime))
+                                                     char, ship.color, ship.depth, lifetime,
+                                                      attenuation=self.config.trail_attenuation))
             return
 
         flame_color = self._color(self.config.trail_color)
@@ -555,7 +557,8 @@ class Animation:
                 flame_x = sample_x - spread if ship.go_right else sample_x + spread
                 self.trails.append(TrailParticle(
                     flame_x, flame_y, random.choice(("~", "*", "^")),
-                    flame_color, ship.depth, 1.8, fire=True, fall_speed=2.0
+                    flame_color, ship.depth, 1.8, fire=True, fall_speed=2.0,
+                    attenuation=self.config.trail_attenuation
                 ))
 
     def update(self, dt: float, width: int, height: int) -> list[Ship]:

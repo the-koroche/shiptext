@@ -61,6 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_argument("--trail", choices=("off", "trail", "fire"), help="trail effect: off, ship-shaped trail, or fire with smoke", display_default=defaults.trail)
     add_argument("--trail-color", help="fire color: ANSI names, #RGB/#RRGGBB, rgb(R,G,B), ansi256(N)", display_default=defaults.trail_color)
     add_argument("--trail-width", type=int, help="maximum sideways spread of the fire effect (1–64)", display_default=str(defaults.trail_width))
+    add_argument("--trail-attenuation", type=float, help="opacity reduction per second (0 = no fading; values above 1 fade faster)", display_default=f"{defaults.trail_attenuation:g}")
     add_argument("-x", help="left edge of the rendering area; supports arithmetic expressions", display_default="0")
     add_argument("-y", help="top edge of the rendering area; supports arithmetic expressions", display_default="0")
     add_argument("-W", "--width", help="rendering area width; supports viewport variables and arithmetic expressions", display_default="width")
@@ -138,6 +139,7 @@ def main() -> int:
             "fade_type": "fade_type", "alpha_type": "alpha_type", "alpha_min": "alpha_min",
             "alpha_max": "alpha_max", "stars_color": "stars_color", "stars_density": "stars_density",
             "trail": "trail", "trail_color": "trail_color", "trail_width": "trail_width",
+            "trail_attenuation": "trail_attenuation",
             "socket": "socket", "x": "x", "y": "y",
             "width": "width", "height": "height",
         }
