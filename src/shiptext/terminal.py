@@ -360,7 +360,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
           blend_background_rgb: tuple[int, int, int] | None = None,
           origin_x: int = 0, origin_y: int = 0,
           clear_screen: bool = False, diagnostics: dict | None = None,
-          frame_buffer: _FrameBuffer | None = None) -> dict[str, float]:
+          frame_buffer: _FrameBuffer | None = None) -> dict[str, object]:
     if width <= 0 or height <= 0:
         return {}
 
