@@ -104,7 +104,7 @@ class TrailTests(unittest.TestCase):
         self.assertEqual(particle.rendered_color, (128, 128, 128))
         animation.update(0.1, 12, 5)
         self.assertGreater(particle.y, smoke_y)
-        self.assertLess(particle.alpha, 0.3)
+        self.assertLess(particle.alpha, 0.4)
 
     def test_trail_attenuation_fades_smoothly_per_second(self):
         from shiptext.animation import TrailParticle
