@@ -158,8 +158,14 @@ class RenderFlagTests(unittest.TestCase):
         self.assertTrue(any(glyph in graph for glyph in ("▀", "▄")))
         self.assertNotIn("▌", graph)
         self.assertNotIn("▐", graph)
+        plot_width = min(48, max(0, 20 - 10))
+        first_sample_column = 6 + plot_width - len(samples)
         column_colors = [
-            next(colors[row][6 + index] for row in range(1, 7) if colors[row][6 + index] is not None)
+            next(
+                colors[row][first_sample_column + index]
+                for row in range(1, 7)
+                if colors[row][first_sample_column + index] is not None
+            )
             for index in range(len(samples))
         ]
         self.assertEqual(column_colors[0], (0, 200, 0))
