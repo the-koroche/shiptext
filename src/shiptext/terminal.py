@@ -405,6 +405,13 @@ def _draw(term: Terminal, animation: Animation, config: Config,
         chars, foregrounds, bolds, backgrounds, italic_cells = frame_buffer.prepare(
             width, height, frame_background_rgb
         )
+    def clear_overlay_row(row: int) -> None:
+        chars[row][:] = [" "] * width
+        foregrounds[row][:] = [None] * width
+        bolds[row][:] = [False] * width
+        backgrounds[row][:] = [frame_background_rgb] * width
+        italic_cells.difference_update((row, col) for col in range(width))
+
     section_times = {"Ships": 0.0, "Depth": 0.0, "Fade": 0.0, "Trails": 0.0}
     stars_started = time.perf_counter()
     if getattr(config, "stars", False) is True:
@@ -524,6 +531,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                       f"Trails count: {len(animation.trails)}",
                       f"Ships destroyed: {stats.get('destroyed_10s',0)}/10s"]
             for row, label in enumerate(labels[:height]):
+                clear_overlay_row(row)
                 for col, char in enumerate(label[:width]):
                     chars[row][col] = char
                     foregrounds[row][col] = (255,255,255)
@@ -601,12 +609,14 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 if row < len(labels):
                     continue
                 line_text, line_color = line
+                clear_overlay_row(row)
                 for col, char in enumerate(line_text[:width]):
                     chars[row][col] = char
                     foregrounds[row][col] = line_color
                     bolds[row][col] = True
 
             if flag_row >= len(labels) and flag_row < height:
+                clear_overlay_row(flag_row)
                 column = 0
                 for index, (label, enabled) in enumerate(flag_segments):
                     foreground = (255, 255, 255) if enabled else (128, 128, 128)
@@ -633,6 +643,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                 row = graph_start + index
                 if row < len(labels) or row >= height:
                     continue
+                clear_overlay_row(row)
                 for col, char in enumerate(line[:width]):
                     color = graph_colors[index][col] if col < len(graph_colors[index]) else None
                     chars[row][col] = char
@@ -640,6 +651,7 @@ def _draw(term: Terminal, animation: Animation, config: Config,
                     bolds[row][col] = True
 
         else:
+            clear_overlay_row(0)
             label=f"FPS {fps:3.0f}  Ships {len(animation.ships)}"
             for col,char in enumerate(label[:width]):
                 chars[0][col] = char
