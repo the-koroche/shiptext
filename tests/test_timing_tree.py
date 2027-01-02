@@ -53,5 +53,5 @@ def test_copy_to_clipboard_uses_osc52(monkeypatch):
 
     _copy_to_clipboard("shiptext debug")
 
-    assert output[0].startswith("\\x1b]52;c;")
-    assert output[0].endswith("\\x07")
+    assert output[0].startswith(chr(27) + "]52;c;")
+    assert output[0].endswith(chr(7))
