@@ -136,6 +136,8 @@ def _dispatch(request: dict | ProtocolError, config: Config, control: ControlSer
             animation.config = config
             applied = _public_settings(config)
             keys = set(settings)
+            if keys.intersection({"simulation.spawn_interval", "simulation.spawn_interval_min", "simulation.spawn_interval_max"}):
+                keys.update({"simulation.spawn_interval", "simulation.spawn_interval_min", "simulation.spawn_interval_max"})
             if keys.intersection({"simulation.lifetime_min", "simulation.lifetime_max"}):
                 keys.update({"simulation.lifetime_min", "simulation.lifetime_max"})
             control.send_response(request_id, "ok", {"settings": {key: applied[key] for key in sorted(keys)}})

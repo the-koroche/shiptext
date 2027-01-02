@@ -519,3 +519,5 @@ spawn_interval_max = 2.2
 ```
 
 The socket `set` and `status` use `simulation.spawn_interval_min` and `simulation.spawn_interval_max`. Set both bounds together when switching modes.
+
+Fixed intervals can also be configured as `spawn_interval = 2` in `[simulation]`, or as `simulation.spawn_interval` in socket settings. Do not combine the shorthand with either bound in the same request or TOML table. Socket status reports the shorthand as `null` for unequal bounds.

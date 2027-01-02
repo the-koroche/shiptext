@@ -36,3 +36,17 @@ class ExtendedEasingTests(unittest.TestCase):
         self.assertEqual(args.trail, "trail")
         self.assertEqual(args.trail_alpha, 0.5)
         self.assertEqual(args.trail_attenuation, 4)
+
+    def test_fixed_spawn_interval(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from shiptext.config import load_config
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "config.toml"
+            path.write_text("[simulation]\nspawn_interval = 2\n")
+            config = load_config(path)
+        self.assertEqual((config.spawn_interval_min, config.spawn_interval_max), (2, 2))
+        config = config.with_settings({"simulation.spawn_interval": 0})
+        self.assertEqual(config.spawn_interval, 0)
+        with self.assertRaises(ValueError):
+            config.with_settings({"simulation.spawn_interval": 2, "simulation.spawn_interval_min": 1})

@@ -9,7 +9,7 @@ from shiptext.colors import parse_color
 from shiptext.expressions import validate_expression
 
 NAMESPACES = {
-    "simulation": {"spawn_rate": "spawn_rate", "spawn_interval_min": "spawn_interval_min", "spawn_interval_max": "spawn_interval_max", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type", "continue_after_resize": "continue_after_resize"},
+    "simulation": {"spawn_rate": "spawn_rate", "spawn_interval": "spawn_interval", "spawn_interval_min": "spawn_interval_min", "spawn_interval_max": "spawn_interval_max", "lifetime_min": "lifetime_min", "lifetime_max": "lifetime_max", "direction": "direction", "easing": "easing", "easing_type": "easing_type", "continue_after_resize": "continue_after_resize"},
     "visual.ships": {"color": "color", "art_path": "art_path"},
     "visual.fade": {"fade_in": "fade_in", "fade_out": "fade_out", "fade_type": "fade_type"},
     "visual.alpha": {"alpha_min": "alpha_min", "alpha_max": "alpha_max", "alpha_type": "alpha_type"},
@@ -43,6 +43,15 @@ def infer_lifetime_bounds(options: dict) -> None:
         options["lifetime_max"] = options["lifetime_min"] + 2.0
     elif "lifetime_max" in options and "lifetime_min" not in options:
         options["lifetime_min"] = options["lifetime_max"] - 2.0
+
+
+def expand_spawn_interval(options: dict) -> None:
+    if "spawn_interval" not in options:
+        return
+    if "spawn_interval_min" in options or "spawn_interval_max" in options:
+        raise ValueError("spawn_interval cannot be combined with interval bounds")
+    value = finite_number(options.pop("spawn_interval"), "spawn_interval")
+    options["spawn_interval_min"] = options["spawn_interval_max"] = value
 
 
 @dataclass
@@ -87,6 +96,10 @@ class Config:
     y: int | float | str = 0
     width: int | float | str = "width"
     height: int | float | str = "height"
+
+    @property
+    def spawn_interval(self) -> float | None:
+        return self.spawn_interval_min if self.spawn_interval_min == self.spawn_interval_max else None
 
     def validate(self) -> None:
         for name in ("x", "y", "width", "height"):
@@ -198,6 +211,7 @@ class Config:
             if field in {"socket", "interactive", "art_path", "continue_after_resize", "stars_regenerate_on_reset"}:
                 raise ValueError(f"{key} is a startup-only setting")
             normalized[field] = value
+        expand_spawn_interval(normalized)
         infer_lifetime_bounds(normalized)
         candidate = replace(self, **normalized)
         candidate.validate()
@@ -216,7 +230,7 @@ class Config:
                 parsed = value.lower() in {"1", "true", "yes"}
             elif field in {"x", "y", "width", "height", "direction"}: parsed = value
             elif isinstance(current, int): parsed = int(value)
-            elif isinstance(current, float): parsed = float(value)
+            elif field == "spawn_interval" or isinstance(current, float): parsed = float(value)
             else: parsed = value
             self.__dict__.update(self.with_settings({key: parsed}).__dict__)
             return True
@@ -265,6 +279,7 @@ def load_config(path: str | Path) -> Config:
         if not art_path.is_absolute():
             art_path = Path(path).expanduser().resolve().parent / art_path
         options["art_path"] = art_path.resolve()
+    expand_spawn_interval(options)
     infer_lifetime_bounds(options)
     config = Config(**options)
     config.validate()
