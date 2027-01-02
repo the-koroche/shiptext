@@ -1,0 +1,121 @@
+import io
+import sys
+import unittest
+from unittest.mock import patch
+
+from shiptext.animation import Animation
+from shiptext.config import Config
+from shiptext.__main__ import build_parser, main
+from shiptext.terminal import _draw
+
+
+class FakeTerminal:
+    does_styling = True
+    normal = ""
+    bold = ""
+    clear = ""
+
+    def move_xy(self, x, y):
+        return ""
+
+    def color_rgb(self, r, g, b):
+        return f"<FG:{r},{g},{b}>"
+
+    def on_color_rgb(self, r, g, b):
+        return f"<BG:{r},{g},{b}>"
+
+
+class TrailTests(unittest.TestCase):
+    def test_trail_configuration_accepts_modes_and_rejects_invalid_values(self):
+        for mode in ("off", "trail", "fire"):
+            config = Config(trail=mode)
+            config.validate()
+            self.assertEqual(config.trail, mode)
+        with self.assertRaisesRegex(ValueError, "trail must be"):
+            Config(trail="smoke").validate()
+        with self.assertRaisesRegex(ValueError, "trail_width"):
+            Config(trail_width=0).validate()
+
+    def test_trail_cli_options_are_available(self):
+        args = build_parser().parse_args([
+            "--trail", "fire", "--trail-color", "#ff3300", "--trail-width", "9"
+        ])
+        self.assertEqual(args.trail, "fire")
+        self.assertEqual(args.trail_color, "#ff3300")
+        self.assertEqual(args.trail_width, 9)
+
+    def test_ship_shaped_trail_uses_ship_color_and_captured_depth(self):
+        config = Config(trail="trail", lifetime_min=1.0, lifetime_max=1.0,
+                        fade_in=0.0, fade_out=0.0)
+        animation = Animation(config)
+        ship = animation.spawn({
+            "shape": "AB\n C", "x": 1, "y": 1, "target_x": 10,
+            "lifetime": 0.2, "color": "#00ff00", "easing": "linear"
+        }, 12, 5)
+        original_depth = ship.depth
+
+        animation.update(0.1, 12, 5)
+
+        self.assertTrue(animation.trails)
+        self.assertTrue(all(p.color == (0, 255, 0) for p in animation.trails))
+        self.assertTrue(all(p.depth == original_depth for p in animation.trails))
+        self.assertTrue(any(p.char == "A" for p in animation.trails))
+
+    def test_trail_survives_the_ship_that_created_it(self):
+        config = Config(trail="trail", lifetime_min=1.0, lifetime_max=1.0,
+                        fade_in=0.0, fade_out=0.0)
+        animation = Animation(config)
+        animation.spawn({
+            "shape": "=>", "x": 1, "y": 1, "target_x": 10,
+            "lifetime": 0.2, "easing": "linear"
+        }, 12, 5)
+
+        animation.update(0.1, 12, 5)
+        self.assertTrue(animation.trails)
+        animation.update(0.1, 12, 5)
+
+        self.assertFalse(animation.ships)
+        self.assertTrue(animation.trails)
+
+    def test_fire_creates_configured_flame_and_gray_smoke(self):
+        config = Config(trail="fire", trail_color="#ff0000", trail_width=4,
+                        lifetime_min=1.0, lifetime_max=1.0)
+        animation = Animation(config)
+        animation.spawn({
+            "shape": "=>", "x": 1, "y": 1, "target_x": 10,
+            "lifetime": 1.0, "easing": "linear"
+        }, 12, 5)
+
+        animation.update(0.1, 12, 5)
+
+        colors = {particle.color for particle in animation.trails}
+        self.assertIn((255, 0, 0), colors)
+        self.assertIn((128, 128, 128), colors)
+        self.assertTrue(any(p.char == "." for p in animation.trails))
+
+    def test_scene_objects_are_sorted_by_depth(self):
+        config = Config(trail="trail", lifetime_min=1.0, lifetime_max=5.0)
+        animation = Animation(config)
+        far_ship = animation.spawn({"shape": "F", "x": 1, "y": 0, "lifetime": 5.0}, 10, 2)
+        near_ship = animation.spawn({"shape": "N", "x": 1, "y": 1, "lifetime": 1.0}, 10, 2)
+        from shiptext.animation import TrailParticle
+        animation.trails.append(TrailParticle(2, 0, "T", (255, 255, 255), 0.5, 2.0))
+
+        depths = [item.depth for _, item in animation.visible_objects()]
+        self.assertEqual(depths, sorted(depths, reverse=True))
+        self.assertEqual(far_ship.depth, 1.0)
+        self.assertEqual(near_ship.depth, 0.0)
+
+    def test_renderer_draws_persistent_trail_particles(self):
+        config = Config(trail="trail", info="off")
+        animation = Animation(config)
+        from shiptext.animation import TrailParticle
+        animation.trails.append(TrailParticle(2, 1, "X", (0, 255, 0), 0.5, 2.0))
+        output = io.StringIO()
+        with patch.object(sys, "stdout", output):
+            _draw(FakeTerminal(), animation, config, 60.0, 8, 3)
+        self.assertIn("X", output.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
